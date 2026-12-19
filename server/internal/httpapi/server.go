@@ -247,10 +247,6 @@ func (s *Server) GetDocs(ctx context.Context, request GetDocsRequestObject) (Get
 
 // --- Stubs for operations implemented in later tasks. ---
 
-func (s *Server) ListActivity(ctx context.Context, request ListActivityRequestObject) (ListActivityResponseObject, error) {
-	return ListActivity501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
 func (s *Server) GetGroupSnapshot(ctx context.Context, request GetGroupSnapshotRequestObject) (GetGroupSnapshotResponseObject, error) {
 	return GetGroupSnapshot501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }

@@ -398,6 +398,241 @@ func TestRecordRejectsInvalidEvents(t *testing.T) {
 	}
 }
 
+func TestRecordAllEventTypesMapping(t *testing.T) {
+	fx := setupRecordFixture(t)
+	ctx := context.Background()
+	// The shared Activity payload schema has exactly these keys per type.
+	payloadKeys := map[string][]string{
+		"group_created":          {"name", "currency"},
+		"member_joined":          {"user_id"},
+		"member_left":            {"user_id"},
+		"expense_added":          {"description", "amount_minor", "currency", "split_mode"},
+		"expense_updated":        {"description", "amount_minor", "currency", "split_mode"},
+		"expense_deleted":        {"description", "amount_minor", "currency", "split_mode"},
+		"settlement_recorded":    {"from_user_id", "to_user_id", "amount_minor", "currency"},
+		"comment_added":          {"expense_id", "body"},
+		"group_settings_changed": {"changed", "currency", "simplify_debts"},
+	}
+	notification := map[string]bool{
+		"expense_added": true, "expense_updated": true, "expense_deleted": true,
+		"settlement_recorded": true, "comment_added": true, "member_joined": true,
+	}
+
+	cases := []struct {
+		typ   string
+		build func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any)
+	}{
+		{
+			typ: "group_created",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				payload := map[string]any{"name": "Trip", "currency": "EUR"}
+				return Event{GroupID: groupID, Type: "group_created", ActorID: fx.alice, Payload: payload}, payload, nil
+			},
+		},
+		{
+			typ: "member_joined",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				payload := map[string]any{"user_id": fx.bob.String()}
+				return Event{GroupID: groupID, Type: "member_joined", ActorID: fx.bob, Payload: payload}, payload, map[string]any{
+					"user_id":  fx.bob.String(),
+					"group_id": groupID.String(),
+				}
+			},
+		},
+		{
+			typ: "member_left",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				payload := map[string]any{"user_id": fx.bob.String()}
+				return Event{GroupID: groupID, Type: "member_left", ActorID: fx.alice, Payload: payload}, payload, nil
+			},
+		},
+		{
+			typ: "expense_added",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				expenseID := fx.newExpense(t, groupID)
+				payload := expensePayloadForTest()
+				return Event{GroupID: groupID, Type: "expense_added", ActorID: fx.alice, ExpenseID: &expenseID, Payload: payload}, payload, map[string]any{
+					"expense_id": expenseID.String(), "group_id": groupID.String(),
+					"description": "Dinner at Time Out Market", "amount_minor": 4500,
+					"currency": "EUR", "split_mode": "equal",
+				}
+			},
+		},
+		{
+			typ: "expense_updated",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				expenseID := fx.newExpense(t, groupID)
+				payload := expensePayloadForTest()
+				return Event{GroupID: groupID, Type: "expense_updated", ActorID: fx.alice, ExpenseID: &expenseID, Payload: payload}, payload, map[string]any{
+					"expense_id": expenseID.String(), "group_id": groupID.String(),
+					"description": "Dinner at Time Out Market", "amount_minor": 4500,
+					"currency": "EUR", "split_mode": "equal",
+				}
+			},
+		},
+		{
+			typ: "expense_deleted",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				expenseID := fx.newExpense(t, groupID)
+				payload := expensePayloadForTest()
+				return Event{GroupID: groupID, Type: "expense_deleted", ActorID: fx.alice, ExpenseID: &expenseID, Payload: payload}, payload, map[string]any{
+					"expense_id": expenseID.String(), "group_id": groupID.String(),
+					"description": "Dinner at Time Out Market", "amount_minor": 4500,
+					"currency": "EUR", "split_mode": "equal",
+				}
+			},
+		},
+		{
+			typ: "settlement_recorded",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				settlementID := fx.newSettlement(t, groupID)
+				payload := map[string]any{
+					"from_user_id": fx.bob.String(),
+					"to_user_id":   fx.alice.String(),
+					"amount_minor": 1200,
+					"currency":     "EUR",
+				}
+				return Event{GroupID: groupID, Type: "settlement_recorded", ActorID: fx.alice, SettlementID: &settlementID, Payload: payload}, payload, map[string]any{
+					"settlement_id": settlementID.String(), "group_id": groupID.String(),
+					"from_user_id": fx.bob.String(), "to_user_id": fx.alice.String(),
+					"amount_minor": 1200, "currency": "EUR",
+				}
+			},
+		},
+		{
+			typ: "comment_added",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				expenseID := fx.newExpense(t, groupID)
+				commentID := fx.newComment(t, groupID, expenseID)
+				payload := map[string]any{"expense_id": expenseID.String(), "body": "Thanks for dinner"}
+				return Event{
+					GroupID: groupID, Type: "comment_added", ActorID: fx.bob,
+					ExpenseID: &expenseID, CommentID: &commentID, Payload: payload,
+					ExpenseDescription: "Dinner at Time Out Market",
+				}, payload, map[string]any{
+					"comment_id": commentID.String(), "expense_id": expenseID.String(),
+					"group_id": groupID.String(), "expense_description": "Dinner at Time Out Market",
+				}
+			},
+		},
+		{
+			typ: "group_settings_changed",
+			build: func(t *testing.T, groupID uuid.UUID) (Event, map[string]any, map[string]any) {
+				payload := map[string]any{
+					"changed":        []string{"currency", "simplify_debts"},
+					"currency":       "USD",
+					"simplify_debts": false,
+				}
+				return Event{GroupID: groupID, Type: "group_settings_changed", ActorID: fx.alice, Payload: payload}, payload, nil
+			},
+		},
+	}
+	if len(cases) != len(activityTypes) {
+		t.Fatalf("matrix has %d types, want %d", len(cases), len(activityTypes))
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.typ, func(t *testing.T) {
+			groupID := fx.newGroup(t)
+			ev, payload, outboxFields := tc.build(t, groupID)
+			collector := &syncpkg.CommitEvents{}
+			txCtx := syncpkg.WithCommitCollector(ctx, collector)
+			var act Activity
+			err := store.WithTx(txCtx, fx.pool, func(tx pgx.Tx, q *store.Queries) error {
+				var err error
+				act, err = Record(txCtx, q, ev)
+				return err
+			})
+			if err != nil {
+				t.Fatalf("Record: %v", err)
+			}
+			parsed, err := uuid.Parse(act.ID.String())
+			if err != nil || parsed.Version() != 7 {
+				t.Fatalf("activity id %s is not UUIDv7: %v", act.ID, err)
+			}
+			if act.GroupID != groupID || act.Type != tc.typ || act.ActorID != ev.ActorID {
+				t.Fatalf("activity fields = %+v", act)
+			}
+			if act.CreatedAt.IsZero() || act.CreatedAt.Location() != time.UTC {
+				t.Fatalf("created_at = %v, want non-zero UTC", act.CreatedAt)
+			}
+			if (act.ExpenseID == nil) != (ev.ExpenseID == nil) ||
+				(act.SettlementID == nil) != (ev.SettlementID == nil) ||
+				(act.CommentID == nil) != (ev.CommentID == nil) {
+				t.Fatalf("activity references = %+v, want %+v", act, ev)
+			}
+			assertJSONKeys(t, act.Payload, payloadKeys[tc.typ]...)
+			assertJSONEqual(t, act.Payload, payload)
+			if notification[tc.typ] {
+				assertOutboxAndChangeLog(t, fx.pool, groupID, tc.typ, ev.ActorID, collector, act, outboxFields)
+			} else {
+				events := collector.Events()
+				if len(events) != 1 {
+					t.Fatalf("collector events = %d, want 1", len(events))
+				}
+				var entityType, op string
+				var entityID, actor uuid.UUID
+				var version int
+				if err := fx.pool.QueryRow(ctx, `SELECT entity_type, entity_id, op, entity_version, actor_id FROM change_log WHERE seq = $1`, events[0].Seq).
+					Scan(&entityType, &entityID, &op, &version, &actor); err != nil {
+					t.Fatalf("query change_log: %v", err)
+				}
+				if entityType != "activity" || entityID != act.ID || op != "upsert" || version != 1 || actor != ev.ActorID {
+					t.Fatalf("change_log = (%s,%s,%s,%d,%s)", entityType, entityID, op, version, actor)
+				}
+				var count int
+				if err := fx.pool.QueryRow(ctx, `SELECT count(*) FROM notification_outbox WHERE group_id = $1`, groupID).Scan(&count); err != nil {
+					t.Fatalf("count outbox: %v", err)
+				}
+				if count != 0 {
+					t.Fatalf("outbox rows = %d for %s, want 0", count, tc.typ)
+				}
+			}
+		})
+	}
+}
+
+func expensePayloadForTest() map[string]any {
+	return map[string]any{
+		"description":  "Dinner at Time Out Market",
+		"amount_minor": 4500,
+		"currency":     "EUR",
+		"split_mode":   "equal",
+	}
+}
+
+func TestRecordRejectsMissingOutboxReferences(t *testing.T) {
+	fx := setupRecordFixture(t)
+	ctx := context.Background()
+	q := store.New(fx.pool)
+	groupID := fx.newGroup(t)
+	expenseID := fx.newExpense(t, groupID)
+	expensePayload := expensePayloadForTest()
+	settlementPayload := map[string]any{
+		"from_user_id": fx.bob.String(), "to_user_id": fx.alice.String(),
+		"amount_minor": 1200, "currency": "EUR",
+	}
+	commentPayload := map[string]any{"expense_id": expenseID.String(), "body": "Hello"}
+
+	if _, err := Record(ctx, q, Event{GroupID: groupID, Type: "expense_added", ActorID: fx.alice, Payload: expensePayload}); err == nil || !strings.Contains(err.Error(), "expense_id is required") {
+		t.Fatalf("expense_added missing expense_id error = %v", err)
+	}
+	if _, err := Record(ctx, q, Event{GroupID: groupID, Type: "settlement_recorded", ActorID: fx.alice, Payload: settlementPayload}); err == nil || !strings.Contains(err.Error(), "settlement_id is required") {
+		t.Fatalf("settlement_recorded missing settlement_id error = %v", err)
+	}
+	if _, err := Record(ctx, q, Event{GroupID: groupID, Type: "comment_added", ActorID: fx.bob, ExpenseID: &expenseID, Payload: commentPayload}); err == nil || !strings.Contains(err.Error(), "comment_id is required") {
+		t.Fatalf("comment_added missing comment_id error = %v", err)
+	}
+	commentID := fx.newComment(t, groupID, expenseID)
+	noExpensePayload := map[string]any{"body": "Hello"}
+	if _, err := Record(ctx, q, Event{GroupID: groupID, Type: "comment_added", ActorID: fx.bob, CommentID: &commentID, Payload: noExpensePayload}); err == nil || !strings.Contains(err.Error(), "expense_id is required") {
+		t.Fatalf("comment_added missing expense_id error = %v", err)
+	}
+	if _, err := Record(ctx, q, Event{GroupID: groupID, Type: "group_created", ActorID: fx.alice, Payload: func() {}}); err == nil || !strings.Contains(err.Error(), "marshal payload") {
+		t.Fatalf("Record unmarshalable payload error = %v", err)
+	}
+}
+
 func TestRecordNotifiesTeiloJobsChannel(t *testing.T) {
 	fx := setupRecordFixture(t)
 	ctx := context.Background()
