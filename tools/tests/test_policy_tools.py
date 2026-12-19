@@ -123,6 +123,23 @@ class PiiToolTest(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("leak.txt:1:", result.stdout)
 
+    def test_git_diff_handles_non_ascii_filename(self):
+        bad_home = "/" + "home/" + "alice" + "/x"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            init_repo(repo)
+            commit_file(repo, "README.md", "synthetic\n", "chore: init")
+            base = git(repo, "rev-parse", "HEAD").stdout.strip()
+            commit_file(
+                repo,
+                "docs/café.md",
+                f"{bad_home}\n",
+                "chore: add unicode leak",
+            )
+            result = run_script(CHECK_PII, "--git-diff", base, cwd=repo)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("docs/café.md:1:", result.stdout)
+
 
 class CommitToolTest(unittest.TestCase):
     def test_conventional_subject_passes(self):

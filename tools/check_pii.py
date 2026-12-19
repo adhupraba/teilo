@@ -2,6 +2,7 @@
 """Scan text files for personal home paths and non-synthetic email addresses."""
 
 import argparse
+import os
 import pathlib
 import re
 import subprocess
@@ -68,6 +69,7 @@ def git_diff_files(base_rev, worktree, cwd):
         "git",
         "diff",
         "--name-only",
+        "-z",
         "--diff-filter=ACMR",
         revision,
     ]
@@ -75,13 +77,17 @@ def git_diff_files(base_rev, worktree, cwd):
         command,
         cwd=cwd,
         capture_output=True,
-        text=True,
         check=False,
     )
     if result.returncode != 0:
-        print(result.stderr.strip() or "git diff failed", file=sys.stderr)
+        stderr = result.stderr.decode("utf-8", errors="replace").strip()
+        print(stderr or "git diff failed", file=sys.stderr)
         return None
-    return [line for line in result.stdout.splitlines() if line.strip()]
+    return [
+        os.fsdecode(entry)
+        for entry in result.stdout.split(b"\0")
+        if entry
+    ]
 
 
 def main(argv=None):
