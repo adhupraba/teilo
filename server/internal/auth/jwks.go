@@ -83,7 +83,7 @@ func (v *JWKSVerifier) fetchKeys(ctx context.Context) ([]jwk.Key, time.Duration,
 	if err != nil {
 		return nil, 0, fmt.Errorf("fetch jwks: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))

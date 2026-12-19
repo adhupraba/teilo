@@ -1356,8 +1356,8 @@ func TestActivityToOutboxToFCMDataEndToEnd(t *testing.T) {
 	assertMessageData(t, msg.Data, wantData)
 
 	fcm := buildFCMMessage(calls[0].Token, msg)
-	if fcm.Token != "bob-token" {
-		t.Fatalf("fcm token = %q, want bob-token", fcm.Token)
+	if fcm.Fid != "bob-token" {
+		t.Fatalf("fcm token = %q, want bob-token", fcm.Fid)
 	}
 	if fcm.Notification == nil || fcm.Notification.Title != "Trip" || fcm.Notification.Body != "Alice added Dinner · €45.00" {
 		t.Fatalf("fcm notification = %+v", fcm.Notification)
@@ -1670,7 +1670,8 @@ func TestFCMSenderSendMapping(t *testing.T) {
 			Title: "Trip", Body: "Alice added Dinner · €45.00",
 			Data: map[string]string{"type": "expense_added", "group_id": "group-1", "expense_id": "expense-1", "seq": "17"},
 		}
-		result, err := sender.Send(nil, "device-token", msg)
+		var nilCtx context.Context
+		result, err := sender.Send(nilCtx, "device-token", msg)
 		if err != nil {
 			t.Fatalf("Send: %v", err)
 		}
@@ -1681,7 +1682,7 @@ func TestFCMSenderSendMapping(t *testing.T) {
 			t.Fatalf("sent messages = %d, want 1", len(client.messages))
 		}
 		got := client.messages[0]
-		if got.Token != "device-token" || got.Notification == nil || got.Notification.Title != "Trip" || got.Notification.Body != "Alice added Dinner · €45.00" {
+		if got.Fid != "device-token" || got.Notification == nil || got.Notification.Title != "Trip" || got.Notification.Body != "Alice added Dinner · €45.00" {
 			t.Fatalf("fcm message = %+v", got)
 		}
 		if !reflect.DeepEqual(got.Data, msg.Data) {
@@ -1735,8 +1736,8 @@ func TestBuildFCMMessageStructure(t *testing.T) {
 		},
 	}
 	fcm := buildFCMMessage("device-token", msg)
-	if fcm.Token != "device-token" {
-		t.Fatalf("Token = %q, want device-token", fcm.Token)
+	if fcm.Fid != "device-token" {
+		t.Fatalf("Fid = %q, want device-token", fcm.Fid)
 	}
 	if fcm.Notification == nil || fcm.Notification.Title != "Trip" || fcm.Notification.Body != "Alice added Dinner · €45.00" {
 		t.Fatalf("Notification = %+v", fcm.Notification)

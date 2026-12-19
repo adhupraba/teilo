@@ -299,7 +299,7 @@ func TestPanicRecoveryWritesProblemWithoutStackOrSecret(t *testing.T) {
 		t.Fatalf("span name leaked panic secret: %s", spans[0].Name)
 	}
 	for _, attr := range spans[0].Attributes {
-		if strings.Contains(attr.Value.Emit(), secret) {
+		if strings.Contains(attr.Value.String(), secret) {
 			t.Fatalf("span attribute %s leaked panic secret", attr.Key)
 		}
 	}
@@ -391,7 +391,7 @@ func TestSecretPathNeverLeaksInLogsSpansOrProblemBodies(t *testing.T) {
 		for _, attr := range span.Attributes {
 			spanText.WriteString(string(attr.Key))
 			spanText.WriteByte('=')
-			spanText.WriteString(attr.Value.Emit())
+			spanText.WriteString(attr.Value.String())
 			spanText.WriteByte(' ')
 			if key := string(attr.Key); key == "url.path" || key == "url.query" || key == "http.url" {
 				t.Errorf("span has unsafe URL attribute %q", key)

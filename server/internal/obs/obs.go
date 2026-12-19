@@ -129,7 +129,7 @@ func newLogger(format string, level slog.Level, version string, w io.Writer, bri
 		return nil, fmt.Errorf("invalid log format %q", format)
 	}
 
-	var handler slog.Handler = base
+	handler := base
 	if bridge != nil {
 		otelHandler := otelslog.NewHandler(
 			"teilo",

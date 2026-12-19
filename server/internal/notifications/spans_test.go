@@ -44,7 +44,7 @@ func setupSpanCapture(t *testing.T) *tracetest.InMemoryExporter {
 func spanAttributes(span tracetest.SpanStub) map[string]string {
 	attrs := make(map[string]string, len(span.Attributes))
 	for _, attr := range span.Attributes {
-		attrs[string(attr.Key)] = attr.Value.Emit()
+		attrs[string(attr.Key)] = attr.Value.String()
 	}
 	return attrs
 }
@@ -56,7 +56,7 @@ func spanText(span tracetest.SpanStub) string {
 		b.WriteByte(' ')
 		b.WriteString(string(attr.Key))
 		b.WriteByte('=')
-		b.WriteString(attr.Value.Emit())
+		b.WriteString(attr.Value.String())
 	}
 	for _, ev := range span.Events {
 		b.WriteString(" event=")
@@ -65,7 +65,7 @@ func spanText(span tracetest.SpanStub) string {
 			b.WriteByte(' ')
 			b.WriteString(string(attr.Key))
 			b.WriteByte('=')
-			b.WriteString(attr.Value.Emit())
+			b.WriteString(attr.Value.String())
 		}
 	}
 	if span.Status.Description != "" {

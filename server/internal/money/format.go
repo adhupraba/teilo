@@ -29,6 +29,7 @@ func Format(minor int64, code string) string {
 	sign := ""
 	if minor < 0 {
 		sign = negativeSign
+		// #nosec G115 -- -(minor+1) is non-negative for every negative int64, including MinInt64.
 		magnitude = uint64(-(minor + 1)) + 1
 	} else {
 		magnitude = uint64(minor)

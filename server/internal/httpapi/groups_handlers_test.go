@@ -173,7 +173,7 @@ func TestCreateGroupEndpointIdempotencyAndValidation(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("replayed POST status = %d, want 201; body=%s", rec.Code, rec.Body.String())
 	}
-	if string(rec.Body.Bytes()) != string(firstBody) {
+	if rec.Body.String() != string(firstBody) {
 		t.Fatalf("replayed body differs:\nfirst=%s\nreplay=%s", firstBody, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM groups`); n != 1 {
@@ -322,7 +322,7 @@ func TestUpdateGroupEndpointReplayConflictAndAccess(t *testing.T) {
 	}
 	// Replay with the same key returns byte-identical content and does not bump again.
 	rec = doRequest(t, handler, http.MethodPatch, "/v1/groups/"+groupID.String(), patchBody, jsonHeaders(patchKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstPatchBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstPatchBody) {
 		t.Fatalf("PATCH replay status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM groups WHERE id = $1 AND version = 2`, groupID); n != 1 {
@@ -473,7 +473,7 @@ func TestDeleteGroupEndpointOwnerAndErrors(t *testing.T) {
 	}
 	// Replay returns identical content and does not write new rows.
 	rec = doRequest(t, handler, http.MethodDelete, "/v1/groups/"+groupID.String()+"?base_version=1", "", jsonHeaders(deleteKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstBody) {
 		t.Fatalf("DELETE replay status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM groups WHERE id = $1 AND version = 2 AND deleted_at IS NOT NULL`, groupID); n != 1 {

@@ -94,7 +94,7 @@ func TestHTTPMiddlewareCapturesSafeLogsSpansAndMetrics(t *testing.T) {
 	}
 	spanText := span.Name
 	for _, A := range span.Attributes {
-		spanText += " " + string(A.Key) + "=" + A.Value.Emit()
+		spanText += " " + string(A.Key) + "=" + A.Value.String()
 	}
 	for _, secret := range secrets {
 		if strings.Contains(spanText, secret) {
@@ -196,7 +196,7 @@ func TestHTTPMiddlewareSanitizesRawFormatterAndDefaultFallback(t *testing.T) {
 		t.Fatalf("raw route span name = %q, want GET /unknown", spans[0].Name)
 	}
 	for _, attr := range spans[0].Attributes {
-		if strings.Contains(attr.Value.Emit(), secret) {
+		if strings.Contains(attr.Value.String(), secret) {
 			t.Fatalf("span attribute %s leaked raw route secret", attr.Key)
 		}
 	}

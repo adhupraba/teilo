@@ -1018,15 +1018,15 @@ func TestExpenseUpdateRulesAndConflicts(t *testing.T) {
 	_, err := withExpenseTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Expense, error) {
 		return Update(ctx, q, f.outsider, created.ID, updateInput(), 1)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = withExpenseTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Expense, error) {
 		return Update(ctx, q, f.leftMember, created.ID, updateInput(), 1)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = withExpenseTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Expense, error) {
 		return Update(ctx, q, f.alice, idgen.NewUUIDv7(), updateInput(), 1)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	v4Input := updateInput()
 	_, err = withExpenseTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Expense, error) {
 		return Update(ctx, q, f.alice, uuid.MustParse("550e8400-e29b-41d4-a716-446655440000"), v4Input, 1)
@@ -1184,15 +1184,15 @@ func TestExpenseDeleteRulesAndConflicts(t *testing.T) {
 	_, err := withExpenseTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.outsider, created.ID, 1)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = withExpenseTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.leftMember, created.ID, 1)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = withExpenseTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.alice, idgen.NewUUIDv7(), 1)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 
 	// base_version must be >= 1.
 	for _, baseVersion := range []int{0, -1} {
@@ -1263,7 +1263,7 @@ func TestExpenseDeleteRulesAndConflicts(t *testing.T) {
 	_, err = withExpenseTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.outsider, created.ID, 5)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 }
 
 func TestGetExpenseUnknownReturnsNotMember(t *testing.T) {
@@ -1271,7 +1271,7 @@ func TestGetExpenseUnknownReturnsNotMember(t *testing.T) {
 	_, err := withExpenseTx(t, context.Background(), f.pool, func(ctx context.Context, q *store.Queries) (Expense, error) {
 		return GetExpense(ctx, q, idgen.NewUUIDv7())
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 }
 
 func TestExpenseDateAndTimestampsPreservePlainDateUTC(t *testing.T) {

@@ -42,7 +42,7 @@ func NewFCMSender(ctx context.Context, cfg config.Config) (PushSender, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	app, err := firebase.NewApp(ctx, nil, option.WithCredentialsFile(cfg.FCMCredentialsFile))
+	app, err := firebase.NewApp(ctx, nil, option.WithAuthCredentialsFile(option.ServiceAccount, cfg.FCMCredentialsFile))
 	if err != nil {
 		return nil, fmt.Errorf("notifications: initialize firebase app: %w", err)
 	}
@@ -90,7 +90,7 @@ func buildFCMMessage(token string, msg Message) *messaging.Message {
 		data[key] = value
 	}
 	return &messaging.Message{
-		Token: token,
+		Fid: token,
 		Notification: &messaging.Notification{
 			Title: msg.Title,
 			Body:  msg.Body,

@@ -182,7 +182,7 @@ func TestExpensesEndpointsLifecycleIdempotencyAndPrivacy(t *testing.T) {
 
 	// Replay same key returns identical stored bytes and writes nothing new.
 	rec = doRequest(t, handler, http.MethodPost, "/v1/expenses", body, jsonHeaders(createKey))
-	if rec.Code != http.StatusCreated || string(rec.Body.Bytes()) != string(firstCreateBody) {
+	if rec.Code != http.StatusCreated || rec.Body.String() != string(firstCreateBody) {
 		t.Fatalf("replayed create status=%d body=%s, want identical 201", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM expenses WHERE group_id = $1`, groupID); n != 1 {
@@ -246,7 +246,7 @@ func TestExpensesEndpointsLifecycleIdempotencyAndPrivacy(t *testing.T) {
 		t.Fatalf("updated children payers=%+v splits=%+v", updated.Payers, updated.Splits)
 	}
 	rec = doRequest(t, handler, http.MethodPatch, "/v1/expenses/"+expenseID.String(), patchBody, jsonHeaders(patchKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstPatchBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstPatchBody) {
 		t.Fatalf("replayed PATCH status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM expenses WHERE id = $1 AND version = 2 AND description = 'Updated Secret Expense'`, expenseID); n != 1 {
@@ -383,7 +383,7 @@ func TestExpensesEndpointsLifecycleIdempotencyAndPrivacy(t *testing.T) {
 		t.Fatalf("deleted entity = %+v", deleted)
 	}
 	rec = doRequest(t, handler, http.MethodDelete, "/v1/expenses/"+expenseID.String()+"?base_version=5", "", jsonHeaders(deleteKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstDeleteBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstDeleteBody) {
 		t.Fatalf("replayed DELETE status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM expenses WHERE id = $1 AND version = 6 AND deleted_at IS NOT NULL`, expenseID); n != 1 {

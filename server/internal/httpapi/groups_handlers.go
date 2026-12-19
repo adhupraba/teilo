@@ -54,7 +54,7 @@ func (s *Server) CreateGroup(ctx context.Context, request CreateGroupRequestObje
 			Name:          body.Name,
 			Currency:      body.Currency,
 			Icon:          string(body.Icon),
-			Color:         int16(body.Color),
+			Color:         int16(body.Color), // #nosec G115 -- OpenAPI validation bounds color to int16 range.
 			SimplifyDebts: body.SimplifyDebts,
 		})
 		if err != nil {
@@ -88,7 +88,7 @@ func (s *Server) UpdateGroup(ctx context.Context, request UpdateGroupRequestObje
 			Name:          body.Name,
 			Currency:      body.Currency,
 			Icon:          string(body.Icon),
-			Color:         int16(body.Color),
+			Color:         int16(body.Color), // #nosec G115 -- OpenAPI validation bounds color to int16 range.
 			SimplifyDebts: body.SimplifyDebts,
 			BaseVersion:   body.BaseVersion,
 		})

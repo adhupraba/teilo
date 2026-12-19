@@ -137,6 +137,7 @@ func mulDivMod(a, b, divisor int64) (int64, int64, error) {
 	if hi != 0 || lo > math.MaxInt64 {
 		return 0, 0, fmt.Errorf("%w: multiplication overflow", ErrInvalidSplit)
 	}
+	// #nosec G115 -- hi == 0 and lo <= MaxInt64, and divisor > 0, so both results fit in int64.
 	return int64(lo / uint64(divisor)), int64(lo % uint64(divisor)), nil
 }
 

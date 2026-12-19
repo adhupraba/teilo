@@ -374,7 +374,7 @@ func TestCreateGroupDuplicateIDReturnsAlreadyExists(t *testing.T) {
 			SimplifyDebts: false,
 		})
 	})
-	assertAppError(t, err, 409, "already_exists")
+	_ = assertAppError(t, err, 409, "already_exists")
 	if n := countRows(t, pool, `SELECT count(*) FROM groups WHERE id = $1`, groupID); n != 1 {
 		t.Fatalf("group rows = %d, want 1", n)
 	}
@@ -556,13 +556,13 @@ func TestUpdateGroupAccessValidationAndDeletedGroup(t *testing.T) {
 	bad := base
 	bad.Name = ""
 	if _, err := update(outsider, groupID, bad); err != nil {
-		assertAppError(t, err, 404, "not_member")
+		_ = assertAppError(t, err, 404, "not_member")
 	}
 	if _, err := update(outsider, groupID, base); err != nil {
-		assertAppError(t, err, 404, "not_member")
+		_ = assertAppError(t, err, 404, "not_member")
 	}
 	if _, err := update(alice, idgen.NewUUIDv7(), base); err != nil {
-		assertAppError(t, err, 404, "not_member")
+		_ = assertAppError(t, err, 404, "not_member")
 	}
 
 	// Left member is treated as absent.
@@ -570,7 +570,7 @@ func TestUpdateGroupAccessValidationAndDeletedGroup(t *testing.T) {
 	insertGroupFixture(t, pool, leftGroup, alice, "Left Group", false)
 	insertMembershipFixture(t, pool, leftGroup, alice, "member", true)
 	if _, err := update(alice, leftGroup, base); err != nil {
-		assertAppError(t, err, 404, "not_member")
+		_ = assertAppError(t, err, 404, "not_member")
 	}
 
 	// Soft-deleted group is treated as absent even when membership is active.
@@ -578,7 +578,7 @@ func TestUpdateGroupAccessValidationAndDeletedGroup(t *testing.T) {
 	insertGroupFixture(t, pool, deletedGroup, alice, "Deleted Group", true)
 	insertMembershipFixture(t, pool, deletedGroup, alice, "owner", false)
 	if _, err := update(alice, deletedGroup, base); err != nil {
-		assertAppError(t, err, 404, "not_member")
+		_ = assertAppError(t, err, 404, "not_member")
 	}
 
 	// Field validation errors do not mutate the group.
@@ -638,7 +638,7 @@ func TestUpdateGroupCurrencyLocked(t *testing.T) {
 		_, err := update(alice, groupID, UpdateGroupInput{
 			Name: "Expense Group", Currency: "USD", Icon: "plane", Color: 1, SimplifyDebts: true, BaseVersion: 1,
 		})
-		assertAppError(t, err, 422, "group_currency_locked")
+		_ = assertAppError(t, err, 422, "group_currency_locked")
 		if n := countRows(t, pool, `SELECT count(*) FROM groups WHERE id = $1 AND currency = 'EUR' AND version = 1`, groupID); n != 1 {
 			t.Fatal("locked currency update mutated group")
 		}
@@ -664,7 +664,7 @@ func TestUpdateGroupCurrencyLocked(t *testing.T) {
 		_, err := update(alice, groupID, UpdateGroupInput{
 			Name: "Settlement Group", Currency: "GBP", Icon: "plane", Color: 1, SimplifyDebts: true, BaseVersion: 1,
 		})
-		assertAppError(t, err, 422, "group_currency_locked")
+		_ = assertAppError(t, err, 422, "group_currency_locked")
 	})
 
 	t.Run("soft-deleted settlement row locks currency", func(t *testing.T) {
@@ -676,7 +676,7 @@ func TestUpdateGroupCurrencyLocked(t *testing.T) {
 		_, err := update(alice, groupID, UpdateGroupInput{
 			Name: "Deleted Settlement Group", Currency: "GBP", Icon: "plane", Color: 1, SimplifyDebts: true, BaseVersion: 1,
 		})
-		assertAppError(t, err, 422, "group_currency_locked")
+		_ = assertAppError(t, err, 422, "group_currency_locked")
 	})
 }
 
@@ -705,13 +705,13 @@ func TestDeleteGroupOwnerSoftDeletesAndTombstones(t *testing.T) {
 
 	// Non-owner active member is forbidden.
 	_, err := del(member, groupID, 1)
-	assertAppError(t, err, 403, "forbidden")
+	_ = assertAppError(t, err, 403, "forbidden")
 
 	// Outsider and nonexistent groups are not_member.
 	_, err = del(outsider, groupID, 1)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = del(owner, idgen.NewUUIDv7(), 1)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 
 	// Stale version is a conflict with current_version and latest actor.
 	_, err = del(owner, groupID, 9)
@@ -741,7 +741,7 @@ func TestDeleteGroupOwnerSoftDeletesAndTombstones(t *testing.T) {
 	insertGroupFixture(t, pool, leftOwnerGroup, leftMember, "Left Owner Group", false)
 	insertMembershipFixture(t, pool, leftOwnerGroup, leftMember, "owner", true)
 	_, err = del(leftMember, leftOwnerGroup, 1)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 
 	deleted, err := del(owner, groupID, 1)
 	requireNoError(t, err, "Delete group")
@@ -810,9 +810,9 @@ func TestDeleteGroupOwnerSoftDeletesAndTombstones(t *testing.T) {
 			Name: "After Delete", Currency: "EUR", Icon: "plane", Color: 1, SimplifyDebts: true, BaseVersion: 2,
 		})
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = del(owner, groupID, 2)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 }
 
 func TestDeleteGroupRejectsNonEmptyIncludingSoftDeletedRows(t *testing.T) {
@@ -834,7 +834,7 @@ func TestDeleteGroupRejectsNonEmptyIncludingSoftDeletedRows(t *testing.T) {
 		createGroupForTest(t, pool, owner, groupID, "Expense Group")
 		insertExpenseFixture(t, pool, idgen.NewUUIDv7(), groupID, owner, true)
 		_, err := del(groupID)
-		assertAppError(t, err, 409, "group_not_empty")
+		_ = assertAppError(t, err, 409, "group_not_empty")
 		if n := countRows(t, pool, `SELECT count(*) FROM groups WHERE id = $1 AND deleted_at IS NULL AND version = 1`, groupID); n != 1 {
 			t.Fatal("non-empty group was deleted")
 		}
@@ -852,7 +852,7 @@ func TestDeleteGroupRejectsNonEmptyIncludingSoftDeletedRows(t *testing.T) {
 		insertMembershipFixture(t, pool, groupID, other, "member", false)
 		insertSettlementFixture(t, pool, idgen.NewUUIDv7(), groupID, owner, other, false)
 		_, err := del(groupID)
-		assertAppError(t, err, 409, "group_not_empty")
+		_ = assertAppError(t, err, 409, "group_not_empty")
 	})
 
 	t.Run("soft-deleted settlement blocks delete", func(t *testing.T) {
@@ -861,6 +861,6 @@ func TestDeleteGroupRejectsNonEmptyIncludingSoftDeletedRows(t *testing.T) {
 		insertMembershipFixture(t, pool, groupID, other, "member", false)
 		insertSettlementFixture(t, pool, idgen.NewUUIDv7(), groupID, owner, other, true)
 		_, err := del(groupID)
-		assertAppError(t, err, 409, "group_not_empty")
+		_ = assertAppError(t, err, 409, "group_not_empty")
 	})
 }

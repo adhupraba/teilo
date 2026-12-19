@@ -202,17 +202,17 @@ func TestCreateInviteDefaultsCustomValidationAndTokenHashOnly(t *testing.T) {
 	}
 
 	_, err = create(outsider, groupID, InviteCreateInput{})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = create(leftMember, groupID, InviteCreateInput{})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = create(alice, uuid.Nil, InviteCreateInput{})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 
 	deletedGroup := idgen.NewUUIDv7()
 	insertGroupFixture(t, pool, deletedGroup, alice, "Deleted Invite Group", true)
 	insertMembershipFixture(t, pool, deletedGroup, alice, "owner", false)
 	_, err = create(alice, deletedGroup, InviteCreateInput{})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 }
 
 func intPtr(v int) *int { return &v }
@@ -319,16 +319,16 @@ func TestListInvitesMetadataOrderingMembershipAndNoSecrets(t *testing.T) {
 	}
 
 	_, err = list(outsider, groupID)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = list(leftMember, groupID)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = list(alice, uuid.Nil)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	deletedGroup := idgen.NewUUIDv7()
 	insertGroupFixture(t, pool, deletedGroup, alice, "Deleted List Group", true)
 	insertMembershipFixture(t, pool, deletedGroup, alice, "owner", false)
 	_, err = list(alice, deletedGroup)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 }
 
 func TestRevokeInviteIdempotentAndMembershipRules(t *testing.T) {
@@ -363,11 +363,11 @@ func TestRevokeInviteIdempotentAndMembershipRules(t *testing.T) {
 	activityBefore := countRows(t, pool, `SELECT count(*) FROM activity WHERE group_id = $1`, groupID)
 	outboxBefore := countRows(t, pool, `SELECT count(*) FROM notification_outbox WHERE group_id = $1`, groupID)
 
-	assertAppError(t, revoke(outsider, groupID, inv.ID), 404, "not_member")
-	assertAppError(t, revoke(leftMember, groupID, inv.ID), 404, "not_member")
-	assertAppError(t, revoke(alice, otherGroup, inv.ID), 404, "not_found")
-	assertAppError(t, revoke(alice, groupID, idgen.NewUUIDv7()), 404, "not_found")
-	assertAppError(t, revoke(alice, idgen.NewUUIDv7(), inv.ID), 404, "not_member")
+	_ = assertAppError(t, revoke(outsider, groupID, inv.ID), 404, "not_member")
+	_ = assertAppError(t, revoke(leftMember, groupID, inv.ID), 404, "not_member")
+	_ = assertAppError(t, revoke(alice, otherGroup, inv.ID), 404, "not_found")
+	_ = assertAppError(t, revoke(alice, groupID, idgen.NewUUIDv7()), 404, "not_found")
+	_ = assertAppError(t, revoke(alice, idgen.NewUUIDv7(), inv.ID), 404, "not_member")
 	var revokedAt pgtype.Timestamptz
 	requireNoError(t, pool.QueryRow(ctx, `SELECT revoked_at FROM group_invites WHERE id = $1`, inv.ID).Scan(&revokedAt), "load revoked_at before")
 	if revokedAt.Valid {
@@ -478,29 +478,29 @@ func TestPreviewInvitePublicDataCapOrderingAndValidation(t *testing.T) {
 
 	unknown := testInviteToken('Z')
 	_, err = preview(outsider, unknown)
-	assertAppError(t, err, 404, "not_found")
+	_ = assertAppError(t, err, 404, "not_found")
 
 	expiredID := idgen.NewUUIDv7()
 	expiredToken := testInviteToken('B')
 	insertInviteFixture(t, pool, expiredID, groupID, inviter, expiredToken, time.Now().UTC().Add(-time.Minute), 5, 0, false)
 	_, err = preview(outsider, expiredToken)
-	assertAppError(t, err, 410, "invite_expired")
+	_ = assertAppError(t, err, 410, "invite_expired")
 
 	revokedID := idgen.NewUUIDv7()
 	revokedToken := testInviteToken('C')
 	insertInviteFixture(t, pool, revokedID, groupID, inviter, revokedToken, time.Now().UTC().Add(time.Hour), 5, 0, true)
 	_, err = preview(outsider, revokedToken)
-	assertAppError(t, err, 410, "invite_expired")
+	_ = assertAppError(t, err, 410, "invite_expired")
 
 	exhaustedID := idgen.NewUUIDv7()
 	exhaustedToken := testInviteToken('D')
 	insertInviteFixture(t, pool, exhaustedID, groupID, inviter, exhaustedToken, time.Now().UTC().Add(time.Hour), 2, 2, false)
 	_, err = preview(outsider, exhaustedToken)
-	assertAppError(t, err, 410, "invite_exhausted")
+	_ = assertAppError(t, err, 410, "invite_exhausted")
 	overusedToken := testInviteToken('E')
 	insertInviteFixture(t, pool, idgen.NewUUIDv7(), groupID, inviter, overusedToken, time.Now().UTC().Add(time.Hour), 2, 3, false)
 	_, err = preview(outsider, overusedToken)
-	assertAppError(t, err, 410, "invite_exhausted")
+	_ = assertAppError(t, err, 410, "invite_exhausted")
 
 	deletedGroup := idgen.NewUUIDv7()
 	insertGroupFixture(t, pool, deletedGroup, inviter, "Deleted Preview Secret Group", true)
@@ -508,7 +508,7 @@ func TestPreviewInvitePublicDataCapOrderingAndValidation(t *testing.T) {
 	deletedToken := testInviteToken('F')
 	insertInviteFixture(t, pool, idgen.NewUUIDv7(), deletedGroup, inviter, deletedToken, time.Now().UTC().Add(time.Hour), 5, 0, false)
 	_, err = preview(outsider, deletedToken)
-	assertAppError(t, err, 404, "not_found")
+	_ = assertAppError(t, err, 404, "not_found")
 
 	// A deleted inviter is shown as "Deleted user" even if the display name was
 	// not rewritten by an anonymisation pass.
@@ -675,7 +675,7 @@ func TestAcceptInviteRejectsInvalidInvitesAndGroupDeleted(t *testing.T) {
 	}
 
 	_, err := accept(testInviteToken('X'))
-	assertAppError(t, err, 404, "not_found")
+	_ = assertAppError(t, err, 404, "not_found")
 
 	expiredToken := testInviteToken('Y')
 	expiredGroup := idgen.NewUUIDv7()
@@ -683,7 +683,7 @@ func TestAcceptInviteRejectsInvalidInvitesAndGroupDeleted(t *testing.T) {
 	createGroupForTest(t, pool, owner, expiredGroup, "Expired Accept Group")
 	insertInviteFixture(t, pool, expiredID, expiredGroup, owner, expiredToken, time.Now().UTC().Add(-time.Minute), 5, 0, false)
 	_, err = accept(expiredToken)
-	assertAppError(t, err, 410, "invite_expired")
+	_ = assertAppError(t, err, 410, "invite_expired")
 
 	revokedToken := testInviteToken('W')
 	revokedID := idgen.NewUUIDv7()
@@ -691,7 +691,7 @@ func TestAcceptInviteRejectsInvalidInvitesAndGroupDeleted(t *testing.T) {
 	createGroupForTest(t, pool, owner, revokedGroup, "Revoked Accept Group")
 	insertInviteFixture(t, pool, revokedID, revokedGroup, owner, revokedToken, time.Now().UTC().Add(time.Hour), 5, 0, true)
 	_, err = accept(revokedToken)
-	assertAppError(t, err, 410, "invite_expired")
+	_ = assertAppError(t, err, 410, "invite_expired")
 
 	exhaustedToken := testInviteToken('V')
 	exhaustedID := idgen.NewUUIDv7()
@@ -699,7 +699,7 @@ func TestAcceptInviteRejectsInvalidInvitesAndGroupDeleted(t *testing.T) {
 	createGroupForTest(t, pool, owner, exhaustedGroup, "Exhausted Accept Group")
 	insertInviteFixture(t, pool, exhaustedID, exhaustedGroup, owner, exhaustedToken, time.Now().UTC().Add(time.Hour), 2, 2, false)
 	_, err = accept(exhaustedToken)
-	assertAppError(t, err, 410, "invite_exhausted")
+	_ = assertAppError(t, err, 410, "invite_exhausted")
 
 	deletedGroup := idgen.NewUUIDv7()
 	insertGroupFixture(t, pool, deletedGroup, owner, "Deleted Accept Group", true)
@@ -707,7 +707,7 @@ func TestAcceptInviteRejectsInvalidInvitesAndGroupDeleted(t *testing.T) {
 	deletedToken := testInviteToken('U')
 	insertInviteFixture(t, pool, idgen.NewUUIDv7(), deletedGroup, owner, deletedToken, time.Now().UTC().Add(time.Hour), 5, 0, false)
 	_, err = accept(deletedToken)
-	assertAppError(t, err, 404, "not_found")
+	_ = assertAppError(t, err, 404, "not_found")
 
 	if n := countRows(t, pool, `SELECT count(*) FROM group_members WHERE user_id = $1`, target); n != 0 {
 		t.Fatalf("rejected accepts created memberships = %d, want 0", n)
@@ -793,7 +793,7 @@ func TestAcceptInviteMemberLimitAndConcurrentAccepts(t *testing.T) {
 	_, err := withGroupsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (InviteAcceptResponse, error) {
 		return AcceptInvite(ctx, q, targetC, inviteC.Token)
 	})
-	assertAppError(t, err, 409, "member_limit_reached")
+	_ = assertAppError(t, err, 409, "member_limit_reached")
 	if n := countRows(t, pool, `SELECT count(*) FROM group_invites WHERE id = $1 AND uses = 0`, inviteC.ID); n != 1 {
 		t.Fatal("limit-rejected accept incremented invite uses")
 	}

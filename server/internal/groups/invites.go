@@ -200,7 +200,7 @@ func CreateInvite(ctx context.Context, q *store.Queries, actorID, groupID uuid.U
 		TokenHash: tokenHash,
 		CreatedBy: actorID,
 		ExpiresAt: pgtype.Timestamptz{Time: expiresAt, Valid: true},
-		MaxUses:   int32(maxUses),
+		MaxUses:   int32(maxUses), // #nosec G115 -- resolveInviteOptions bounds maxUses to 1..100.
 	})
 	if err != nil {
 		if isUniqueViolation(err) {

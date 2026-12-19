@@ -119,7 +119,7 @@ func TestInvitesEndpointsLifecycleIdempotencyAndAuth(t *testing.T) {
 
 	// Replay returns identical bytes and writes nothing new.
 	rec = doRequest(t, handler, http.MethodPost, "/v1/groups/"+mainGroup.String()+"/invites", "", authHeaders(createKey))
-	if rec.Code != http.StatusCreated || string(rec.Body.Bytes()) != string(firstCreateBody) {
+	if rec.Code != http.StatusCreated || rec.Body.String() != string(firstCreateBody) {
 		t.Fatalf("replayed create status=%d body=%s, want identical 201", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM group_invites WHERE group_id = $1`, mainGroup); n != 1 {
@@ -143,7 +143,7 @@ func TestInvitesEndpointsLifecycleIdempotencyAndAuth(t *testing.T) {
 		t.Fatalf("custom expiry delta = %v, want ~2 days", customDelta)
 	}
 	rec = doRequest(t, handler, http.MethodPost, "/v1/groups/"+mainGroup.String()+"/invites", customBody, jsonHeaders(customKey))
-	if rec.Code != http.StatusCreated || string(rec.Body.Bytes()) != string(firstCustomBody) {
+	if rec.Code != http.StatusCreated || rec.Body.String() != string(firstCustomBody) {
 		t.Fatalf("replayed custom create status=%d body=%s, want identical 201", rec.Code, rec.Body.String())
 	}
 
@@ -238,7 +238,7 @@ func TestInvitesEndpointsLifecycleIdempotencyAndAuth(t *testing.T) {
 		t.Fatalf("group_member change rows = %d, want 1", n)
 	}
 	rec = doRequest(t, handler, http.MethodPost, "/v1/invites/"+joinToken+"/accept", "", authHeaders(acceptKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstAcceptBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstAcceptBody) {
 		t.Fatalf("replayed accept status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM activity WHERE group_id = $1 AND type = 'member_joined'`, joinGroup); n != 1 {

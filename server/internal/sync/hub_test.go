@@ -105,7 +105,6 @@ type sseStream struct {
 	errCh      chan error
 	closed     chan struct{}
 	cancel     context.CancelFunc
-	closeOnce  sync.Once
 	closeMu    sync.Mutex
 	closedFlag bool
 }
@@ -118,7 +117,7 @@ func openSSE(t *testing.T, url string) *sseStream {
 		cancel()
 		t.Fatalf("new SSE request: %v", err)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req) //nolint:bodyclose // sseStream.close closes the body via t.Cleanup.
 	if err != nil {
 		cancel()
 		t.Fatalf("open SSE stream: %v", err)

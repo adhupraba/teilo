@@ -50,7 +50,6 @@ type watchSSEStream struct {
 	errCh     chan error
 	closed    chan struct{}
 	cancel    context.CancelFunc
-	closeOnce sync.Once
 	closeMu   sync.Mutex
 	closedFlg bool
 }
@@ -66,7 +65,7 @@ func openWatchSSE(t *testing.T, url string, headers map[string]string) *watchSSE
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req) //nolint:bodyclose // stream.close closes the body via t.Cleanup.
 	if err != nil {
 		cancel()
 		t.Fatalf("open watch SSE: %v", err)
@@ -197,7 +196,7 @@ func parseInt64(raw string) (int64, error) {
 	return n, err
 }
 
-func watchHTTPRequest(t *testing.T, client *http.Client, method, url, body string, headers map[string]string) (*http.Response, string) {
+func watchHTTPRequest(t *testing.T, client *http.Client, method, url, body string, headers map[string]string) (int, string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(context.Background(), method, url, strings.NewReader(body))
 	if err != nil {
@@ -210,12 +209,12 @@ func watchHTTPRequest(t *testing.T, client *http.Client, method, url, body strin
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, url, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read %s response: %v", method, err)
 	}
-	return resp, string(data)
+	return resp.StatusCode, string(data)
 }
 
 func TestWatchSyncRequiresAuthAndNilHubFailsClosed(t *testing.T) {
@@ -264,9 +263,9 @@ func TestWatchSyncStreamsCursorAfterCommitAndSkipsReplay(t *testing.T) {
 	key := idgen.NewUUIDv7().String()
 	headers := jsonHeaders(key)
 	body := profileUpdateBody(t, "Alice Watch", 1, "en", allTruePrefs(), 1)
-	resp, respBody := watchHTTPRequest(t, client, http.MethodPatch, srv.URL+"/v1/me", body, headers)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("PATCH /v1/me status = %d, want 200; body=%s", resp.StatusCode, respBody)
+	status, respBody := watchHTTPRequest(t, client, http.MethodPatch, srv.URL+"/v1/me", body, headers)
+	if status != http.StatusOK {
+		t.Fatalf("PATCH /v1/me status = %d, want 200; body=%s", status, respBody)
 	}
 	seq := stream.nextCursorSeq(t, 5*time.Second)
 	var maxSeq int64
@@ -284,9 +283,9 @@ func TestWatchSyncStreamsCursorAfterCommitAndSkipsReplay(t *testing.T) {
 	}
 
 	// Replaying the same idempotency key must not publish again.
-	resp, respBody = watchHTTPRequest(t, client, http.MethodPatch, srv.URL+"/v1/me", body, headers)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("replayed PATCH status = %d, want 200; body=%s", resp.StatusCode, respBody)
+	status, respBody = watchHTTPRequest(t, client, http.MethodPatch, srv.URL+"/v1/me", body, headers)
+	if status != http.StatusOK {
+		t.Fatalf("replayed PATCH status = %d, want 200; body=%s", status, respBody)
 	}
 	stream.expectNoEvent(t, 250*time.Millisecond)
 	if got := commitCalls.Load(); got != 1 {
@@ -343,10 +342,10 @@ func TestWatchSyncLogsSpansAndStreamsContainNoSecrets(t *testing.T) {
 	stream.expectInitial(t)
 
 	key := idgen.NewUUIDv7().String()
-	resp, respBody := watchHTTPRequest(t, srv.Client(), http.MethodPatch, srv.URL+"/v1/me",
+	status, respBody := watchHTTPRequest(t, srv.Client(), http.MethodPatch, srv.URL+"/v1/me",
 		profileUpdateBody(t, "Secret Watch Name", 1, "en", allTruePrefs(), 1), jsonHeaders(key))
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("PATCH /v1/me status = %d, want 200; body=%s", resp.StatusCode, respBody)
+	if status != http.StatusOK {
+		t.Fatalf("PATCH /v1/me status = %d, want 200; body=%s", status, respBody)
 	}
 	seq := stream.nextCursorSeq(t, 5*time.Second)
 	stream.close()
@@ -377,7 +376,7 @@ func TestWatchSyncLogsSpansAndStreamsContainNoSecrets(t *testing.T) {
 		for _, attr := range span.Attributes {
 			spanText.WriteString(string(attr.Key))
 			spanText.WriteByte('=')
-			spanText.WriteString(attr.Value.Emit())
+			spanText.WriteString(attr.Value.String())
 			spanText.WriteByte(' ')
 		}
 		spanText.WriteByte('\n')

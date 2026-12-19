@@ -109,7 +109,7 @@ func (s *Server) handlerWithRoutes() http.Handler {
 // → post-auth rate limit → idempotency header check → OpenAPI validation →
 // strict handler.
 func (s *Server) Handler() http.Handler {
-	var h http.Handler = s.handlerWithRoutes()
+	h := s.handlerWithRoutes()
 	h = s.responseContextMiddleware(h)
 	h = s.hooksTailMiddleware(h)
 	h = s.validationMiddleware(h)
@@ -252,13 +252,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 				return
 			}
 		}
-		principal := auth.Principal{
-			UserID:      claims.UserID,
-			Email:       claims.Email,
-			DisplayName: claims.DisplayName,
-			Locale:      claims.Locale,
-			Role:        claims.Role,
-		}
+		principal := auth.Principal(claims)
 		next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), principal)))
 	})
 }

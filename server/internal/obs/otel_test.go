@@ -14,7 +14,6 @@ import (
 
 	"github.com/adhupraba/teilo/server/internal/config"
 	"go.opentelemetry.io/otel"
-	logglobal "go.opentelemetry.io/otel/log/global"
 	nooplog "go.opentelemetry.io/otel/log/noop"
 	noopmetric "go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
@@ -145,7 +144,7 @@ func saveGlobalOTelForTest(t *testing.T) {
 	t.Helper()
 	prevTP := otel.GetTracerProvider()
 	prevMP := otel.GetMeterProvider()
-	prevLP := logglobal.GetLoggerProvider()
+	prevLP := otel.GetLoggerProvider()
 	prevProp := otel.GetTextMapPropagator()
 	t.Cleanup(func() {
 		if prevTP != otel.GetTracerProvider() {
@@ -154,8 +153,8 @@ func saveGlobalOTelForTest(t *testing.T) {
 		if prevMP != otel.GetMeterProvider() {
 			otel.SetMeterProvider(prevMP)
 		}
-		if prevLP != logglobal.GetLoggerProvider() {
-			logglobal.SetLoggerProvider(prevLP)
+		if prevLP != otel.GetLoggerProvider() {
+			otel.SetLoggerProvider(prevLP)
 		}
 		if prevProp != otel.GetTextMapPropagator() {
 			otel.SetTextMapPropagator(prevProp)

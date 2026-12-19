@@ -478,7 +478,7 @@ func TestSyncPullEndpointLogsSpansAndProblemsContainNoSecrets(t *testing.T) {
 		for _, attr := range span.Attributes {
 			spanText.WriteString(string(attr.Key))
 			spanText.WriteByte('=')
-			spanText.WriteString(attr.Value.Emit())
+			spanText.WriteString(attr.Value.String())
 			spanText.WriteByte(' ')
 		}
 		spanText.WriteByte('\n')

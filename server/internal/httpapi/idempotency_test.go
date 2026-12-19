@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -670,7 +669,7 @@ func TestAccountsLogsSpansAndProblemsContainNoPII(t *testing.T) {
 		for _, attr := range span.Attributes {
 			spanText.WriteString(string(attr.Key))
 			spanText.WriteByte('=')
-			spanText.WriteString(attr.Value.Emit())
+			spanText.WriteString(attr.Value.String())
 			spanText.WriteByte(' ')
 		}
 		spanText.WriteByte('\n')
@@ -714,7 +713,7 @@ func TestDeleteDeviceAndUpdateMeResponsesHaveStableBodiesAcrossReplay(t *testing
 
 	deviceID := idgen.NewUUIDv7()
 	delKey := idgen.NewUUIDv7().String()
-	deviceBody := fmt.Sprintf(`{"platform":"ios","push_token":"stable-token"}`)
+	deviceBody := `{"platform":"ios","push_token":"stable-token"}`
 	putFirst := doRequest(t, handler, http.MethodPut, "/v1/devices/"+deviceID.String(), deviceBody, jsonHeaders(idgen.NewUUIDv7().String()))
 	if putFirst.Code != http.StatusOK {
 		t.Fatalf("PUT device status = %d, want 200; body=%s", putFirst.Code, putFirst.Body.String())

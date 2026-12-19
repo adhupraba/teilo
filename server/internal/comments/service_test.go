@@ -408,30 +408,30 @@ func TestCommentCreateRulesAndRejections(t *testing.T) {
 	_, err := withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Create(ctx, q, f.outsider, f.expenseID, CreateCommentInput{ID: idgen.NewUUIDv7(), Body: "Outsider Secret body"})
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Create(ctx, q, f.leftMember, f.expenseID, CreateCommentInput{ID: idgen.NewUUIDv7(), Body: "Left Secret body"})
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 
 	// Unknown expense, deleted expense, expense in another group, and expense
 	// in a deleted group are all not_member.
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Create(ctx, q, f.alice, idgen.NewUUIDv7(), CreateCommentInput{ID: idgen.NewUUIDv7(), Body: "Unknown Secret body"})
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Create(ctx, q, f.alice, f.deletedExpense, CreateCommentInput{ID: idgen.NewUUIDv7(), Body: "Deleted Expense Secret body"})
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Create(ctx, q, f.alice, f.otherExpenseID, CreateCommentInput{ID: idgen.NewUUIDv7(), Body: "Other Group Secret body"})
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Create(ctx, q, f.alice, f.deletedGroupEx, CreateCommentInput{ID: idgen.NewUUIDv7(), Body: "Deleted Group Secret body"})
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 
 	// Validation: actor, id, blank/whitespace-only, over-limit body.
 	validID := idgen.NewUUIDv7()
@@ -566,19 +566,19 @@ func TestCommentUpdateAndDeleteAccessAndConflicts(t *testing.T) {
 	_, err := withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Update(ctx, q, f.bob, idgen.NewUUIDv7(), "Secret update body", 1)
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.bob, idgen.NewUUIDv7(), 1)
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Update(ctx, q, f.outsider, created.ID, "Secret update body", 1)
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.outsider, created.ID, 1)
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 
 	// A comment authored by a member who has since left is not accessible to them.
 	leftCommentID := idgen.NewUUIDv7()
@@ -590,11 +590,11 @@ func TestCommentUpdateAndDeleteAccessAndConflicts(t *testing.T) {
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Comment, error) {
 		return Update(ctx, q, f.leftMember, leftCommentID, "Left Secret update", 1)
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 	_, err = withCommentTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.leftMember, leftCommentID, 1)
 	})
-	assertCommentAppError(t, err, 404, "not_member")
+	_ = assertCommentAppError(t, err, 404, "not_member")
 
 	// Invalid path ids and base_version bounds are validation errors.
 	for _, id := range []uuid.UUID{uuid.MustParse("550e8400-e29b-41d4-a716-446655440000")} {

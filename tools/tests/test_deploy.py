@@ -47,8 +47,14 @@ REQUIRED_MAKE_TARGETS = [
     "sync-fixtures",
     "sync-fixtures-check",
     "server-dev",
+    "server-generate",
     "server-test",
     "server-lint",
+    "server-cover",
+    "server-security",
+    "server-licences",
+    "server-build",
+    "server-drift",
     "app-run",
     "app-test",
     "app-analyze",
@@ -252,6 +258,49 @@ class DeployTest(unittest.TestCase):
         pii = "\n".join(recipe_lines(text, "pii-check"))
         self.assertIn("tools/check_pii.py", pii)
         self.assertIn("git ls-files", pii)
+
+    def test_server_make_targets_are_wired_and_pinned(self):
+        text = MAKEFILE.read_text(encoding="utf-8")
+        for pin in (
+            "golangci-lint@v2.16.0",
+            "govulncheck@v1.11.0",
+            "gosec@v2.30.0",
+            "go-licenses/v2@v2.0.1",
+            "sqlc@v1.31.1",
+            "oapi-codegen@v2.9.0",
+            "vacuum@v0.43.2",
+        ):
+            self.assertIn(pin, text, f"missing pinned tool {pin} in Makefile")
+        recipes = {
+            "server-generate": ["sqlc", "oapi-codegen"],
+            "server-lint": [
+                "gofmt",
+                "vet ./...",
+                "golangci-lint@v2.16.0",
+                "check_go_prints.py",
+            ],
+            "server-test": ["test -race ./...", "TEILO_TEST_POSTGRES_IMAGE"],
+            "server-cover": [
+                "-coverprofile",
+                "check_server_coverage.sh",
+            ],
+            "server-security": [
+                "govulncheck@v1.11.0",
+                "gosec@v2.30.0",
+                "-exclude-generated",
+            ],
+            "server-licences": ["check_server_licences.sh"],
+            "server-build": ["build ./..."],
+        }
+        for target, needles in recipes.items():
+            recipe = "\n".join(recipe_lines(text, target) or [])
+            self.assertTrue(recipe, f"missing recipe for {target}")
+            for needle in needles:
+                self.assertIn(needle, recipe, f"{target} recipe missing {needle}")
+        drift = "\n".join(recipe_lines(text, "server-drift") or [])
+        self.assertIn("git diff --exit-code", drift)
+        header = re.search(r"(?m)^server-drift:(.*)$", text).group(1)
+        self.assertIn("server-generate", header + "\n" + drift)
 
     def test_server_dockerfile_static_nonroot_pinned_base(self):
         self.assertTrue(DOCKERFILE.is_file(), "server/Dockerfile is missing")

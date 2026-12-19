@@ -188,7 +188,7 @@ func TestChangeLogPruneAdvancesWatermarkToMaxRemovedSeq(t *testing.T) {
 	insertChangeLog(t, pool, groupID, uuid.New(), userID, freshAt) // seq2 stays
 	seq3 := insertChangeLog(t, pool, groupID, uuid.New(), userID, oldAt)
 	seq4 := insertChangeLog(t, pool, groupID, uuid.New(), userID, freshAt) // seq4 stays
-	if !(seq1 < seq3 && seq3 < seq4) {
+	if seq1 >= seq3 || seq3 >= seq4 {
 		t.Fatalf("test sequence ordering broken: %d %d %d", seq1, seq3, seq4)
 	}
 

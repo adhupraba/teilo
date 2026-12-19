@@ -587,15 +587,15 @@ func TestSettlementUpdateRulesAndConflicts(t *testing.T) {
 	_, err := withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Settlement, error) {
 		return Update(ctx, q, f.outsider, created.ID, updateInput(), 1)
 	})
-	assertSettlementAppError(t, err, 404, "not_member")
+	_ = assertSettlementAppError(t, err, 404, "not_member")
 	_, err = withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Settlement, error) {
 		return Update(ctx, q, f.leftMember, created.ID, updateInput(), 1)
 	})
-	assertSettlementAppError(t, err, 404, "not_member")
+	_ = assertSettlementAppError(t, err, 404, "not_member")
 	_, err = withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Settlement, error) {
 		return Update(ctx, q, f.alice, idgen.NewUUIDv7(), updateInput(), 1)
 	})
-	assertSettlementAppError(t, err, 404, "not_member")
+	_ = assertSettlementAppError(t, err, 404, "not_member")
 	_, err = withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (Settlement, error) {
 		return Update(ctx, q, f.alice, uuid.MustParse("550e8400-e29b-41d4-a716-446655440000"), updateInput(), 1)
 	})
@@ -727,15 +727,15 @@ func TestSettlementDeleteRulesAndConflicts(t *testing.T) {
 	_, err := withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.outsider, created.ID, 1)
 	})
-	assertSettlementAppError(t, err, 404, "not_member")
+	_ = assertSettlementAppError(t, err, 404, "not_member")
 	_, err = withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.leftMember, created.ID, 1)
 	})
-	assertSettlementAppError(t, err, 404, "not_member")
+	_ = assertSettlementAppError(t, err, 404, "not_member")
 	_, err = withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.alice, idgen.NewUUIDv7(), 1)
 	})
-	assertSettlementAppError(t, err, 404, "not_member")
+	_ = assertSettlementAppError(t, err, 404, "not_member")
 	_, err = withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.alice, uuid.MustParse("550e8400-e29b-41d4-a716-446655440000"), 1)
 	})
@@ -803,7 +803,7 @@ func TestSettlementDeleteRulesAndConflicts(t *testing.T) {
 	_, err = withSettlementTx(t, ctx, f.pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Delete(ctx, q, f.outsider, created.ID, 5)
 	})
-	assertSettlementAppError(t, err, 404, "not_member")
+	_ = assertSettlementAppError(t, err, 404, "not_member")
 }
 
 func TestSettlementDateAndTimestampsPreservePlainDateUTC(t *testing.T) {

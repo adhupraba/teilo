@@ -114,7 +114,7 @@ func AppendChange(ctx context.Context, q *store.Queries, p ChangeParam) (int64, 
 		EntityType:    p.EntityType,
 		EntityID:      p.EntityID,
 		Op:            p.Op,
-		EntityVersion: int32(p.EntityVersion),
+		EntityVersion: int32(p.EntityVersion), // #nosec G115 -- entity versions are bounded by the int32 schema column.
 		ActorID:       p.ActorID,
 	})
 	if err != nil {

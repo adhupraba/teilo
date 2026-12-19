@@ -90,7 +90,7 @@ func (c *AdminClient) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 		setAttr("error_code", "internal_error")
 		return c.safeError("supabase admin delete user", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	setAttr("status", strconv.Itoa(resp.StatusCode))
 

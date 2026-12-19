@@ -484,7 +484,8 @@ func TestListRequiresCallerAndQueries(t *testing.T) {
 	}
 	groupID := fx.newGroup(t)
 	fx.addMembership(t, groupID, fx.alice, "owner", false)
-	if _, err := List(nil, q, fx.alice, ActivityFilter{GroupID: &groupID}); err != nil {
+	var nilCtx context.Context
+	if _, err := List(nilCtx, q, fx.alice, ActivityFilter{GroupID: &groupID}); err != nil {
 		t.Fatalf("List with nil ctx: %v", err)
 	}
 }

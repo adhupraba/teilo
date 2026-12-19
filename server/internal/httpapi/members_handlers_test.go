@@ -133,7 +133,7 @@ func TestMembersEndpointsLifecycleIdempotencyAndPaths(t *testing.T) {
 
 	// Replay with the same key returns byte-identical content and no new rows.
 	rec = doRequest(t, handler, http.MethodPost, "/v1/groups/"+mainGroup.String()+"/members", addBody, jsonHeaders(addKey))
-	if rec.Code != http.StatusCreated || string(rec.Body.Bytes()) != string(firstAddBody) {
+	if rec.Code != http.StatusCreated || rec.Body.String() != string(firstAddBody) {
 		t.Fatalf("replayed add status=%d body=%s, want identical 201", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM activity WHERE group_id = $1 AND type = 'member_joined'`, mainGroup); n != 1 {
@@ -156,7 +156,7 @@ func TestMembersEndpointsLifecycleIdempotencyAndPaths(t *testing.T) {
 		t.Fatalf("muted membership = %+v", muted)
 	}
 	rec = doRequest(t, handler, http.MethodPatch, "/v1/groups/"+mainGroup.String()+"/members/me", muteBodyJSON, jsonHeaders(muteKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstMuteBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstMuteBody) {
 		t.Fatalf("replayed mute status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM group_members WHERE group_id = $1 AND user_id = $2 AND muted = true AND version = 2`, mainGroup, userID); n != 1 {
@@ -181,7 +181,7 @@ func TestMembersEndpointsLifecycleIdempotencyAndPaths(t *testing.T) {
 		t.Fatalf("removed member = %+v", deleted)
 	}
 	rec = doRequest(t, handler, http.MethodDelete, "/v1/groups/"+mainGroup.String()+"/members/"+bob.String(), "", jsonHeaders(deleteKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstDeleteBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstDeleteBody) {
 		t.Fatalf("replayed delete status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM group_members WHERE group_id = $1 AND user_id = $2 AND left_at IS NOT NULL AND version = 2`, mainGroup, bob); n != 1 {

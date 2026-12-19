@@ -153,7 +153,7 @@ func TestAddMemberRequiresSharedActiveGroup(t *testing.T) {
 
 	// Bob shares no active group with Alice yet.
 	_, err := add(alice, groupID, bob)
-	assertAppError(t, err, 404, "not_found")
+	_ = assertAppError(t, err, 404, "not_found")
 	if n := countRows(t, pool, `SELECT count(*) FROM group_members WHERE group_id = $1 AND user_id = $2`, groupID, bob); n != 0 {
 		t.Fatalf("hidden target membership rows = %d, want 0", n)
 	}
@@ -162,7 +162,7 @@ func TestAddMemberRequiresSharedActiveGroup(t *testing.T) {
 	}
 	// Nonexistent target is also a generic not_found, not an internal error.
 	_, err = add(alice, groupID, idgen.NewUUIDv7())
-	assertAppError(t, err, 404, "not_found")
+	_ = assertAppError(t, err, 404, "not_found")
 
 	// A shared group only counts while both memberships are active and the
 	// group is not soft-deleted.
@@ -171,14 +171,14 @@ func TestAddMemberRequiresSharedActiveGroup(t *testing.T) {
 		t.Fatalf("mark shared membership left: %v", err)
 	}
 	_, err = add(alice, groupID, bob)
-	assertAppError(t, err, 404, "not_found")
+	_ = assertAppError(t, err, 404, "not_found")
 
 	deletedShared := makeSharedGroup(t, pool, alice, bob)
 	if _, err := pool.Exec(ctx, `UPDATE groups SET deleted_at = now() WHERE id = $1`, deletedShared); err != nil {
 		t.Fatalf("soft delete shared group: %v", err)
 	}
 	_, err = add(alice, groupID, bob)
-	assertAppError(t, err, 404, "not_found")
+	_ = assertAppError(t, err, 404, "not_found")
 
 	// Active shared group allows the add.
 	shared := makeSharedGroup(t, pool, alice, bob)
@@ -186,7 +186,7 @@ func TestAddMemberRequiresSharedActiveGroup(t *testing.T) {
 
 	// A non-member caller cannot add anyone and gets not_member.
 	_, err = add(outsider, groupID, bob)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 
 	member, err := add(alice, groupID, bob)
 	requireNoError(t, err, "AddMember")
@@ -390,7 +390,7 @@ func TestAddMemberLimit64(t *testing.T) {
 	outboxAtLimit := countRows(t, pool, `SELECT count(*) FROM notification_outbox`)
 
 	_, err = add(nextTarget)
-	assertAppError(t, err, 409, "member_limit_reached")
+	_ = assertAppError(t, err, 409, "member_limit_reached")
 	if n := countRows(t, pool, `SELECT count(*) FROM group_members WHERE group_id = $1 AND user_id = $2`, groupID, nextTarget); n != 0 {
 		t.Fatalf("rejected member row = %d, want 0", n)
 	}
@@ -489,7 +489,7 @@ func TestLeaveZeroBalanceAllowedAndChangeRows(t *testing.T) {
 
 	// Non-owner removing another member is forbidden before touching rows.
 	_, err := leave(bob, carol)
-	assertAppError(t, err, 403, "forbidden")
+	_ = assertAppError(t, err, 403, "forbidden")
 	role, _, leftAt, _, version := loadMembership(t, pool, groupID, carol)
 	if role != "member" || leftAt.Valid || version != 1 {
 		t.Fatalf("forbidden removal mutated target: role:%q left:%v version:%d", role, leftAt, version)
@@ -500,7 +500,7 @@ func TestLeaveZeroBalanceAllowedAndChangeRows(t *testing.T) {
 
 	// Owner removing a non-member target returns generic not_member.
 	_, err = leave(alice, idgen.NewUUIDv7())
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 
 	// Bob leaves himself with zero balance.
 	deleted, err := leave(bob, bob)
@@ -556,7 +556,7 @@ func TestLeaveZeroBalanceAllowedAndChangeRows(t *testing.T) {
 
 	// Left target is hidden: another leave is not_member.
 	_, err = leave(bob, bob)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 
 	// Owner removes zero-balance Carol; change actor is the caller.
 	deleted, err = leave(alice, carol)
@@ -581,7 +581,7 @@ func TestLeaveZeroBalanceAllowedAndChangeRows(t *testing.T) {
 	outsider := idgen.NewUUIDv7()
 	insertProfileFixture(t, pool, outsider, "outsider@example.com", "Outsider")
 	_, err = leave(outsider, alice)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 }
 
 func TestLeaveRejectsNonZeroBalanceIncludingSoftDeletedRowsExcluded(t *testing.T) {
@@ -614,7 +614,7 @@ func TestLeaveRejectsNonZeroBalanceIncludingSoftDeletedRowsExcluded(t *testing.T
 	}
 	// Owner cannot remove a non-zero member either.
 	_, err = leave(alice, bob)
-	assertAppError(t, err, 409, "balance_not_zero")
+	_ = assertAppError(t, err, 409, "balance_not_zero")
 	role, _, leftAt, _, version := loadMembership(t, pool, groupID, bob)
 	if role != "member" || leftAt.Valid || version != 1 {
 		t.Fatalf("rejected leave mutated membership: role:%q left:%v version:%d", role, leftAt, version)
@@ -627,7 +627,7 @@ func TestLeaveRejectsNonZeroBalanceIncludingSoftDeletedRowsExcluded(t *testing.T
 	// soft-deleted expense cannot create one.
 	insertLedgerSettlement(t, pool, idgen.NewUUIDv7(), groupID, bob, alice, 500, true)
 	_, err = leave(bob, bob)
-	assertAppError(t, err, 409, "balance_not_zero")
+	_ = assertAppError(t, err, 409, "balance_not_zero")
 
 	// Active settlement clears the edge; soft-deleted expense is ignored.
 	insertLedgerExpense(t, pool, idgen.NewUUIDv7(), groupID, alice, true,
@@ -671,7 +671,7 @@ func TestLeavePairwiseMultiPayerAndReversedSettlement(t *testing.T) {
 
 	// u3 owes both u2 (5) and u1 (1).
 	_, err := leave(u3, u3)
-	assertAppError(t, err, 409, "balance_not_zero")
+	_ = assertAppError(t, err, 409, "balance_not_zero")
 
 	// Reversed settlement: u1 pays u3 2 even though u1 owed only 1, which
 	// reverses the u1-u3 edge (u3 now owes u1 1).
@@ -680,7 +680,7 @@ func TestLeavePairwiseMultiPayerAndReversedSettlement(t *testing.T) {
 	// Soft-deleted settlement must not clear u3's remaining debt.
 	insertLedgerSettlement(t, pool, idgen.NewUUIDv7(), groupID, u3, u1, 1, true)
 	_, err = leave(u3, u3)
-	assertAppError(t, err, 409, "balance_not_zero")
+	_ = assertAppError(t, err, 409, "balance_not_zero")
 
 	// Active u3 -> u1 settlement of 1 clears the reversed edge.
 	insertLedgerSettlement(t, pool, idgen.NewUUIDv7(), groupID, u3, u1, 1, false)
@@ -693,7 +693,7 @@ func TestLeavePairwiseMultiPayerAndReversedSettlement(t *testing.T) {
 	// u2 still owes u1 4; a soft-deleted settlement cannot clear that.
 	insertLedgerSettlement(t, pool, idgen.NewUUIDv7(), groupID, u2, u1, 4, true)
 	_, err = leave(u2, u2)
-	assertAppError(t, err, 409, "balance_not_zero")
+	_ = assertAppError(t, err, 409, "balance_not_zero")
 }
 
 func TestLeaveOwnerTransfersToEarliestJoinedActiveMember(t *testing.T) {
@@ -774,7 +774,7 @@ func TestLeaveOwnerTransfersToEarliestJoinedActiveMember(t *testing.T) {
 	_, err = withGroupsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (GroupMember, error) {
 		return SetMuted(ctx, q, owner, groupID, true)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = withGroupsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (GroupMember, error) {
 		return SetMuted(ctx, q, memberEarlyLow, groupID, true)
 	})
@@ -807,15 +807,15 @@ func TestLeaveLastOwnerLeavesGroupWithoutActiveOwner(t *testing.T) {
 	_, err = withGroupsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
 		return Leave(ctx, q, owner, groupID, owner)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = withGroupsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (GroupMember, error) {
 		return SetMuted(ctx, q, owner, groupID, false)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = withGroupsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (GroupMember, error) {
 		return AddMember(ctx, q, owner, groupID, owner)
 	})
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	if n := countRows(t, pool, `SELECT count(*) FROM change_log WHERE group_id = $1 AND entity_type = 'group_member' AND entity_id = $2 AND op = 'upsert' AND entity_version = 2`, groupID, owner); n != 0 {
 		t.Fatalf("unexpected owner promotion change rows = %d, want 0", n)
 	}
@@ -887,19 +887,19 @@ func TestSetMutedToggleVersionBumpAndNoActivity(t *testing.T) {
 
 	// Non-member, left member, deleted and nonexistent groups are 404 not_member.
 	_, err = setMuted(outsider, groupID, true)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = setMuted(idgen.NewUUIDv7(), groupID, true)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	_, err = setMuted(bob, idgen.NewUUIDv7(), true)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	deletedGroup := idgen.NewUUIDv7()
 	insertGroupFixture(t, pool, deletedGroup, alice, "Deleted Group", true)
 	insertMembershipFixture(t, pool, deletedGroup, bob, "member", false)
 	_, err = setMuted(bob, deletedGroup, true)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 	leftGroup := idgen.NewUUIDv7()
 	insertGroupFixture(t, pool, leftGroup, alice, "Left Group", false)
 	insertMembershipFixture(t, pool, leftGroup, bob, "member", true)
 	_, err = setMuted(bob, leftGroup, true)
-	assertAppError(t, err, 404, "not_member")
+	_ = assertAppError(t, err, 404, "not_member")
 }

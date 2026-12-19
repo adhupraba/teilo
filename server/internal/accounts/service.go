@@ -336,7 +336,7 @@ func UpdateProfile(ctx context.Context, q *store.Queries, userID uuid.UUID, in U
 	}
 	updated, err := q.UpdateProfile(ctx, store.UpdateProfileParams{
 		DisplayName:       in.DisplayName,
-		AvatarColor:       int16(in.AvatarColor),
+		AvatarColor:       int16(in.AvatarColor), // #nosec G115 -- Update validates AvatarColor to 0..4.
 		Locale:            in.Locale,
 		NotificationPrefs: prefsJSON,
 		ID:                userID,

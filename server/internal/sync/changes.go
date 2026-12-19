@@ -23,11 +23,6 @@ type Change struct {
 	Data    map[string]any `json:"data"`
 }
 
-type deleteStub struct {
-	Deleted bool `json:"deleted"`
-	Version int  `json:"version"`
-}
-
 type publicProfileData struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`

@@ -464,14 +464,16 @@ func (a *App) run(ctx context.Context, opts serveOptions) error {
 	}
 	if !serveDone {
 		select {
-		case <-serveErrCh:
+		case err := <-serveErrCh:
+			_ = err
 		case <-time.After(2 * time.Second):
 			_ = a.httpServer.Close()
 		}
 	}
 	if adminErrCh != nil && !adminDone {
 		select {
-		case <-adminErrCh:
+		case err := <-adminErrCh:
+			_ = err
 		case <-time.After(2 * time.Second):
 		}
 	}

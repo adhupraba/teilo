@@ -17,8 +17,8 @@ teilo/
 ├── server/             Go module (cmd/teilo/, internal/…, migrations/, sql/ (sqlc), sqlc.yaml, Dockerfile)
 ├── deploy/             docker-compose.yml (api + postgres:19 + migrate), .env.example
 ├── docs/               knowledge base (see docs/README.md)
-├── tools/              scripts: currency fixture generator, licence check, commit lint, docs/PII checks
-├── Makefile            dev tasks: server-lint, server-test, app-analyze, app-test, e2e
+├── tools/              scripts: currency fixture generator, licence/coverage/print checks, commit lint, docs/PII checks
+├── Makefile            dev tasks: server-generate/drift/lint/test/cover/security/licences/build, app-*, e2e
 └── .editorconfig  .gitattributes  .gitignore
 ```
 
@@ -68,21 +68,34 @@ SQL inside explicit transactions. Middleware order: recover → request id → a
 
 Packages:
 
-- `cmd/teilo`
+- `cmd/teilo` — CLI entrypoint (`serve`, `migrate up|down|status|create`, `version`)
 - `internal/config` — `TEILO_*` env parsing (`caarlos0/env`), fail fast at startup
-- `internal/httpapi` — generated glue, middleware, problem writer, routes
+- `internal/httpapi` — generated glue, middleware, problem writer, routes, idempotent mutation helper (`tx.go`)
 - `internal/auth` — JWKS-cached JWT verification (`lestrrat-go/jwx/v3`), principal, Supabase Admin client
 - `internal/accounts` — profiles, settings, devices
 - `internal/groups` — groups, memberships, invites, association files
 - `internal/expenses`, `internal/settlements`, `internal/comments`, `internal/activity`
 - `internal/sync` — change-log writers, bootstrap, pull, snapshot, SSE hub + Postgres listener
-- `internal/money` — currency fixture, minor-unit rules, canonical split allocator
+- `internal/money` — currency fixture, minor-unit rules, canonical split allocator (100 % line coverage gate)
 - `internal/notifications` — outbox worker, FCM sender behind `PushSender`, templates, preferences
 - `internal/ratelimit` — in-memory token buckets
 - `internal/obs` — slog, OTel providers (no-op unless configured), `obs.Attr` PII allowlist, route templates
-- `internal/store` — sqlc-generated queries over `pgxpool`
+- `internal/store` — sqlc-generated queries over `pgxpool`, plus `WithTx`
+- `internal/testdb` — isolated PostgreSQL test harness (testcontainers image override or `POSTGRES_TEST_DSN`)
+- `internal/apperr` — typed domain errors mapped to RFC 9457 problem responses
+- `internal/idempotency` — `Idempotency-Key` storage, replay and reuse checks
+- `internal/maintenance` — change-log pruning, expired-key/invite cleanup and deletion retries
 - `internal/idgen` — UUIDv7
 - `migrations/` — goose SQL embedded in the binary
+
+**Quality gates:** `server/.golangci.yml` configures golangci-lint v2 (formatters plus
+`govet`, `staticcheck`, `errcheck`, `ineffassign`, `unused`, `bodyclose`, `rowserrcheck`),
+`tools/check_go_prints.py` bans `fmt.Print*`/`log.Print*` in `internal/`, and
+`tools/check_server_coverage.sh` enforces line coverage (≥ 90 % on non-generated `internal/…`,
+100 % on `internal/money`). `make server-drift server-lint server-test server-cover
+server-security server-licences server-build` run the same checks as `gate/server`;
+`tools/licence-allowlist.txt` limits shipped Go dependencies to MIT, Apache-2.0, BSD-2-Clause,
+BSD-3-Clause and ISC.
 
 **Write path:** handlers are thin; domain services open one SQL transaction that writes the
 entity, bumps `version`, appends `activity` and `change_log` rows, inserts a

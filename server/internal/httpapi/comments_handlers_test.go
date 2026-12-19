@@ -97,7 +97,7 @@ func TestCommentsEndpointsLifecycleIdempotencyAndPrivacy(t *testing.T) {
 
 	// Replay same key returns identical stored bytes and writes nothing new.
 	rec = doRequest(t, handler, http.MethodPost, "/v1/expenses/"+expenseID.String()+"/comments", body, jsonHeaders(createKey))
-	if rec.Code != http.StatusCreated || string(rec.Body.Bytes()) != string(firstCreateBody) {
+	if rec.Code != http.StatusCreated || rec.Body.String() != string(firstCreateBody) {
 		t.Fatalf("replayed comment create status=%d body=%s, want identical 201", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM comments WHERE group_id = $1`, groupID); n != 1 {
@@ -141,7 +141,7 @@ func TestCommentsEndpointsLifecycleIdempotencyAndPrivacy(t *testing.T) {
 		t.Fatalf("updated comment = %+v", updated)
 	}
 	rec = doRequest(t, handler, http.MethodPatch, "/v1/comments/"+commentID.String(), patchBody, jsonHeaders(patchKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstPatchBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstPatchBody) {
 		t.Fatalf("replayed PATCH status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM comments WHERE id = $1 AND version = 2 AND body = 'Updated Secret Comment Body'`, commentID); n != 1 {
@@ -185,7 +185,7 @@ func TestCommentsEndpointsLifecycleIdempotencyAndPrivacy(t *testing.T) {
 	overLimitBody := "OverLimitSecret" + strings.Repeat("c", 2000)
 	rec = doRequest(t, handler, http.MethodPost, "/v1/expenses/"+expenseID.String()+"/comments",
 		commentCreateBody(idgen.NewUUIDv7(), overLimitBody), jsonHeaders(overLimitKey))
-	p = assertProblem(t, rec, http.StatusBadRequest, "validation_error")
+	assertProblem(t, rec, http.StatusBadRequest, "validation_error")
 	assertNoSecrets(t, "over-limit comment problem", rec.Body.String(), "OverLimitSecret", "Secret Lunch Expense", testBearer)
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM idempotency_keys WHERE user_id = $1 AND key = $2`, userID, overLimitKey); n != 0 {
 		t.Fatalf("over-limit comment stored idempotency rows = %d, want 0", n)
@@ -281,7 +281,7 @@ func TestCommentsEndpointsLifecycleIdempotencyAndPrivacy(t *testing.T) {
 		t.Fatalf("deleted entity = %+v", deleted)
 	}
 	rec = doRequest(t, handler, http.MethodDelete, "/v1/comments/"+commentID.String()+"?base_version=5", "", jsonHeaders(deleteKey))
-	if rec.Code != http.StatusOK || string(rec.Body.Bytes()) != string(firstDeleteBody) {
+	if rec.Code != http.StatusOK || rec.Body.String() != string(firstDeleteBody) {
 		t.Fatalf("replayed DELETE status=%d body=%s, want identical 200", rec.Code, rec.Body.String())
 	}
 	if n := httpCountRows(t, pool, `SELECT count(*) FROM comments WHERE id = $1 AND version = 6 AND deleted_at IS NOT NULL`, commentID); n != 1 {

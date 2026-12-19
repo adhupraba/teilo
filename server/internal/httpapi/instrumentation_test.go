@@ -19,7 +19,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
-	logglobal "go.opentelemetry.io/otel/log/global"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	collectorlogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
@@ -33,7 +32,7 @@ func saveHTTPAPIGlobalOTel(t *testing.T) {
 	t.Helper()
 	prevTP := otel.GetTracerProvider()
 	prevMP := otel.GetMeterProvider()
-	prevLP := logglobal.GetLoggerProvider()
+	prevLP := otel.GetLoggerProvider()
 	prevProp := otel.GetTextMapPropagator()
 	t.Cleanup(func() {
 		if prevTP != otel.GetTracerProvider() {
@@ -42,8 +41,8 @@ func saveHTTPAPIGlobalOTel(t *testing.T) {
 		if prevMP != otel.GetMeterProvider() {
 			otel.SetMeterProvider(prevMP)
 		}
-		if prevLP != logglobal.GetLoggerProvider() {
-			logglobal.SetLoggerProvider(prevLP)
+		if prevLP != otel.GetLoggerProvider() {
+			otel.SetLoggerProvider(prevLP)
 		}
 		if prevProp != otel.GetTextMapPropagator() {
 			otel.SetTextMapPropagator(prevProp)
@@ -323,7 +322,7 @@ func TestDBSpansSanitizeStatementsAndErrorsWithoutSecrets(t *testing.T) {
 		isDeviceInsert := false
 		for _, attr := range span.Attributes {
 			key := string(attr.Key)
-			value := attr.Value.Emit()
+			value := attr.Value.String()
 			text += " " + key + "=" + value
 			if key == "pgx.query.parameters" {
 				t.Errorf("span has query parameter attribute: %s", value)
@@ -350,7 +349,7 @@ func TestDBSpansSanitizeStatementsAndErrorsWithoutSecrets(t *testing.T) {
 		for _, ev := range span.Events {
 			text += " event=" + ev.Name
 			for _, attr := range ev.Attributes {
-				text += " " + string(attr.Key) + "=" + attr.Value.Emit()
+				text += " " + string(attr.Key) + "=" + attr.Value.String()
 			}
 		}
 		if span.Status.Description != "" {
