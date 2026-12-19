@@ -17,6 +17,8 @@ import (
 	"github.com/adhupraba/teilo/server/internal/testdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 func jsonHeaders(key string) map[string]string {
@@ -136,6 +138,79 @@ func TestGetMeAndUpdateMeProfileLifecycle(t *testing.T) {
 	}
 	if profileRows != 1 {
 		t.Fatalf("profile rows = %d, want 1", profileRows)
+	}
+}
+
+func waitForHTTPBackendBlockedBy(t *testing.T, pool *pgxpool.Pool, blockerPID int) {
+	t.Helper()
+	ctx := context.Background()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var blocked int
+		if err := pool.QueryRow(ctx, `
+			SELECT count(*)
+			FROM pg_stat_activity
+			WHERE $1 = ANY(pg_blocking_pids(pid))`, blockerPID).Scan(&blocked); err != nil {
+			t.Fatalf("query blocked backend: %v", err)
+		}
+		if blocked > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for HTTP backend blocked by pid %d", blockerPID)
+}
+
+func TestConcurrentFirstRequestsDoNotReturn500(t *testing.T) {
+	pool := testdb.NewPool(t)
+	api := newTestAPI(t, testConfig(), pool, Hooks{})
+	handler := api.srv.Handler()
+	userID := uuid.MustParse(testUUIDv7)
+	ctx := context.Background()
+
+	// First request is represented by an uncommitted profile insert. The
+	// parallel request must wait and then fall back to the committed row
+	// instead of returning 500 on the CTE snapshot miss.
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin competing insert: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO profiles (id, email, display_name, avatar_color, locale) VALUES ($1, 'winner@example.com', 'Concurrent Winner', 2, 'fr')`,
+		userID); err != nil {
+		t.Fatalf("insert uncommitted profile: %v", err)
+	}
+	var blockerPID int
+	if err := tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&blockerPID); err != nil {
+		t.Fatalf("read blocker pid: %v", err)
+	}
+
+	recCh := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		req := httptest.NewRequest(http.MethodGet, "/v1/me", nil)
+		req.Header.Set("Authorization", "Bearer "+testBearer)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		recCh <- rec
+	}()
+
+	waitForHTTPBackendBlockedBy(t, pool, blockerPID)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit competing insert: %v", err)
+	}
+
+	select {
+	case rec := <-recCh:
+		if rec.Code != http.StatusOK {
+			t.Fatalf("concurrent first GET /v1/me status = %d, want 200; body=%s", rec.Code, rec.Body.String())
+		}
+		profile := decodeProfile(t, rec)
+		if profile.Id != userID || profile.DisplayName != "Concurrent Winner" || string(profile.Email) != "winner@example.com" {
+			t.Fatalf("concurrent first GET /v1/me profile = %+v, want committed profile", profile)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for concurrent GET /v1/me")
 	}
 }
 
@@ -354,6 +429,106 @@ func TestDeleteMeAnonymisesReplaysAndDoesNotRerun(t *testing.T) {
 	calls, gotEvents = events.snapshot()
 	if calls != 1 || len(gotEvents) != 1 {
 		t.Fatalf("OnCommit after replay = calls:%d events:%d, want 1/1", calls, len(gotEvents))
+	}
+}
+
+func TestDeletedAccountTokenIsRejectedExceptDeleteMeReplay(t *testing.T) {
+	pool := testdb.NewPool(t)
+	api := newTestAPI(t, testConfig(), pool, Hooks{})
+	handler := api.srv.Handler()
+	userID := uuid.MustParse(testUUIDv7)
+	createSelfProfile(t, handler)
+	ctx := context.Background()
+
+	groupID := idgen.NewUUIDv7()
+	if _, err := pool.Exec(ctx, `INSERT INTO groups (id, name, currency, icon, color, simplify_debts, created_by) VALUES ($1, 'Deleted Secret Group', 'EUR', '', 0, true, $2)`, groupID, userID); err != nil {
+		t.Fatalf("insert group: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO group_members (group_id, user_id, role, muted) VALUES ($1, $2, 'owner', false)`, groupID, userID); err != nil {
+		t.Fatalf("insert membership: %v", err)
+	}
+
+	deleteKey := idgen.NewUUIDv7().String()
+	rec := doRequest(t, handler, http.MethodDelete, "/v1/me", "", authHeaders(deleteKey))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE /v1/me status = %d, want 204; body=%s", rec.Code, rec.Body.String())
+	}
+
+	secrets := []string{"Deleted Secret Group", "alice@example.com", "Alice", testBearer, "Secret Mutated Group"}
+	blocked := []struct {
+		name    string
+		method  string
+		path    string
+		body    string
+		headers map[string]string
+	}{
+		{name: "get me", method: http.MethodGet, path: "/v1/me", headers: authHeaders("")},
+		{name: "sync pull", method: http.MethodGet, path: "/v1/sync", headers: authHeaders("")},
+		{name: "sync bootstrap", method: http.MethodGet, path: "/v1/sync/bootstrap", headers: authHeaders("")},
+		{name: "sync watch", method: http.MethodGet, path: "/v1/sync/watch", headers: authHeaders("")},
+		{name: "group snapshot", method: http.MethodGet, path: "/v1/groups/" + groupID.String() + "/snapshot", headers: authHeaders("")},
+		{
+			name:   "create group mutation",
+			method: http.MethodPost,
+			path:   "/v1/groups",
+			body: mustJSON(t, CreateGroupRequest{
+				Id:            openapi_types.UUID(idgen.NewUUIDv7()),
+				Name:          "Secret Mutated Group",
+				Currency:      "EUR",
+				Icon:          CreateGroupRequestIconPlane,
+				Color:         1,
+				SimplifyDebts: true,
+			}),
+			headers: jsonHeaders(idgen.NewUUIDv7().String()),
+		},
+		{
+			name:    "update me mutation",
+			method:  http.MethodPatch,
+			path:    "/v1/me",
+			body:    profileUpdateBody(t, "Secret Mutated Name", 1, "en", allTruePrefs(), 2),
+			headers: jsonHeaders(idgen.NewUUIDv7().String()),
+		},
+		{
+			name:    "put device mutation",
+			method:  http.MethodPut,
+			path:    "/v1/devices/" + idgen.NewUUIDv7().String(),
+			body:    mustJSON(t, map[string]any{"platform": "ios", "push_token": "deleted-account-secret-token"}),
+			headers: jsonHeaders(idgen.NewUUIDv7().String()),
+		},
+	}
+	for _, tc := range blocked {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doRequest(t, handler, tc.method, tc.path, tc.body, tc.headers)
+			assertProblem(t, rec, http.StatusUnauthorized, "unauthorized")
+			assertNoSecrets(t, tc.name+" problem", rec.Body.String(), append(secrets, "deleted-account-secret-token")...)
+		})
+	}
+
+	var groupCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM groups`).Scan(&groupCount); err != nil {
+		t.Fatalf("count groups: %v", err)
+	}
+	if groupCount != 1 {
+		t.Fatalf("groups after blocked mutation = %d, want 1", groupCount)
+	}
+	var displayName string
+	var version int
+	if err := pool.QueryRow(ctx, `SELECT display_name, version FROM profiles WHERE id = $1`, userID).Scan(&displayName, &version); err != nil {
+		t.Fatalf("query profile: %v", err)
+	}
+	if displayName != "Deleted user" || version != 2 {
+		t.Fatalf("blocked requests mutated deleted profile: display=%q version=%d", displayName, version)
+	}
+
+	// Idempotent DELETE /v1/me replay remains available for deleted profiles.
+	rec = doRequest(t, handler, http.MethodDelete, "/v1/me", "", authHeaders(deleteKey))
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Fatalf("replayed DELETE /v1/me = %d body=%q, want 204 empty", rec.Code, rec.Body.String())
+	}
+	// A fresh delete key is also a safe no-op returning 204 without leaking data.
+	rec = doRequest(t, handler, http.MethodDelete, "/v1/me", "", authHeaders(idgen.NewUUIDv7().String()))
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Fatalf("fresh DELETE /v1/me on deleted account = %d body=%q, want 204 empty", rec.Code, rec.Body.String())
 	}
 }
 

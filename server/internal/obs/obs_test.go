@@ -523,6 +523,20 @@ func TestNewRejectsInvalidOTLPEndpoint(t *testing.T) {
 	}, "1.2.3"); err == nil {
 		t.Fatal("New() with hostless OTLP endpoint error = nil, want error")
 	}
+	if _, err := New(config.Config{
+		LogLevel:         "info",
+		LogFormat:        "json",
+		OTelOTLPEndpoint: "https://collector.example.com/otlp?token=secret",
+	}, "1.2.3"); err == nil {
+		t.Fatal("New() with query-bearing OTLP endpoint error = nil, want error")
+	}
+	if _, err := New(config.Config{
+		LogLevel:         "info",
+		LogFormat:        "json",
+		OTelOTLPEndpoint: "https://collector.example.com/otlp#fragment",
+	}, "1.2.3"); err == nil {
+		t.Fatal("New() with fragment-bearing OTLP endpoint error = nil, want error")
+	}
 }
 
 func TestMetricsNilReceiverAndNegativeInputsAreSafe(t *testing.T) {

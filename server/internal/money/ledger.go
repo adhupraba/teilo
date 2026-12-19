@@ -25,7 +25,11 @@ type Pair struct {
 	A, B uuid.UUID
 }
 
-// PairwiseNet computes canonical net pairwise obligations for members.
+// PairwiseNet computes canonical net pairwise obligations for members and every
+// user referenced by the supplied ledger rows. Including ledger participants
+// that are no longer in members (for example a payer who has since left the
+// group) keeps expense edges from being dropped while settlements involving
+// those users are still applied.
 //
 // For each expense, split members (debtors) and payers (creditors) are walked in
 // ascending UUID byte order. The nested loop moves min(remaining split,
@@ -39,7 +43,26 @@ type Pair struct {
 // A < B lexicographically: a positive value means A owes B and a negative value
 // means B owes A. Pairs with zero net are omitted from the returned map.
 func PairwiseNet(members []uuid.UUID, expenses []ExpenseLedger, settlements []SettlementLedger) map[Pair]int64 {
-	sorted := append([]uuid.UUID(nil), members...)
+	participants := make(map[uuid.UUID]struct{}, len(members))
+	for _, id := range members {
+		participants[id] = struct{}{}
+	}
+	for _, expense := range expenses {
+		for id := range expense.Payers {
+			participants[id] = struct{}{}
+		}
+		for id := range expense.Splits {
+			participants[id] = struct{}{}
+		}
+	}
+	for _, settlement := range settlements {
+		participants[settlement.From] = struct{}{}
+		participants[settlement.To] = struct{}{}
+	}
+	sorted := make([]uuid.UUID, 0, len(participants))
+	for id := range participants {
+		sorted = append(sorted, id)
+	}
 	sort.Slice(sorted, func(i, j int) bool {
 		return bytes.Compare(sorted[i][:], sorted[j][:]) < 0
 	})

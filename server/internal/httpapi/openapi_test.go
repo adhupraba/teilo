@@ -68,7 +68,7 @@ var requiredProblemCodes = []string{
 	"conflict_version", "group_currency_locked", "group_not_empty", "balance_not_zero",
 	"member_limit_reached", "allocation_mismatch", "already_exists", "invite_expired",
 	"invite_exhausted", "idempotency_key_reused", "cursor_expired", "rate_limited",
-	"payload_too_large", "internal_error", "not_implemented", "service_unavailable",
+	"payload_too_large", "internal_error", "service_unavailable",
 }
 
 func sortedCopy(values []string) []string {
@@ -168,8 +168,20 @@ func TestOpenAPIContract(t *testing.T) {
 			if !hasProblemResponse {
 				t.Errorf("%s %s has no application/problem+json error response", method, path)
 			}
+			if op.Responses.Value("501") != nil {
+				t.Errorf("%s %s advertises stale 501 response", method, path)
+			}
 			isMutation := method == http.MethodPost || method == http.MethodPut ||
 				method == http.MethodPatch || method == http.MethodDelete
+			if isMutation {
+				r422 := op.Responses.Value("422")
+				if r422 == nil || r422.Value == nil || r422.Value.Content.Get("application/problem+json") == nil {
+					t.Errorf("%s %s mutation missing 422 Problem response", method, path)
+				}
+			}
+			if path == "/v1/me" && method == http.MethodGet && op.Responses.Value("404") == nil {
+				t.Error("GET /v1/me missing 404 Problem response")
+			}
 			hasIdempotency := false
 			for _, paramRef := range op.Parameters {
 				if paramRef == nil || paramRef.Value == nil {
@@ -197,13 +209,16 @@ func TestOpenAPIContract(t *testing.T) {
 			t.Errorf("missing component schema %s", name)
 		}
 	}
-	for name := range map[string]any{"BadRequest": nil, "Unauthorized": nil, "NotFound": nil, "Conflict": nil, "InternalError": nil, "NotImplemented": nil, "RateLimited": nil, "Gone": nil, "PayloadTooLarge": nil, "UnprocessableEntity": nil, "Forbidden": nil, "ServiceUnavailable": nil} {
+	for name := range map[string]any{"BadRequest": nil, "Unauthorized": nil, "NotFound": nil, "Conflict": nil, "InternalError": nil, "RateLimited": nil, "Gone": nil, "PayloadTooLarge": nil, "UnprocessableEntity": nil, "Forbidden": nil, "ServiceUnavailable": nil} {
 		if spec.Components.Responses[name] == nil {
 			t.Errorf("missing component response %s", name)
 		}
 	}
 	if spec.Components.Parameters["IdempotencyKey"] == nil {
 		t.Error("missing IdempotencyKey component parameter")
+	}
+	if spec.Components.Responses["NotImplemented"] != nil {
+		t.Error("stale NotImplemented component response remains")
 	}
 
 	problem := spec.Components.Schemas["Problem"].Value
@@ -238,6 +253,11 @@ func TestOpenAPIContract(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("Problem.code enum missing %q", want)
+		}
+	}
+	for _, got := range gotCodes {
+		if got == "not_implemented" {
+			t.Error("Problem.code enum still advertises stale not_implemented code")
 		}
 	}
 

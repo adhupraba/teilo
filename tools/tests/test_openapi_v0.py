@@ -91,7 +91,6 @@ REQUIRED_RESPONSES = {
     "UnprocessableEntity",
     "RateLimited",
     "InternalError",
-    "NotImplemented",
     "ServiceUnavailable",
 }
 
@@ -103,6 +102,36 @@ def subsection(text, name):
     if not match:
         return ""
     return match.group(1)
+
+
+def parse_operations(text):
+    operations = []
+    in_paths = False
+    path = None
+    current = None
+    for line in text.splitlines():
+        if line == "paths:":
+            in_paths = True
+            continue
+        if in_paths and line and not line.startswith(" "):
+            break
+        if not in_paths:
+            continue
+        path_match = re.match(r"^  (/\S*):\s*$", line)
+        if path_match:
+            path = path_match.group(1)
+            current = None
+            continue
+        method_match = re.match(
+            r"^    (get|post|put|patch|delete):\s*$", line
+        )
+        if method_match and path is not None:
+            current = [path, method_match.group(1).upper(), []]
+            operations.append(current)
+            continue
+        if current is not None:
+            current[2].append(line)
+    return operations
 
 
 class OpenApiV0Test(unittest.TestCase):
@@ -141,6 +170,27 @@ class OpenApiV0Test(unittest.TestCase):
         self.assertIn("operationId: listInvites", invites.group(1))
         self.assertIn("operationId: createInvite", invites.group(1))
 
+    def test_no_stale_stubs_and_every_mutation_documents_422(self):
+        operations = parse_operations(self.text)
+        mutation_methods = {"POST", "PUT", "PATCH", "DELETE"}
+        mutations = [op for op in operations if op[1] in mutation_methods]
+        self.assertTrue(mutations)
+
+        self.assertNotRegex(self.text, r"(?m)^\s+'501':")
+        self.assertNotIn("NotImplemented", self.text)
+        self.assertNotIn("not_implemented", self.text)
+
+        for path, method, lines in operations:
+            block = "\n".join(lines)
+            if method in mutation_methods:
+                self.assertRegex(
+                    block,
+                    r"(?m)^        '422':\n          \$ref: '#/components/responses/UnprocessableEntity'$",
+                    f"{method} {path} missing 422 UnprocessableEntity response",
+                )
+            if path == "/v1/me" and method == "GET":
+                self.assertIn("'404':", block)
+
     def test_components_problem_and_invite_constraints(self):
         schemas_block = subsection(self.text, "schemas")
         schemas = set(re.findall(r"(?m)^    ([A-Za-z0-9_]+):\s*$", schemas_block))
@@ -162,7 +212,8 @@ class OpenApiV0Test(unittest.TestCase):
         self.assertIsNotNone(problem)
         self.assertNotRegex(problem.group(1), r"(?m)^        current:")
         self.assertIn("https://teilo.app/problems/", problem.group(1))
-        self.assertIn("not_implemented", problem.group(1))
+        self.assertNotIn("not_implemented", problem.group(1))
+        self.assertIn("idempotency_key_reused", problem.group(1))
         self.assertIn("conflict_version", problem.group(1))
 
         preview = re.search(

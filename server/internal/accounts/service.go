@@ -44,6 +44,9 @@ type Profile struct {
 	Version           int               `json:"version"`
 	CreatedAt         time.Time         `json:"created_at"`
 	UpdatedAt         time.Time         `json:"updated_at"`
+	// DeletedAt is set once the account is anonymised. It is never emitted on
+	// the wire; auth middleware uses it to reject deleted accounts.
+	DeletedAt *time.Time `json:"-"`
 }
 
 // PublicProfile is the safe co-member shape shared with other users; it never
@@ -127,6 +130,14 @@ func utcTime(ts pgtype.Timestamptz) time.Time {
 	return ts.Time.UTC()
 }
 
+func deletedAtFromStore(ts pgtype.Timestamptz) *time.Time {
+	if !ts.Valid {
+		return nil
+	}
+	deletedAt := ts.Time.UTC()
+	return &deletedAt
+}
+
 func profileFromStore(row store.Profile) (Profile, error) {
 	prefs, err := decodeNotificationPrefs(row.NotificationPrefs)
 	if err != nil {
@@ -142,6 +153,7 @@ func profileFromStore(row store.Profile) (Profile, error) {
 		Version:           int(row.Version),
 		CreatedAt:         utcTime(row.CreatedAt),
 		UpdatedAt:         utcTime(row.UpdatedAt),
+		DeletedAt:         deletedAtFromStore(row.DeletedAt),
 	}, nil
 }
 
@@ -160,6 +172,7 @@ func profileFromInsertRow(row store.InsertProfileOnConflictRow) (Profile, error)
 		Version:           int(row.Version),
 		CreatedAt:         utcTime(row.CreatedAt),
 		UpdatedAt:         utcTime(row.UpdatedAt),
+		DeletedAt:         deletedAtFromStore(row.DeletedAt),
 	}, nil
 }
 
@@ -226,6 +239,16 @@ func EnsureProfile(ctx context.Context, q *store.Queries, claims auth.Claims) (P
 		NotificationPrefs: prefs,
 	})
 	if err != nil {
+		// Under concurrent first requests, INSERT ... ON CONFLICT DO NOTHING
+		// can wait for the winner and then miss it in the same statement
+		// snapshot, returning no rows. Re-read the committed profile.
+		if errors.Is(err, pgx.ErrNoRows) {
+			existing, getErr := q.GetProfile(ctx, claims.UserID)
+			if getErr != nil {
+				return Profile{}, fmt.Errorf("accounts: load concurrent profile: %w", getErr)
+			}
+			return profileFromStore(existing)
+		}
 		return Profile{}, fmt.Errorf("accounts: ensure profile: %w", err)
 	}
 	return profileFromInsertRow(row)

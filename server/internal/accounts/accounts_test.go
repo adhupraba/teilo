@@ -122,6 +122,9 @@ func TestEnsureProfileCreatesDeterministicallyAndPreservesUpdates(t *testing.T) 
 	assertPrefs(t, profile.NotificationPrefs, defaultPrefs())
 	assertUTCTimestamp(t, profile.CreatedAt, "created_at")
 	assertUTCTimestamp(t, profile.UpdatedAt, "updated_at")
+	if profile.DeletedAt != nil {
+		t.Fatalf("new profile DeletedAt = %v, want nil", profile.DeletedAt)
+	}
 
 	updated, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
 		prefs := defaultPrefs()
@@ -173,6 +176,76 @@ func TestEnsureProfileRejectsInvalidClaims(t *testing.T) {
 	}
 	if _, err := EnsureProfile(ctx, q, auth.Claims{}); err == nil {
 		t.Fatal("EnsureProfile(zero user id) error = nil, want error")
+	}
+}
+
+func waitForBackendBlockedBy(t *testing.T, pool *pgxpool.Pool, blockerPID int) {
+	t.Helper()
+	ctx := context.Background()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var blocked int
+		if err := pool.QueryRow(ctx, `
+			SELECT count(*)
+			FROM pg_stat_activity
+			WHERE $1 = ANY(pg_blocking_pids(pid))`, blockerPID).Scan(&blocked); err != nil {
+			t.Fatalf("query blocked backend: %v", err)
+		}
+		if blocked > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for a backend blocked by pid %d", blockerPID)
+}
+
+func TestEnsureProfileConcurrentFirstRequestsDoNotFail(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	userID := idgen.NewUUIDv7()
+	claims := auth.Claims{UserID: userID, Email: "alice@example.com", DisplayName: "Alice", Locale: "en"}
+
+	// Simulate a competing first request whose INSERT is still uncommitted.
+	tx, err := pool.Begin(ctx)
+	requireNoError(t, err, "begin competing insert")
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx,
+		`INSERT INTO profiles (id, email, display_name, avatar_color, locale) VALUES ($1, 'winner@example.com', 'Concurrent Winner', 2, 'fr')`,
+		userID)
+	requireNoError(t, err, "insert uncommitted profile")
+	var blockerPID int
+	requireNoError(t, tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&blockerPID), "read blocker pid")
+
+	type result struct {
+		profile Profile
+		err     error
+	}
+	done := make(chan result, 1)
+	go func() {
+		profile, ensureErr := EnsureProfile(ctx, store.New(pool), claims)
+		done <- result{profile: profile, err: ensureErr}
+	}()
+
+	waitForBackendBlockedBy(t, pool, blockerPID)
+	requireNoError(t, tx.Commit(ctx), "commit competing insert")
+
+	select {
+	case got := <-done:
+		requireNoError(t, got.err, "concurrent EnsureProfile")
+		if got.profile.ID != userID {
+			t.Fatalf("profile id = %s, want %s", got.profile.ID, userID)
+		}
+		if got.profile.DisplayName != "Concurrent Winner" || got.profile.Email != "winner@example.com" || got.profile.AvatarColor != 2 || got.profile.Locale != "fr" {
+			t.Fatalf("concurrent EnsureProfile = %+v, want committed winner profile", got.profile)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for concurrent EnsureProfile")
+	}
+
+	var count int
+	requireNoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM profiles WHERE id = $1`, userID).Scan(&count), "count profiles")
+	if count != 1 {
+		t.Fatalf("profile rows = %d, want 1", count)
 	}
 }
 
@@ -561,6 +634,9 @@ func TestDeleteAccountAnonymisesFansOutAndSchedulesJob(t *testing.T) {
 	requireNoError(t, err, "EnsureProfile after delete")
 	if preserved.DisplayName != "Deleted user" || preserved.Email != "" || preserved.Version != beforeVersion {
 		t.Fatalf("EnsureProfile resurrected deleted profile: %+v", preserved)
+	}
+	if preserved.DeletedAt == nil || preserved.DeletedAt.Location() != time.UTC {
+		t.Fatalf("EnsureProfile deleted profile DeletedAt = %v, want UTC timestamp", preserved.DeletedAt)
 	}
 }
 

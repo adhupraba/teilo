@@ -70,19 +70,17 @@ func setupOTel(cfg config.Config, version string) (providerSet, error) {
 	if parsed.Host == "" {
 		return providerSet{}, fmt.Errorf("invalid OTel OTLP endpoint: host is required")
 	}
-	insecure := parsed.Scheme == "http"
-	host := parsed.Host
+	if parsed.RawQuery != "" || parsed.Fragment != "" {
+		return providerSet{}, fmt.Errorf("invalid OTel OTLP endpoint: query and fragment are not supported")
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), otelExporterSetupWait)
 	defer cancel()
 
 	traceOpts := []otlptracehttp.Option{
-		otlptracehttp.WithEndpoint(host),
+		otlptracehttp.WithEndpointURL(signalEndpointURL(parsed, "/v1/traces")),
 		otlptracehttp.WithTimeout(otelExportTimeout),
 		otlptracehttp.WithRetry(otlptracehttp.RetryConfig{Enabled: false}),
-	}
-	if insecure {
-		traceOpts = append(traceOpts, otlptracehttp.WithInsecure())
 	}
 	traceExporter, err := otlptracehttp.New(ctx, traceOpts...)
 	if err != nil {
@@ -90,12 +88,9 @@ func setupOTel(cfg config.Config, version string) (providerSet, error) {
 	}
 
 	metricOpts := []otlpmetrichttp.Option{
-		otlpmetrichttp.WithEndpoint(host),
+		otlpmetrichttp.WithEndpointURL(signalEndpointURL(parsed, "/v1/metrics")),
 		otlpmetrichttp.WithTimeout(otelExportTimeout),
 		otlpmetrichttp.WithRetry(otlpmetrichttp.RetryConfig{Enabled: false}),
-	}
-	if insecure {
-		metricOpts = append(metricOpts, otlpmetrichttp.WithInsecure())
 	}
 	metricExporter, err := otlpmetrichttp.New(ctx, metricOpts...)
 	if err != nil {
@@ -104,12 +99,9 @@ func setupOTel(cfg config.Config, version string) (providerSet, error) {
 	}
 
 	logOpts := []otlploghttp.Option{
-		otlploghttp.WithEndpoint(host),
+		otlploghttp.WithEndpointURL(signalEndpointURL(parsed, "/v1/logs")),
 		otlploghttp.WithTimeout(otelExportTimeout),
 		otlploghttp.WithRetry(otlploghttp.RetryConfig{Enabled: false}),
-	}
-	if insecure {
-		logOpts = append(logOpts, otlploghttp.WithInsecure())
 	}
 	logExporter, err := otlploghttp.New(ctx, logOpts...)
 	if err != nil {
@@ -178,6 +170,24 @@ func setupOTel(cfg config.Config, version string) (providerSet, error) {
 		enabled:        true,
 		exporters:      3,
 	}, nil
+}
+
+// signalEndpointURL builds the full per-signal OTLP/HTTP endpoint URL. The
+// configured endpoint is treated as a base URL: its path is preserved and the
+// signal suffix (for example /v1/traces) is appended, matching the OTLP
+// exporter environment-variable semantics. WithEndpointURL preserves both the
+// scheme (including http/insecure handling) and the full path.
+func signalEndpointURL(base *url.URL, signalPath string) string {
+	u := *base
+	suffix := signalPath
+	if strings.HasSuffix(u.Path, "/") {
+		suffix = strings.TrimPrefix(suffix, "/")
+	}
+	u.Path = u.Path + suffix
+	if u.RawPath != "" {
+		u.RawPath = u.RawPath + suffix
+	}
+	return u.String()
 }
 
 func noopProviders() providerSet {

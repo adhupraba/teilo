@@ -709,6 +709,26 @@ func TestPairwiseNetSettlementsAndReversal(t *testing.T) {
 	}
 }
 
+func TestPairwiseNetIncludesLedgerParticipantsMissingFromMemberList(t *testing.T) {
+	// Regression: B paid 100 for A and C, and A and C each settled 50 to B.
+	// B then left the group, so the active member list no longer contains B.
+	// The expense edges must still be allocated across its payer/split users so
+	// the B-related obligations cancel the settlements and C has zero net.
+	a, b, c := u(t, 1), u(t, 2), u(t, 3)
+	expenses := []ExpenseLedger{{
+		Payers: map[uuid.UUID]int64{b: 100},
+		Splits: map[uuid.UUID]int64{a: 50, c: 50},
+	}}
+	settlements := []SettlementLedger{
+		{From: a, To: b, AmountMinor: 50},
+		{From: c, To: b, AmountMinor: 50},
+	}
+	got := PairwiseNet([]uuid.UUID{a, c}, expenses, settlements)
+	if len(got) != 0 {
+		t.Fatalf("PairwiseNet(active members without departed payer) = %v, want empty map", got)
+	}
+}
+
 func TestFormat(t *testing.T) {
 	cases := []struct {
 		minor int64

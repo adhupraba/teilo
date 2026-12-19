@@ -131,6 +131,7 @@ func TestRequiredIndexes(t *testing.T) {
 		"change_log_group_seq_idx":                    "(group_id, seq)",
 		"change_log_seq_idx":                          "(seq)",
 		"notification_outbox_processed_available_idx": "(processed_at, available_at)",
+		"account_deletion_jobs_due_idx":               "(available_at) where (completed_at is null)",
 	}
 	for indexName, fragment := range want {
 		var def string
@@ -766,54 +767,90 @@ func TestMigrationsStatusUpDownUp(t *testing.T) {
 	pool := testdb.NewPool(t)
 	ctx := ctxWithTimeout(t)
 
-	status, err := migrations.Status(ctx, pool)
-	if err != nil {
-		t.Fatalf("Status error = %v", err)
+	statusByVersion := func() map[int64]goose.State {
+		t.Helper()
+		status, err := migrations.Status(ctx, pool)
+		if err != nil {
+			t.Fatalf("Status error = %v", err)
+		}
+		got := make(map[int64]goose.State, len(status))
+		for _, st := range status {
+			if st == nil || st.Source == nil {
+				t.Fatalf("status entry missing source: %+v", st)
+			}
+			got[st.Source.Version] = st.State
+		}
+		if len(got) != 2 {
+			t.Fatalf("status entries = %d, want 2 migrations", len(got))
+		}
+		return got
 	}
-	if len(status) != 1 || status[0].State != goose.StateApplied {
-		t.Fatalf("initial status = %+v, want one applied migration", status)
+	indexExists := func() bool {
+		t.Helper()
+		var count int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'account_deletion_jobs_due_idx'`).Scan(&count); err != nil {
+			t.Fatalf("query due index: %v", err)
+		}
+		return count == 1
+	}
+	profilesExist := func() bool {
+		t.Helper()
+		var count int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'profiles'`).Scan(&count); err != nil {
+			t.Fatalf("query profiles table: %v", err)
+		}
+		return count == 1
+	}
+
+	got := statusByVersion()
+	if got[1] != goose.StateApplied || got[2] != goose.StateApplied {
+		t.Fatalf("initial status = %+v, want both migrations applied", got)
+	}
+	if !indexExists() || !profilesExist() {
+		t.Fatalf("initial schema index=%v profiles=%v, want both present", indexExists(), profilesExist())
 	}
 
 	if err := migrations.Down(ctx, pool); err != nil {
 		t.Fatalf("Down error = %v", err)
 	}
-	status, err = migrations.Status(ctx, pool)
-	if err != nil {
-		t.Fatalf("Status after down error = %v", err)
+	got = statusByVersion()
+	if got[1] != goose.StateApplied || got[2] != goose.StatePending {
+		t.Fatalf("status after first down = %+v, want 00001 applied and 00002 pending", got)
 	}
-	if len(status) != 1 || status[0].State != goose.StatePending {
-		t.Fatalf("status after down = %+v, want one pending migration", status)
+	if indexExists() {
+		t.Fatal("account_deletion_jobs_due_idx still exists after Down of 00002")
 	}
-	var tableCount int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'profiles'`).Scan(&tableCount); err != nil {
-		t.Fatalf("count profiles table after down: %v", err)
+	if !profilesExist() {
+		t.Fatal("profiles table disappeared after only 00002 was rolled back")
 	}
-	if tableCount != 0 {
-		t.Fatal("profiles table still exists after Down")
+
+	if err := migrations.Down(ctx, pool); err != nil {
+		t.Fatalf("second Down error = %v", err)
+	}
+	got = statusByVersion()
+	if got[1] != goose.StatePending || got[2] != goose.StatePending {
+		t.Fatalf("status after second down = %+v, want both pending", got)
+	}
+	if profilesExist() {
+		t.Fatal("profiles table still exists after Down of 00001")
 	}
 
 	if err := migrations.Up(ctx, pool); err != nil {
 		t.Fatalf("Up error = %v", err)
 	}
-	status, err = migrations.Status(ctx, pool)
-	if err != nil {
-		t.Fatalf("Status after up error = %v", err)
+	got = statusByVersion()
+	if got[1] != goose.StateApplied || got[2] != goose.StateApplied {
+		t.Fatalf("status after up = %+v, want both migrations applied", got)
 	}
-	if len(status) != 1 || status[0].State != goose.StateApplied {
-		t.Fatalf("status after up = %+v, want one applied migration", status)
-	}
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'profiles'`).Scan(&tableCount); err != nil {
-		t.Fatalf("count profiles table after up: %v", err)
-	}
-	if tableCount != 1 {
-		t.Fatalf("profiles table count after Up = %d, want 1", tableCount)
+	if !profilesExist() || !indexExists() {
+		t.Fatalf("schema after up profiles=%v index=%v, want both present", profilesExist(), indexExists())
 	}
 	var prunedBefore int64
 	if err := pool.QueryRow(ctx, `SELECT pruned_before_seq FROM sync_meta`).Scan(&prunedBefore); err != nil {
 		t.Fatalf("read sync_meta after up: %v", err)
 	}
 	if prunedBefore != 0 {
-		t.Fatalf("pruned_before_seq after Up = %d, want 0", prunedBefore)
+		t.Fatalf("pruned_before_seq after up = %d, want 0", prunedBefore)
 	}
 }
 

@@ -16,7 +16,9 @@ members, invites (including the metadata-only invite list), expenses,
 settlements, comments, sync pull/bootstrap/snapshot/SSE watch and activity
 history. Every operation documents its request/response schemas and
 `application/problem+json` error responses; every mutation documents the
-required `Idempotency-Key: <uuidv7>` header.
+required `Idempotency-Key: <uuidv7>` header and the 422
+`idempotency_key_reused` response. All routes are implemented, so the contract
+carries no 501 stub responses or `not_implemented` error code.
 
 Generated Go strict server and models live in
 `server/internal/httpapi/openapi.gen.go` and are committed; never edit that file.

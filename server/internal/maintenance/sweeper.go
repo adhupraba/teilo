@@ -58,9 +58,10 @@ func New(now func() time.Time, retentionDays int, wakeWorker func()) *Sweeper {
 }
 
 // OnRequest runs after an HTTP request handler completes, while the DB is
-// already awake. Every call checks the cheap indexed HasDueDeletionJobs query
-// and wakes the worker when a deletion job is due, so retries honor
-// available_at timing. Each interval sweep runs at most once per interval:
+// already awake. Every call checks the cheap HasDueDeletionJobs query, backed
+// by the partial account_deletion_jobs_due_idx index on uncompleted jobs, and
+// wakes the worker when a deletion job is due, so retries honor available_at
+// timing. Each interval sweep runs at most once per interval:
 // hourly expired-idempotency cleanup and daily change_log pruning and invite
 // cleanup. All due work is attempted even if one step fails; failures are
 // joined and returned with safe operation context only.

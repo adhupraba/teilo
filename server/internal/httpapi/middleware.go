@@ -247,8 +247,16 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		if s.pool != nil {
-			if _, err := accounts.EnsureProfile(r.Context(), store.New(s.pool), claims); err != nil {
+			profile, err := accounts.EnsureProfile(r.Context(), store.New(s.pool), claims)
+			if err != nil {
 				WriteError(w, r, apperr.Internal())
+				return
+			}
+			// A deleted account loses access immediately even if its bearer
+			// token is still valid. DELETE /v1/me remains reachable so the
+			// client can replay its stored 204 idempotent response.
+			if profile.DeletedAt != nil && !isDeleteMeRequest(r) {
+				WriteError(w, r, apperr.Unauthorized())
 				return
 			}
 		}
@@ -284,6 +292,10 @@ func requiresAuth(r *http.Request) bool {
 		return !isPublicPath(r)
 	}
 	return false
+}
+
+func isDeleteMeRequest(r *http.Request) bool {
+	return r != nil && r.Method == http.MethodDelete && r.URL != nil && r.URL.Path == "/v1/me"
 }
 
 func bearerToken(r *http.Request) (string, bool) {

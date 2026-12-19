@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -345,6 +346,86 @@ func TestOTLPExportIsPIIFreeAndPropagatesInboundTrace(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+func TestSignalEndpointURLPreservesBasePathAndAppendsSignalSuffix(t *testing.T) {
+	cases := []struct {
+		base string
+		path string
+		want string
+	}{
+		{base: "http://collector.example.com:4318", path: "/v1/traces", want: "http://collector.example.com:4318/v1/traces"},
+		{base: "https://collector.example.com/otlp", path: "/v1/traces", want: "https://collector.example.com/otlp/v1/traces"},
+		{base: "https://collector.example.com/otlp/", path: "/v1/traces", want: "https://collector.example.com/otlp/v1/traces"},
+		{base: "https://collector.example.com/a%2Fb/otlp", path: "/v1/metrics", want: "https://collector.example.com/a%2Fb/otlp/v1/metrics"},
+	}
+	for _, tc := range cases {
+		base, err := url.Parse(tc.base)
+		if err != nil {
+			t.Fatalf("url.Parse(%q): %v", tc.base, err)
+		}
+		if got := signalEndpointURL(base, tc.path); got != tc.want {
+			t.Errorf("signalEndpointURL(%q, %q) = %q, want %q", tc.base, tc.path, got, tc.want)
+		}
+	}
+}
+
+func TestOTLPSubpathEndpointPreservesSignalPaths(t *testing.T) {
+	saveGlobalOTelForTest(t)
+	prevOutput := logOutput
+	logOutput = io.Discard
+	t.Cleanup(func() { logOutput = prevOutput })
+
+	var mu sync.Mutex
+	paths := map[string]bool{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		mu.Lock()
+		paths[r.URL.Path] = true
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/x-protobuf")
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	tel, err := New(config.Config{
+		LogLevel:         "debug",
+		LogFormat:        "json",
+		OTelOTLPEndpoint: server.URL + "/otlp",
+	}, "1.2.3")
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	_, span := otel.Tracer("subpath-test").Start(context.Background(), "subpath span")
+	span.End()
+	counter, err := otel.Meter("subpath-test").Int64Counter("teilo_subpath_test_total")
+	if err != nil {
+		t.Fatalf("Int64Counter() error = %v", err)
+	}
+	counter.Add(context.Background(), 1)
+	tel.Logger.Info("subpath log event", tel.Attr("error_code", "internal_error"))
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	err = tel.Shutdown(shutdownCtx)
+	cancel()
+	if err != nil {
+		t.Fatalf("Shutdown() error = %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	for _, want := range []string{"/otlp/v1/traces", "/otlp/v1/metrics", "/otlp/v1/logs"} {
+		if !paths[want] {
+			t.Errorf("OTLP request paths = %v, missing %q", paths, want)
+		}
+		if paths[strings.TrimPrefix(want, "/otlp")] {
+			t.Errorf("OTLP request paths = %v, unexpectedly used root path for %q", paths, want)
 		}
 	}
 }

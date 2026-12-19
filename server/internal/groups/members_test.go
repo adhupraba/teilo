@@ -696,6 +696,47 @@ func TestLeavePairwiseMultiPayerAndReversedSettlement(t *testing.T) {
 	_ = assertAppError(t, err, 409, "balance_not_zero")
 }
 
+func TestLeaveAllowsSuccessiveZeroBalanceLeavesWithDepartedPayer(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	alice, bob, carol := idgen.NewUUIDv7(), idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	insertProfileFixture(t, pool, alice, "alice@example.com", "Alice")
+	insertProfileFixture(t, pool, bob, "bob@example.com", "Bob")
+	insertProfileFixture(t, pool, carol, "carol@example.com", "Carol")
+	groupID := idgen.NewUUIDv7()
+	createGroupForTest(t, pool, alice, groupID, "Successive Leave Group")
+	insertMembershipFixture(t, pool, groupID, bob, "member", false)
+	insertMembershipFixture(t, pool, groupID, carol, "member", false)
+
+	// Bob pays 100 split evenly between Alice and Carol; Alice and Carol each
+	// settle their 50 share to Bob, leaving every pairwise balance at zero.
+	insertLedgerExpense(t, pool, idgen.NewUUIDv7(), groupID, bob, false,
+		map[uuid.UUID]int64{bob: 100},
+		map[uuid.UUID]int64{alice: 50, carol: 50})
+	insertLedgerSettlement(t, pool, idgen.NewUUIDv7(), groupID, alice, bob, 50, false)
+	insertLedgerSettlement(t, pool, idgen.NewUUIDv7(), groupID, carol, bob, 50, false)
+
+	leave := func(actor, target uuid.UUID) (DeletedEntity, error) {
+		return withGroupsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (DeletedEntity, error) {
+			return Leave(ctx, q, actor, groupID, target)
+		})
+	}
+
+	if _, err := leave(bob, bob); err != nil {
+		t.Fatalf("Leave(bob) error = %v, want nil", err)
+	}
+	deleted, err := leave(carol, carol)
+	requireNoError(t, err, "Leave(carol) after departed payer")
+	if deleted.ID != carol || !deleted.Deleted {
+		t.Fatalf("Leave(carol) = %+v, want deleted carol", deleted)
+	}
+	_, _, bobLeft, _, _ := loadMembership(t, pool, groupID, bob)
+	_, _, carolLeft, _, _ := loadMembership(t, pool, groupID, carol)
+	if !bobLeft.Valid || !carolLeft.Valid {
+		t.Fatalf("left_at bob=%v carol=%v, want both left", bobLeft.Valid, carolLeft.Valid)
+	}
+}
+
 func TestLeaveOwnerTransfersToEarliestJoinedActiveMember(t *testing.T) {
 	pool := testdb.NewPool(t)
 	ctx := context.Background()
