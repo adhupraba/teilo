@@ -35,8 +35,9 @@ behaviour; all gates must be green with output reported before a change is done.
   `rowserrcheck`; `gosec` runs separately), a check forbidding `fmt.Print*`/`log.Print*` under
   `server/internal`, `go test -race ./...` with PostgreSQL 19 integration tests (service container
   or testcontainers via `TEILO_TEST_POSTGRES_IMAGE`, with `POSTGRES_TEST_DSN` pointing CI at the
-  service), coverage gates enforced by `tools/check_server_coverage.sh` (`go tool cover -func`
-  line ≥ 90 % on non-generated `internal/…` files, `internal/money` 100 %; sources marked
+  service), coverage gates enforced by `tools/check_server_coverage.sh` (`go test -race
+  -coverpkg=./internal/...` cross-package profile; `go tool cover -func` line ≥ 90 % on
+  non-generated `internal/…` files, `internal/money` 100 %; sources marked
   `Code generated … DO NOT EDIT.` are excluded), `govulncheck` v1.11.0, `gosec` v2.30.0
   (`-exclude-generated`, with justified `#nosec G115` annotations for bounded conversions),
   licence allowlist (`go-licenses` v2.0.1 via `tools/check_server_licences.sh` and

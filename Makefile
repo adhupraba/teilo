@@ -80,7 +80,7 @@ server-lint:
 
 server-cover:
 	mkdir -p server/coverage
-	cd server && TEILO_TEST_POSTGRES_IMAGE="$(TEILO_TEST_POSTGRES_IMAGE)" $(GO) test -race -coverprofile=coverage/coverage.out ./...
+	cd server && TEILO_TEST_POSTGRES_IMAGE="$(TEILO_TEST_POSTGRES_IMAGE)" $(GO) test -race -coverpkg=./internal/... -coverprofile=coverage/coverage.out ./...
 	tools/check_server_coverage.sh server/coverage/coverage.out server
 
 server-security:

@@ -281,6 +281,7 @@ class DeployTest(unittest.TestCase):
             ],
             "server-test": ["test -race ./...", "TEILO_TEST_POSTGRES_IMAGE"],
             "server-cover": [
+                "-coverpkg=./internal/...",
                 "-coverprofile",
                 "check_server_coverage.sh",
             ],
