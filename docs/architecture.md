@@ -18,7 +18,7 @@ teilo/
 ├── deploy/             docker-compose.yml (api + postgres:19 + migrate), .env.example
 ├── docs/               knowledge base (see docs/README.md)
 ├── tools/              scripts: currency fixture generator, licence check, commit lint, docs/PII checks
-├── Makefile            dev tasks: server-dev, app-run, test-server, test-app, lint, e2e
+├── Makefile            dev tasks: server-lint, server-test, app-analyze, app-test, e2e
 └── .editorconfig  .gitattributes  .gitignore
 ```
 
@@ -189,4 +189,4 @@ unregister) are not version-gated and enforce live invariants in the transaction
 ## Sources
 
 - [Design spec](superpowers/specs/2026-12-19-teilo-design.md) §6, §7, §8.
-- [ADR index](adr/README.md) (decisions recorded in Task 3).
+- [ADR index](adr/README.md).

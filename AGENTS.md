@@ -26,8 +26,9 @@ These rules apply to every automated agent and human working in this repository.
 - Keep changes small and focused; do not modify unrelated files, generated assets or spec/plan
   files without instruction.
 - Run the repository checks before claiming completion. The canonical entry point is
-  `make check`; it covers tool tests, docs checks, PII checks, contract lint and any available
-  server/app lint and tests.
+  `make check`; it covers repository checks only: tool tests, API contract lint, fixture sync,
+  docs checks and PII checks. When available, run server and app lint/tests separately with
+  `make server-lint server-test` and `make app-analyze app-test`.
 - Use the pinned toolchains: Go **1.27.5** (`.go-version`), Flutter **3.50.3** (`.fvmrc`), and the
   Python 3 standard library for repository tools. Do not float or upgrade pins as a side effect of
   unrelated work.

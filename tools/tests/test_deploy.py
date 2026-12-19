@@ -107,6 +107,21 @@ class DeployTest(unittest.TestCase):
         ):
             self.assertIn("replace", assignments[secret].lower())
 
+    def test_env_example_matches_spec_defaults(self):
+        env_text = ENV_EXAMPLE.read_text(encoding="utf-8")
+        compose_text = COMPOSE.read_text(encoding="utf-8")
+        expected = {
+            "TEILO_RATE_LIMIT_DEFAULT": "600",
+            "TEILO_RATE_LIMIT_MUTATIONS": "120",
+            "TEILO_RATE_LIMIT_INVITE_ACCEPT": "20",
+            "TEILO_RATE_LIMIT_CONFIG": "120",
+            "TEILO_CHANGE_LOG_RETENTION_DAYS": "90",
+        }
+        for name, value in expected.items():
+            with self.subTest(name=name):
+                self.assertRegex(env_text, rf"(?m)^{name}={re.escape(value)}$")
+                self.assertIn(f'"${{{name}:-{value}}}"', compose_text)
+
     def test_env_example_not_ignored(self):
         result = subprocess.run(
             ["git", "check-ignore", "-q", "deploy/.env.example"],

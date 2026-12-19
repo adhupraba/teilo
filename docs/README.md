@@ -9,7 +9,7 @@ how it is designed, how it is tested and how to self-host it.
 - [Requirements](requirements.md) — goals, non-goals, anti-goals and scope.
 - [Design spec](superpowers/specs/2026-12-19-teilo-design.md) — approved product, architecture,
   data model, sync protocol, ledger rules and quality gates (2026-12-19).
-- [ADR index](adr/README.md) — architecture decision records (index populated in Task 3).
+- [ADR index](adr/README.md) — architecture decision records.
 
 ## Design source (visual and interaction contract)
 
