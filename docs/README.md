@@ -21,6 +21,8 @@ how it is designed, how it is tested and how to self-host it.
 
 - [Architecture overview](architecture.md) — repository layout, Flutter layers, Go packages,
   data model, sync protocol and API surface.
+- [API contract and fixtures](../api/README.md) — API contract overview, canonical fixture schemas,
+  CLDR source/licence note and fixture sync workflow.
 - [Testing strategy](testing/strategy.md) — testing layers, gates and shared fixtures.
 - [Performance testing](testing/performance.md) — reference devices, budgets and measurement plan.
 - [Observability](observability.md) — logs, metrics, optional OpenTelemetry/SigNoz and PII rules.

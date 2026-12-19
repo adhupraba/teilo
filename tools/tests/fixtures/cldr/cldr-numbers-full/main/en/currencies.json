@@ -1,0 +1,30 @@
+{
+  "main": {
+    "en": {
+      "identity": {
+        "language": "en"
+      },
+      "numbers": {
+        "currencies": {
+          "EUR": {
+            "displayName": "Euro",
+            "symbol": "€",
+            "displayName-count-one": "euro",
+            "displayName-count-other": "euros"
+          },
+          "JPY": {
+            "displayName": "Japanese Yen",
+            "symbol": "¥",
+            "displayName-count-one": "Japanese yen",
+            "displayName-count-other": "Japanese yen"
+          },
+          "KWD": {
+            "displayName": "Kuwaiti Dinar",
+            "displayName-count-one": "Kuwaiti dinar",
+            "displayName-count-other": "Kuwaiti dinars"
+          }
+        }
+      }
+    }
+  }
+}
