@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-teilo-local-dev-only}"
       POSTGRES_DB: "${POSTGRES_DB:-teilo}"
     volumes:
-      - teilo_pgdata:/var/lib/postgresql/data
+      - teilo_pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-teilo} -d ${POSTGRES_DB:-teilo}"]
       interval: 5s

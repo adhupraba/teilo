@@ -69,6 +69,22 @@ def recipe_lines(text, target):
     return None
 
 
+def indented_block(text, key, indent):
+    lines = text.splitlines()
+    header = " " * indent + f"{key}:"
+    for index, line in enumerate(lines):
+        if line.rstrip() == header:
+            body = []
+            for child in lines[index + 1:]:
+                if child.strip() and not child.lstrip().startswith("#"):
+                    child_indent = len(child) - len(child.lstrip(" "))
+                    if child_indent <= indent:
+                        break
+                body.append(child)
+            return "\n".join(body)
+    return None
+
+
 class DeployTest(unittest.TestCase):
     def test_env_example_lists_exact_teilo_names(self):
         text = ENV_EXAMPLE.read_text(encoding="utf-8")
@@ -101,20 +117,56 @@ class DeployTest(unittest.TestCase):
 
     def test_compose_skeleton(self):
         text = COMPOSE.read_text(encoding="utf-8")
-        self.assertIn("postgres:19", text)
-        self.assertIn("../server", text)
-        self.assertIn("pg_isready", text)
-        self.assertIn("healthcheck:", text)
-        self.assertIn("8080:8080", text)
+        services = indented_block(text, "services", 0)
+        self.assertIsNotNone(services, "missing top-level services block")
         for service in ("postgres", "migrate", "api"):
-            self.assertRegex(text, rf"(?m)^  {service}:\s*$")
-        self.assertRegex(text, r"(?m)^volumes:\s*$")
-        self.assertRegex(text, r"(?m)^  [a-zA-Z0-9_-]+:\s*$")
-        self.assertIn("service_healthy", text)
-        self.assertIn("service_completed_successfully", text)
+            self.assertIsNotNone(
+                indented_block(services, service, 2),
+                f"missing compose service {service}",
+            )
+        postgres = indented_block(services, "postgres", 2)
+        migrate = indented_block(services, "migrate", 2)
+        api = indented_block(services, "api", 2)
+
+        self.assertIn("postgres:19", postgres)
+        self.assertIn("pg_isready", postgres)
+        self.assertRegex(postgres, r"(?m)^\s+healthcheck:\s*$")
+        self.assertRegex(
+            postgres,
+            r"(?m)^\s+-\s+teilo_pgdata:/var/lib/postgresql\s*$",
+        )
+        self.assertNotIn("teilo_pgdata:/var/lib/postgresql/data", postgres)
+
+        top_volumes = indented_block(text, "volumes", 0)
+        self.assertIsNotNone(top_volumes, "missing top-level volumes block")
+        self.assertRegex(
+            top_volumes,
+            r"(?m)^  teilo_pgdata:\s*$",
+            "teilo_pgdata named volume missing from top-level volumes block",
+        )
+
+        self.assertRegex(migrate, r"(?m)^\s+context:\s+\.\./server\s*$")
+        self.assertRegex(api, r"(?m)^\s+context:\s+\.\./server\s*$")
         self.assertIn("migrate up", text)
-        self.assertIn("TEILO_DATABASE_URL", text)
-        self.assertIn("TEILO_WORKER_ENABLED", text)
+
+        migrate_depends = indented_block(migrate, "depends_on", 4)
+        self.assertIsNotNone(migrate_depends)
+        migrate_postgres = indented_block(migrate_depends, "postgres", 6)
+        self.assertIsNotNone(migrate_postgres)
+        self.assertIn("condition: service_healthy", migrate_postgres)
+
+        api_depends = indented_block(api, "depends_on", 4)
+        self.assertIsNotNone(api_depends)
+        api_migrate = indented_block(api_depends, "migrate", 6)
+        api_postgres = indented_block(api_depends, "postgres", 6)
+        self.assertIsNotNone(api_migrate)
+        self.assertIsNotNone(api_postgres)
+        self.assertIn("condition: service_completed_successfully", api_migrate)
+        self.assertIn("condition: service_healthy", api_postgres)
+
+        self.assertIn("8080:8080", api)
+        self.assertIn("TEILO_DATABASE_URL", api)
+        self.assertIn("TEILO_WORKER_ENABLED", api)
         self.assertNotIn("signoz", text.lower())
 
     def test_makefile_variables_and_phony_targets(self):
