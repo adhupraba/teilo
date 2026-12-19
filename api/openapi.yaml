@@ -1,0 +1,260 @@
+openapi: 3.1.0
+info:
+  title: Teilo API
+  version: 1.0.0
+  description: |
+    Teilo v0 API contract. This initial version covers the public health and
+    client-configuration endpoints. The full endpoint surface is expanded in Phase 2.
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+security:
+  - bearerAuth: []
+tags:
+  - name: Health
+    description: Liveness and readiness probes.
+  - name: Config
+    description: Public client configuration.
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: Liveness probe
+      description: Reports that the process is alive. It does not touch the database.
+      tags:
+        - Health
+      security: []
+      responses:
+        '200':
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    const: ok
+              example:
+                status: ok
+  /readyz:
+    get:
+      operationId: getReadyz
+      summary: Readiness probe
+      description: Checks database reachability before the server accepts traffic.
+      tags:
+        - Health
+      security: []
+      responses:
+        '200':
+          description: Server is ready to accept traffic.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    const: ready
+              example:
+                status: ready
+        '503':
+          description: Server is not ready (for example, the database ping failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                code: service_unavailable
+  /v1/config:
+    get:
+      operationId: getConfig
+      summary: Public client configuration
+      description: |
+        Returns client-safe configuration and server limits. Used by the app to
+        discover the Supabase project and defaults for a self-hosted server.
+      tags:
+        - Config
+      security: []
+      responses:
+        '200':
+          description: Client-safe configuration and limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Config'
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Too Many Requests
+                status: 429
+                code: rate_limited
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Supabase access token sent as `Authorization: Bearer <token>`."
+  schemas:
+    Problem:
+      type: object
+      description: |
+        RFC 9457 problem details returned as `application/problem+json`.
+        Optional fields carry conflict context; entity payloads are never
+        included in error responses.
+      example:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: conflict_version
+        detail: The entity was changed by another request.
+        current_version: 3
+        current_deleted: false
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Problem type URI; defaults to about:blank.
+          example: about:blank
+        title:
+          type: string
+          description: Short human-readable summary of the problem.
+          example: Conflict
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+          description: HTTP status code.
+          example: 409
+        detail:
+          type: string
+          description: Human-readable explanation specific to this occurrence.
+          example: The entity was changed by another request.
+        code:
+          type: string
+          description: Stable machine-readable Teilo error code (for example conflict_version).
+          example: conflict_version
+        errors:
+          type: array
+          description: Field-level validation messages.
+          example:
+            - field: name
+              message: must not be empty
+          items:
+            type: object
+            required:
+              - field
+              - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+        actor_id:
+          type: string
+          format: uuid
+          description: UUIDv7 of the actor associated with a conflict, when relevant.
+          example: 00000000-0000-7000-8000-000000000001
+        current_version:
+          type: integer
+          minimum: 1
+          description: Current server version of the entity for a version conflict.
+          example: 3
+        current_deleted:
+          type: boolean
+          description: Whether the entity is currently soft-deleted for a version conflict.
+          example: false
+    Config:
+      type: object
+      description: Public client configuration returned by GET /v1/config.
+      required:
+        - api_version
+        - auth
+        - limits
+      properties:
+        api_version:
+          type: string
+          const: v1
+          example: v1
+        auth:
+          $ref: '#/components/schemas/AuthConfig'
+        limits:
+          $ref: '#/components/schemas/Limits'
+    AuthConfig:
+      type: object
+      description: Client-safe Supabase Auth configuration.
+      required:
+        - provider
+        - url
+        - publishable_key
+      properties:
+        provider:
+          type: string
+          const: supabase
+          example: supabase
+        url:
+          type: string
+          format: uri
+          example: https://auth.example.com
+        publishable_key:
+          type: string
+          example: sb_publishable_placeholder
+    Limits:
+      type: object
+      description: Server-enforced limits shared with the client for validation.
+      properties:
+        max_group_members:
+          type: integer
+          const: 64
+          example: 64
+        max_name_length:
+          type: integer
+          const: 80
+          example: 80
+        max_description_length:
+          type: integer
+          const: 200
+          example: 200
+        max_notes_length:
+          type: integer
+          const: 2000
+          example: 2000
+        max_comment_length:
+          type: integer
+          const: 2000
+          example: 2000
+        max_settlement_note_length:
+          type: integer
+          const: 200
+          example: 200
+        max_expense_amount_minor:
+          type: integer
+          format: int64
+          const: 999999999999
+          example: 999999999999
+        invite_default_expiry_days:
+          type: integer
+          const: 7
+          example: 7
+        invite_max_uses:
+          type: integer
+          const: 10
+          example: 10
