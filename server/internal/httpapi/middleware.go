@@ -3,19 +3,28 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/adhupraba/teilo/server/internal/accounts"
 	"github.com/adhupraba/teilo/server/internal/apperr"
 	"github.com/adhupraba/teilo/server/internal/auth"
+	"github.com/adhupraba/teilo/server/internal/config"
 	"github.com/adhupraba/teilo/server/internal/idgen"
 	"github.com/adhupraba/teilo/server/internal/obs"
+	"github.com/adhupraba/teilo/server/internal/ratelimit"
 	"github.com/adhupraba/teilo/server/internal/store"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/google/uuid"
+	"golang.org/x/time/rate"
 )
 
 const maxBodyBytes int64 = 1 << 20
@@ -405,4 +414,257 @@ func (s *Server) notifyCommit(ctx context.Context, events []CommitEvent) {
 	if s.deps.Hooks.OnCommit != nil {
 		s.deps.Hooks.OnCommit(ctx, events)
 	}
+}
+
+// DefaultTrustedProxyHops is how many trusted reverse-proxy hops are walked
+// from the right of X-Forwarded-For when TRUSTED_PROXY_HEADERS is enabled.
+const DefaultTrustedProxyHops = 1
+
+const (
+	defaultRateLimitDefault      = 600
+	defaultRateLimitMutations    = 120
+	defaultRateLimitInviteAccept = 20
+	defaultRateLimitConfig       = 120
+)
+
+const (
+	rateLimitBucketConfig       = "config"
+	rateLimitBucketPublic       = "public"
+	rateLimitBucketDefault      = "default"
+	rateLimitBucketMutations    = "mutations"
+	rateLimitBucketInviteAccept = "invite_accept"
+)
+
+// RateLimitOptions configures optional rate-limit middleware behavior.
+type RateLimitOptions struct {
+	// TrustedProxyHops is the number of trusted proxy hops to walk from the
+	// right of X-Forwarded-For when cfg.TrustedProxyHeaders is true. Values <= 0
+	// default to DefaultTrustedProxyHops.
+	TrustedProxyHops int
+}
+
+type rateLimitMiddleware struct {
+	cfg              config.Config
+	limiter          *ratelimit.Limiter
+	telemetry        *obs.Telemetry
+	trustedProxyHops int
+}
+
+// NewRateLimitHooks builds the pre-auth public per-IP and post-auth per-user
+// Hooks for a Server. Task 20 wires the returned callbacks into
+// Dependencies.Hooks; tests may pass narrower options. The limiter and
+// telemetry are nil-safe: a nil limiter defaults to time.Now and a nil
+// telemetry skips metric updates.
+func NewRateLimitHooks(cfg config.Config, limiter *ratelimit.Limiter, telemetry *obs.Telemetry, opts ...RateLimitOptions) Hooks {
+	hops := DefaultTrustedProxyHops
+	if len(opts) > 0 && opts[0].TrustedProxyHops > 0 {
+		hops = opts[0].TrustedProxyHops
+	}
+	if limiter == nil {
+		limiter = ratelimit.New(time.Now)
+	}
+	mw := &rateLimitMiddleware{
+		cfg:              cfg,
+		limiter:          limiter,
+		telemetry:        telemetry,
+		trustedProxyHops: hops,
+	}
+	return Hooks{
+		PreAuthRateLimit:  mw.PreAuthRateLimit,
+		PostAuthRateLimit: mw.PostAuthRateLimit,
+	}
+}
+
+// PreAuthRateLimit applies a per-IP token bucket to public routes before
+// authentication. /v1/config uses the config bucket; other public routes use
+// the public bucket, both at RateLimitConfig per minute. Health and docs
+// routes are exempt. The key is an opaque hash of the normalized client IP,
+// never the raw address.
+func (m *rateLimitMiddleware) PreAuthRateLimit(w http.ResponseWriter, r *http.Request) bool {
+	if m == nil || m.limiter == nil || r == nil || r.URL == nil {
+		return true
+	}
+	if !isPublicPath(r) || isRateLimitExemptPath(r.URL.Path) {
+		return true
+	}
+	bucket := rateLimitBucketPublic
+	limit := effectiveRateLimit(m.cfg.RateLimitConfig, defaultRateLimitConfig)
+	if r.URL.Path == "/v1/config" {
+		bucket = rateLimitBucketConfig
+	}
+	ip := ClientIPWithHops(r, m.cfg.TrustedProxyHeaders, m.trustedProxyHops)
+	key := opaqueKey("pre", bucket, ip)
+	return m.enforce(w, r, key, bucket, limit)
+}
+
+// PostAuthRateLimit applies per-user token buckets after authentication.
+// Invite acceptance uses RateLimitInviteAccept, other mutations use
+// RateLimitMutations, and remaining authenticated requests use
+// RateLimitDefault. Public routes and requests without a principal are never
+// charged to a user bucket.
+func (m *rateLimitMiddleware) PostAuthRateLimit(w http.ResponseWriter, r *http.Request, principal auth.Principal) bool {
+	if m == nil || m.limiter == nil || r == nil || r.URL == nil {
+		return true
+	}
+	if isPublicPath(r) || principal.UserID == uuid.Nil {
+		return true
+	}
+	bucket := rateLimitBucketDefault
+	limit := effectiveRateLimit(m.cfg.RateLimitDefault, defaultRateLimitDefault)
+	keyParts := []string{"post", bucket, principal.UserID.String()}
+	switch {
+	case isInviteAcceptRequest(r):
+		bucket = rateLimitBucketInviteAccept
+		limit = effectiveRateLimit(m.cfg.RateLimitInviteAccept, defaultRateLimitInviteAccept)
+		keyParts[1] = bucket
+		ip := ClientIPWithHops(r, m.cfg.TrustedProxyHeaders, m.trustedProxyHops)
+		keyParts = append(keyParts, ip)
+	case isMutationMethod(r.Method):
+		bucket = rateLimitBucketMutations
+		limit = effectiveRateLimit(m.cfg.RateLimitMutations, defaultRateLimitMutations)
+		keyParts[1] = bucket
+	}
+	key := opaqueKey(keyParts...)
+	return m.enforce(w, r, key, bucket, limit)
+}
+
+func (m *rateLimitMiddleware) enforce(w http.ResponseWriter, r *http.Request, key, bucket string, perMinute int) bool {
+	rps := rate.Limit(float64(perMinute) / 60.0)
+	allowed, retryAfter := m.limiter.Allow(key, rps, perMinute)
+	if allowed {
+		return true
+	}
+	if m.telemetry != nil && m.telemetry.Metrics != nil {
+		m.telemetry.Metrics.IncRateLimitHit(bucket)
+	}
+	w.Header().Set("Retry-After", strconv.FormatInt(retryAfterSeconds(retryAfter), 10))
+	WriteError(w, r, apperr.RateLimited())
+	return false
+}
+
+func effectiveRateLimit(configured, fallback int) int {
+	if configured <= 0 {
+		return fallback
+	}
+	return configured
+}
+
+func isRateLimitExemptPath(path string) bool {
+	switch path {
+	case "/healthz", "/readyz", "/docs", "/api/openapi.yaml":
+		return true
+	default:
+		return false
+	}
+}
+
+func isInviteAcceptRequest(r *http.Request) bool {
+	if r == nil || r.URL == nil || r.Method != http.MethodPost {
+		return false
+	}
+	const prefix = "/v1/invites/"
+	if !strings.HasPrefix(r.URL.Path, prefix) {
+		return false
+	}
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, prefix), "/")
+	return len(parts) == 2 && parts[0] != "" && parts[1] == "accept"
+}
+
+func retryAfterSeconds(d time.Duration) int64 {
+	if d <= 0 {
+		return 1
+	}
+	seconds := int64(d / time.Second)
+	if d%time.Second != 0 {
+		seconds++
+	}
+	if seconds < 1 {
+		return 1
+	}
+	return seconds
+}
+
+// opaqueKey returns a deterministic SHA-256 hash of the supplied components.
+// It is used for limiter bucket keys so raw client IPs are never stored.
+func opaqueKey(parts ...string) string {
+	h := sha256.New()
+	for _, part := range parts {
+		_, _ = h.Write([]byte(part))
+		_, _ = h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// ClientIP returns the normalized client IP using the default trusted proxy
+// hop count. Raw IPs are kept in memory only for rate-limit key hashing and
+// must never be logged or stored as visible keys.
+func ClientIP(r *http.Request, trustedProxyHeaders bool) string {
+	return ClientIPWithHops(r, trustedProxyHeaders, DefaultTrustedProxyHops)
+}
+
+// ClientIPWithHops resolves the client IP from RemoteAddr, or from the
+// X-Forwarded-For entry appended by the trusted proxy when
+// trustedProxyHeaders is true. Walking from the right by trustedHops ignores
+// attacker-supplied leftmost entries. Ports and brackets are stripped, IPv6 is
+// canonicalized, and malformed input falls back safely (selected malformed XFF
+// entries fall back to RemoteAddr rather than to untrusted XFF entries).
+func ClientIPWithHops(r *http.Request, trustedProxyHeaders bool, trustedHops int) string {
+	if r == nil {
+		return "unknown"
+	}
+	if trustedProxyHeaders {
+		if ip := forwardedClientIP(r, trustedHops); ip != "" {
+			return ip
+		}
+	}
+	if ip := normalizeIP(r.RemoteAddr); ip != "" {
+		return ip
+	}
+	return "unknown"
+}
+
+func forwardedClientIP(r *http.Request, trustedHops int) string {
+	values := r.Header.Values("X-Forwarded-For")
+	if len(values) == 0 {
+		return ""
+	}
+	var entries []string
+	for _, value := range values {
+		for _, part := range strings.Split(value, ",") {
+			entries = append(entries, strings.TrimSpace(part))
+		}
+	}
+	if len(entries) == 0 {
+		return ""
+	}
+	if trustedHops <= 0 {
+		trustedHops = DefaultTrustedProxyHops
+	}
+	index := len(entries) - trustedHops
+	if index < 0 {
+		index = 0
+	}
+	return normalizeIP(entries[index])
+}
+
+func normalizeIP(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if addr, err := netip.ParseAddr(raw); err == nil {
+		return addr.Unmap().String()
+	}
+	if host, _, err := net.SplitHostPort(raw); err == nil {
+		host = strings.TrimSpace(host)
+		if addr, err := netip.ParseAddr(host); err == nil {
+			return addr.Unmap().String()
+		}
+	}
+	if strings.HasPrefix(raw, "[") && strings.HasSuffix(raw, "]") {
+		if addr, err := netip.ParseAddr(raw[1 : len(raw)-1]); err == nil {
+			return addr.Unmap().String()
+		}
+	}
+	return ""
 }
