@@ -23,7 +23,7 @@
 
 ## Review Focus
 
-- **Personal path/email leaks into committed files** — a contributor commits `/home/alice/...` or a real email in a fixture/doc; `tools/check_pii.py` must reject home paths/personal emails and allow synthetic `example.com` addresses (Task 8; CI `gate/repo`).
+- **Personal path/email leaks into committed files** — a contributor commits a home-directory path or a personal-domain email in a fixture/doc; `tools/check_pii.py` must reject home paths/personal emails and allow synthetic `example.com` addresses (Task 8; CI `gate/repo`).
 - **Toolchain drift between pins and CI** — `.fvmrc` says one Flutter version while CI installs another; `tools/tests/test_repo_baseline.py` and CI read `.fvmrc`/`.go-version` as the single source (Tasks 1 and 10).
 - **Fixture drift between `api/fixtures/` and the server/app copies** — currency or split vectors diverge after an edit; `tools/sync_fixtures.py --check` fails CI when copies differ (Tasks 5, 6, 10).
 - **Invalid or incomplete OpenAPI v0** — a broken spec blocks generated code in Phase 2; vacuum lint + contract structure test run in `gate/api` (Task 7).
@@ -272,7 +272,7 @@ class CommunityDocsTest(unittest.TestCase):
 - [ ] **Step 3: Write docs**
 
 - `AGENTS.md`: repo rules for agents (design source authority `docs/design/ui-spec.md`; executable plans; TDD; commit rules; required gates; docs updated per change; no personal data/home paths/real emails; synthetic demo data; no Splitwise assets; pinned toolchains; run `make check`; do not commit secrets). Keep wording accurate (use "Splitwise" only in the prohibition line, not as brand usage).
-- `CLAUDE.md` / `GEMINI.md`: `# Teilo` + "Read and follow [AGENTS.md](AGENTS.md) and the design source..." pointer.
+- `CLAUDE.md` / `GEMINI.md`: `# Teilo` + "Read and follow AGENTS.md and the design source..." pointer.
 - `README.md`: Teilo pitch, MIT, features, stack, quick start pointers (`docs/README.md`, design source), status (Phase 0), no telemetry, self-hostable.
 - `CONTRIBUTING.md`: setup for Go/Flutter/Python tools, conventional commits rules exact values, PR process/gates, code style, DCO? no CLA, issue/security pointers.
 - `SECURITY.md`: supported versions, reporting via GitHub private security advisory (no email), scope, no secrets in issues.
@@ -494,7 +494,7 @@ git commit -m "docs(api): add OpenAPI v0 contract"
 - [ ] **Step 1: Write failing policy tests**
 
 `tools/tests/test_policy_tools.py` uses `tempfile` + `subprocess`:
-- PII: file with `/home/alice/x` → exit 1; file with `alice@example.com` → exit 0; file with `real.person@gmail.com` → exit 1; a deleted path in `--files` is skipped without error; temp git repo with `--git-diff <base>` detects a violating file added in a commit and ignores deleted files (`--diff-filter=ACMR`).
+- PII: file with a fabricated home-directory path (built in the test by string concatenation) → exit 1; file with `alice@example.com` → exit 0; file with a fabricated personal-domain email (built by concatenation) → exit 1; a deleted path in `--files` is skipped without error; temp git repo with `--git-diff <base>` detects a violating file added in a commit and ignores deleted files (`--diff-filter=ACMR`).
 - Commits: temp git repo commits `"feat: add thing"` → pass; `"feat: this subject is intentionally far too long for the rule"` → fail; body with 6 bullets → fail; `--no-merges` ignores a `Merge branch ...` commit.
 - Docs: run `check_docs.py --root <tmp> --links-only` on a temp `docs/README.md` linking an existing file → exit 0 and linking a missing file → exit 1.
 
