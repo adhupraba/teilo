@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  api:
+    name: gate/api
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .go-version
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install Vacuum
+        run: go install github.com/daveshanley/vacuum@v0.43.2
+      - name: Lint OpenAPI contract
+        run: make api-lint
+      - name: Check fixture sync
+        run: python3 tools/sync_fixtures.py --check
+      - name: Run repository tool tests
+        run: python3 -m unittest discover -s tools/tests
+
+  repo:
+    name: gate/repo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Check docs and links
+        run: python3 tools/check_docs.py
+      - name: Check personal data (pull request)
+        if: github.event_name == 'pull_request'
+        run: python3 tools/check_pii.py --git-diff "${{ github.event.pull_request.base.sha }}"
+      - name: Check commit messages (pull request)
+        if: github.event_name == 'pull_request'
+        run: python3 tools/check_commits.py --no-merges --range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+      - name: Check personal data (push)
+        if: github.event_name == 'push'
+        run: python3 tools/check_pii.py --files $(git ls-files)
+      - name: Check commit messages (push)
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          if [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && git rev-parse --verify --quiet "${{ github.event.before }}^{commit}" >/dev/null; then
+            python3 tools/check_commits.py --no-merges --range "${{ github.event.before }}..${{ github.sha }}"
+          elif git rev-parse --verify --quiet "${{ github.sha }}~1^{commit}" >/dev/null; then
+            python3 tools/check_commits.py --no-merges --range "${{ github.sha }}~1..${{ github.sha }}"
+          else
+            echo "No parent commit; skipping commit message check"
+          fi
+
+  server:
+    name: gate/server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .go-version
+          cache: false
+      - name: Lint and test server
+        run: |
+          if [ -f server/go.mod ]; then
+            make server-lint server-test
+          else
+            echo "server not yet added"
+          fi
+
+  app:
+    name: gate/app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read Flutter version from .fvmrc
+        id: flutter-version
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ steps.flutter-version.outputs.version }}
+          cache: true
+      - name: Analyze and test Flutter app
+        run: |
+          if [ -f app/pubspec.yaml ]; then
+            make app-analyze app-test
+          else
+            echo "app not yet added"
+          fi

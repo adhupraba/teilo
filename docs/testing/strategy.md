@@ -44,6 +44,24 @@ behaviour; all gates must be green with output reported before a change is done.
   PII scan.
 - **Scheduled:** weekly `govulncheck` and dependency freshness report.
 
+## CI enforcement
+
+- [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) defines the four required jobs
+  `gate/api`, `gate/repo`, `gate/server` and `gate/app`. Toolchains are read from `.go-version`
+  and `.fvmrc`; every action is pinned to a full commit SHA with a release tag comment, and
+  Dependabot updates them weekly along with `gomod` (`/server`), `pub` (`/app`) and `docker`
+  (`/deploy`).
+- `gate/api` installs Vacuum v0.43.2, lints the OpenAPI contract, checks fixture sync drift and
+  runs the repository tool tests. `gate/repo` runs the docs check, PII scan and Conventional
+  Commits check on pull-request base/head ranges (never the synthetic merge commit) and on push
+  ranges, with a skip path for an initial commit. `gate/server` and `gate/app` run
+  `make server-lint server-test` and `make app-analyze app-test` once `server/go.mod` and
+  `app/pubspec.yaml` exist and skip cleanly before then.
+- `.github/rulesets/main.json` requires `gate/server`, `gate/app`, `gate/api` and `gate/repo` on
+  `main` and blocks force pushes and branch deletion. Repository-level settings that ruleset JSON
+  cannot express — squash merge only, linear history, and deleting the head branch on merge — are
+  applied in GitHub repository settings at creation; see [CONTRIBUTING](../../CONTRIBUTING.md).
+
 ## Related docs
 
 - [Performance testing](performance.md)

@@ -25,7 +25,7 @@ how it is designed, how it is tested and how to self-host it.
   CLDR source/licence note and fixture sync workflow.
 - [OpenAPI contract](../api/openapi.yaml) — machine-readable v0 API contract (OpenAPI 3.1.0; full
   endpoint expansion in Phase 2).
-- [Testing strategy](testing/strategy.md) — testing layers, gates and shared fixtures.
+- [Testing strategy](testing/strategy.md) — testing layers, CI gates and shared fixtures.
 - [Performance testing](testing/performance.md) — reference devices, budgets and measurement plan.
 - [Observability](observability.md) — logs, metrics, optional OpenTelemetry/SigNoz and PII rules.
 - [Privacy](privacy.md) — collected data, deletion, retention and no-telemetry stance.
