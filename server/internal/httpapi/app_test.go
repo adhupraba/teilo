@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"errors"
+
 	"github.com/adhupraba/teilo/server/internal/config"
 	"github.com/adhupraba/teilo/server/internal/testdb"
 	"github.com/google/uuid"
@@ -530,4 +532,130 @@ func TestWriteDeadlineMiddleware(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAdminHandlerAndAppHelpers(t *testing.T) {
+	var nilCtx context.Context
+	admin := newAdminHandler()
+	rec := httptest.NewRecorder()
+	admin.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/debug/pprof", nil))
+	if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/debug/pprof/" {
+		t.Fatalf("admin redirect = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if contextOrBackground(nilCtx) == nil {
+		t.Fatal("contextOrBackground(nil) = nil")
+	}
+	if got := newDefaultTelemetry(config.Config{LogFormat: "bogus"}); got == nil || got.Metrics == nil {
+		t.Fatal("newDefaultTelemetry with invalid format did not fall back")
+	}
+	if got := newDefaultTelemetry(config.Config{OTelOTLPEndpoint: "ftp://invalid"}); got == nil || got.Metrics == nil {
+		t.Fatal("newDefaultTelemetry with invalid OTel endpoint did not fall back")
+	}
+
+	var nilServer *Server
+	nilServer.SetDraining()
+	if nilServer.Draining() {
+		t.Fatal("nil server Draining() = true")
+	}
+	draining := New(testConfig(), nil, Dependencies{})
+	draining.SetDraining()
+	if !draining.Draining() {
+		t.Fatal("draining server Draining() = false")
+	}
+	resp, err := draining.GetReadyz(context.Background(), GetReadyzRequestObject{})
+	if err != nil {
+		t.Fatalf("draining readyz error = %v", err)
+	}
+	rec = httptest.NewRecorder()
+	if err := resp.VisitGetReadyzResponse(rec); err != nil {
+		t.Fatalf("visit draining readyz: %v", err)
+	}
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("draining readyz status = %d, want 503", rec.Code)
+	}
+
+	// Invalid config closes supplied listeners.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	adminLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("admin listen: %v", err)
+	}
+	err = serve(context.Background(), config.Config{}, "test", serveOptions{listener: ln, adminListener: adminLn})
+	if err == nil {
+		t.Fatal("serve(invalid config) error = nil")
+	}
+	if _, acceptErr := ln.Accept(); acceptErr == nil {
+		t.Fatal("supplied listener was not closed on newApp failure")
+	}
+	if _, acceptErr := adminLn.Accept(); acceptErr == nil {
+		t.Fatal("supplied admin listener was not closed on newApp failure")
+	}
+
+	// Canceled context before listen closes resources and returns nil.
+	if err := (&App{}).run(cancelledContext(), serveOptions{}); err != nil {
+		t.Fatalf("run(canceled) error = %v", err)
+	}
+	// Invalid listen address returns a wrapped error.
+	badAddr := &App{cfg: config.Config{Addr: "not-an-address"}}
+	if err := badAddr.run(context.Background(), serveOptions{}); err == nil {
+		t.Fatal("run(invalid addr) error = nil")
+	}
+	// Invalid admin address returns an error after main listener setup.
+	mainLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("main listen: %v", err)
+	}
+	badAdmin := &App{
+		cfg:         config.Config{AdminAddr: "not-an-address"},
+		listener:    mainLn,
+		adminServer: &http.Server{Handler: http.NotFoundHandler()},
+	}
+	if err := badAdmin.run(context.Background(), serveOptions{}); err == nil {
+		t.Fatal("run(invalid admin addr) error = nil")
+	}
+}
+
+func TestAppRunServerFailureReturnsError(t *testing.T) {
+	pool := testdb.NewPool(t)
+	dsn := lifecycleSchemaDSN(t, pool)
+	cfg := lifecycleConfig(dsn, "127.0.0.1:0")
+	err := serve(context.Background(), cfg, "test", serveOptions{
+		listener: &failingListener{err: errors.New("accept failed")},
+	})
+	if err == nil || !strings.Contains(err.Error(), "http server") {
+		t.Fatalf("serve(failing listener) error = %v, want http server error", err)
+	}
+
+	mainLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("main listen: %v", err)
+	}
+	adminCfg := lifecycleConfig(dsn, mainLn.Addr().String())
+	adminCfg.AdminAddr = "127.0.0.1:0"
+	err = serve(context.Background(), adminCfg, "test", serveOptions{
+		listener:      mainLn,
+		adminListener: &failingListener{err: errors.New("admin accept failed")},
+	})
+	if err == nil || !strings.Contains(err.Error(), "admin server") {
+		t.Fatalf("serve(failing admin listener) error = %v, want admin server error", err)
+	}
+}
+
+type failingListener struct {
+	err error
+}
+
+func (l *failingListener) Accept() (net.Conn, error) { return nil, l.err }
+
+func (l *failingListener) Close() error { return nil }
+
+func (l *failingListener) Addr() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)} }
+
+func cancelledContext() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
 }

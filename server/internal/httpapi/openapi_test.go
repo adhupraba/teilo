@@ -7,8 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/adhupraba/teilo/server/internal/activity"
+	"github.com/adhupraba/teilo/server/internal/expenses"
+	"github.com/adhupraba/teilo/server/internal/settlements"
+	syncpkg "github.com/adhupraba/teilo/server/internal/sync"
 	"github.com/adhupraba/teilo/server/internal/testdb"
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/google/uuid"
 )
 
 var expectedOperations = map[string][]string{
@@ -868,5 +873,78 @@ func TestOpenAPIGeneratedDrift(t *testing.T) {
 	}
 	if !equalStringSlices(mapKeys(source.Components.Parameters), mapKeys(embedded.Components.Parameters)) {
 		t.Fatal("source component parameters differ from embedded spec")
+	}
+}
+
+func TestConversionHelpersEdgeCases(t *testing.T) {
+	change := toAPISyncChange(syncpkg.Change{
+		Seq: 1, Type: "expense", ID: uuid.MustParse(testUUIDv7),
+		GroupID: uuid.MustParse(testUUIDv7Alt), Op: "upsert", Version: 1,
+	})
+	if change.Data == nil {
+		t.Fatal("nil sync data did not become empty map")
+	}
+
+	activityWithPayload := func(payload string) activity.Activity {
+		return activity.Activity{
+			ID: uuid.MustParse(testUUIDv7), GroupID: uuid.MustParse(testUUIDv7Alt),
+			Type: "group_created", ActorID: uuid.MustParse(testUUIDv7),
+			Payload: json.RawMessage(payload),
+		}
+	}
+	syncActivityWithPayload := func(payload string) syncpkg.Activity {
+		return syncpkg.Activity{
+			ID: uuid.MustParse(testUUIDv7), GroupID: uuid.MustParse(testUUIDv7Alt),
+			Type: "group_created", ActorID: uuid.MustParse(testUUIDv7),
+			Payload: json.RawMessage(payload),
+		}
+	}
+	_, err := toAPIActivity(activityWithPayload("{invalid"))
+	assertTypedError(t, err, http.StatusInternalServerError, "internal_error")
+	if item, err := toAPIActivity(activityWithPayload("")); err != nil || item.Payload == nil {
+		t.Fatalf("toAPIActivity(empty) = %v, %v; want empty map", item, err)
+	}
+	if item, err := toAPIActivity(activityWithPayload("null")); err != nil || item.Payload == nil {
+		t.Fatalf("toAPIActivity(null) = %v, %v; want empty map", item, err)
+	}
+
+	if _, err := toAPIActivityFromSync(syncActivityWithPayload("{invalid")); err == nil {
+		t.Fatal("toAPIActivityFromSync(invalid) error = nil, want error")
+	}
+	if item, err := toAPIActivityFromSync(syncActivityWithPayload("null")); err != nil || item.Payload == nil {
+		t.Fatalf("toAPIActivityFromSync(null) = %v, %v; want empty map", item, err)
+	}
+	badActivity := syncActivityWithPayload("{invalid")
+	if _, err := toAPIBootstrapResponseFromSync(syncpkg.BootstrapResponse{Activity: []syncpkg.Activity{badActivity}}); err == nil {
+		t.Fatal("toAPIBootstrapResponseFromSync(invalid activity) error = nil")
+	}
+	if _, err := toAPISnapshotResponseFromSync(syncpkg.SnapshotResponse{Activity: []syncpkg.Activity{badActivity}}); err == nil {
+		t.Fatal("toAPISnapshotResponseFromSync(invalid activity) error = nil")
+	}
+
+	inputValue := int64(500)
+	expense := toAPIExpenseFromSync(syncpkg.Expense{
+		ExpenseDate: "invalid-date",
+		Splits: []syncpkg.ExpenseSplit{{
+			UserID: uuid.MustParse(testUUIDv7), AmountMinor: 100, InputValue: &inputValue,
+		}},
+	})
+	if !expense.ExpenseDate.IsZero() {
+		t.Fatal("invalid expense date did not map to zero date")
+	}
+	if len(expense.Splits) != 1 || expense.Splits[0].InputValue == nil || *expense.Splits[0].InputValue != 500 {
+		t.Fatalf("expense splits = %+v", expense.Splits)
+	}
+	settlement := toAPISettlementFromSync(syncpkg.Settlement{SettlementDate: "not-a-date"})
+	if !settlement.SettlementDate.IsZero() {
+		t.Fatal("invalid settlement date did not map to zero date")
+	}
+	apiExpense := toAPIExpense(expenses.Expense{ExpenseDate: "invalid-date"})
+	if !apiExpense.ExpenseDate.IsZero() {
+		t.Fatal("toAPIExpense invalid date did not map to zero date")
+	}
+	apiSettlement := toAPISettlement(settlements.Settlement{SettlementDate: "invalid-date"})
+	if !apiSettlement.SettlementDate.IsZero() {
+		t.Fatal("toAPISettlement invalid date did not map to zero date")
 	}
 }

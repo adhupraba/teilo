@@ -12,6 +12,7 @@ import (
 	"github.com/adhupraba/teilo/server/internal/testdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -421,4 +422,117 @@ func TestConcurrentOverlappingChangesNotSkipped(t *testing.T) {
 	if len(allPull) != 2 || allPull[0].Seq != seq1 || allPull[1].Seq != seq2 {
 		t.Fatalf("all pull = %+v, want seq %d then %d", allPull, seq1, seq2)
 	}
+}
+
+func TestSyncHelpersAndNilInputs(t *testing.T) {
+	ctx := context.Background()
+	var nilCtx context.Context
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e1f")
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e2f")
+
+	var nilEvents *CommitEvents
+	nilEvents.Append(CommitEvent{Seq: 1})
+	if nilEvents.Events() != nil {
+		t.Fatal("nil CommitEvents.Events() != nil")
+	}
+	if CommitCollectorFromContext(nilCtx) != nil {
+		t.Fatal("CommitCollectorFromContext(nil) != nil")
+	}
+	if got := WithCommitCollector(nilCtx, nil); got == nil {
+		t.Fatal("WithCommitCollector(nilCtx, nil) = nil")
+	}
+	events := &CommitEvents{}
+	if events.Events() != nil {
+		t.Fatal("empty CommitEvents.Events() != nil")
+	}
+	events.Append(CommitEvent{Seq: 2, GroupID: groupID})
+	if got := events.Events(); len(got) != 1 || got[0].Seq != 2 {
+		t.Fatalf("Events() = %+v", got)
+	}
+
+	if WithBootstrapPauseHook(nilCtx, nil) == nil {
+		t.Fatal("WithBootstrapPauseHook(nilCtx, nil) = nil")
+	}
+	if WithSnapshotPauseHook(nilCtx, nil) == nil {
+		t.Fatal("WithSnapshotPauseHook(nilCtx, nil) = nil")
+	}
+	runBootstrapPauseHook(ctx)
+	runSnapshotPauseHook(ctx)
+
+	if got := utcTime(pgtype.Timestamptz{}); !got.IsZero() {
+		t.Fatalf("utcTime(invalid) = %v", got)
+	}
+	if got := dateString(pgtype.Date{}); got != "" {
+		t.Fatalf("dateString(invalid) = %q, want empty", got)
+	}
+	if _, err := dataMap(make(chan int)); err == nil {
+		t.Fatal("dataMap(chan) error = nil")
+	}
+	if _, err := dataMap([]int{1, 2}); err == nil {
+		t.Fatal("dataMap(array) error = nil")
+	}
+	if _, err := decodeSyncNotificationPrefs([]byte("{invalid")); err == nil {
+		t.Fatal("decodeSyncNotificationPrefs(invalid) error = nil")
+	}
+	if prefs, err := decodeSyncNotificationPrefs(nil); err != nil || prefs != defaultSyncNotificationPrefs() {
+		t.Fatalf("decodeSyncNotificationPrefs(nil) = %+v, %v", prefs, err)
+	}
+	if _, err := profileFromStore(store.Profile{NotificationPrefs: []byte("{invalid")}); err == nil {
+		t.Fatal("profileFromStore(invalid prefs) error = nil")
+	}
+	if _, err := expensesFromRows([]store.ListSyncExpensesRow{{Payers: []byte("{invalid")}}); err == nil {
+		t.Fatal("expensesFromRows(invalid payers) error = nil")
+	}
+	if _, err := expensesFromRows([]store.ListSyncExpensesRow{{Splits: []byte("{invalid")}}); err == nil {
+		t.Fatal("expensesFromRows(invalid splits) error = nil")
+	}
+	emptyExpenses, err := expensesFromRows([]store.ListSyncExpensesRow{{Payers: []byte("null"), Splits: []byte("null")}})
+	if err != nil || len(emptyExpenses) != 1 || emptyExpenses[0].Payers == nil || emptyExpenses[0].Splits == nil {
+		t.Fatalf("expensesFromRows(null) = %+v, %v", emptyExpenses, err)
+	}
+	activities := activitiesFromRows([]store.Activity{{ID: userID, Payload: nil}})
+	if len(activities) != 1 || string(activities[0].Payload) != "{}" {
+		t.Fatalf("activitiesFromRows(empty payload) = %+v", activities)
+	}
+	rows := groupWithMembershipsFromRows([]store.Group{{ID: groupID}}, nil)
+	if len(rows) != 1 || rows[0].Memberships == nil {
+		t.Fatalf("groupWithMembershipsFromRows(no members) = %+v", rows)
+	}
+
+	if _, err := Pull(nilCtx, nil, uuid.Nil, 0, 0); err == nil {
+		t.Fatal("Pull(nil caller) error = nil")
+	}
+	if _, err := Pull(ctx, nil, userID, 0, 0); err == nil {
+		t.Fatal("Pull(nil queries) error = nil")
+	}
+	if err := withReadSnapshot(ctx, nil, func(*store.Queries) error { return nil }); err == nil {
+		t.Fatal("withReadSnapshot(nil pool) error = nil")
+	}
+	if _, err := Bootstrap(nilCtx, nil, uuid.Nil); err == nil {
+		t.Fatal("Bootstrap(nil caller) error = nil")
+	}
+	if _, err := Bootstrap(nilCtx, nil, userID); err == nil {
+		t.Fatal("Bootstrap(nil pool) error = nil")
+	}
+	if _, err := Snapshot(nilCtx, nil, userID, groupID); err == nil {
+		t.Fatal("Snapshot(nil pool) error = nil")
+	}
+	if _, err := buildChange(ctx, store.New(nil), store.ListVisibleChangesRow{
+		EntityType: "unsupported", EntityID: userID, GroupID: groupID, Op: "upsert",
+	}); err == nil {
+		t.Fatal("buildChange(unsupported type) error = nil")
+	}
+
+	// A panic inside a read-snapshot rolls back the transaction and propagates.
+	pool := testdb.NewPool(t)
+	func() {
+		defer func() {
+			if rec := recover(); rec == nil {
+				t.Fatal("withReadSnapshot did not propagate panic")
+			}
+		}()
+		_ = withReadSnapshot(ctx, pool, func(*store.Queries) error {
+			panic("snapshot panic")
+		})
+	}()
 }

@@ -1989,3 +1989,99 @@ func (d *fakeJobsDialer) Conn(i int) *fakeJobsConn {
 	defer d.mu.Unlock()
 	return d.conns[i]
 }
+
+func TestRecipientAndWorkerEdgeCases(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	var nilCtx context.Context
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e01")
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e02")
+	if got, err := resolveRecipients(nilCtx, store.New(pool), groupID, "expense_added", userID); err != nil || len(got) != 0 {
+		t.Fatalf("resolveRecipients(nil ctx) = %v, %v", got, err)
+	}
+	closedPool := testdb.NewPool(t)
+	closedPool.Close()
+	if _, err := resolveRecipients(ctx, store.New(closedPool), groupID, "expense_added", userID); err == nil {
+		t.Fatal("resolveRecipients(closed pool) error = nil")
+	}
+
+	if worker := NewWorker(config.Config{}, nil, nil, nil, nil, nil); worker.nowTime().IsZero() {
+		t.Fatal("NewWorker(nil clock) nowTime() is zero")
+	}
+	var nilWorker *Worker
+	if nilWorker.nowTime().IsZero() {
+		t.Fatal("nil Worker.nowTime() is zero")
+	}
+	nilWorker.recordDeletionDrainFailure(nilCtx)
+
+	// Run returns immediately when stopped, and handles nil ctx via bounded stop.
+	stopped := NewWorker(config.Config{}, nil, nil, nil, nil, fixedClock(time.Unix(0, 0)))
+	stopped.jobsListener = nil
+	stopped.Stop()
+	stopped.Run(nilCtx)
+	stoppedAgain := NewWorker(config.Config{}, nil, nil, nil, nil, fixedClock(time.Unix(1, 0)))
+	stoppedAgain.jobsListener = nil
+	close(stoppedAgain.stop)
+	stoppedAgain.Run(nilCtx)
+
+	// Drain is nil/canceled-context safe and never touches a nil pool.
+	(&Worker{}).drain(ctx)
+	canceled := cancelledContext()
+	(&Worker{pool: &pgxpool.Pool{}}).drain(canceled)
+
+	// ObserveOutboxAge handles empty, invalid and future rows.
+	tel, _ := newTestTelemetry(t)
+	observer := &Worker{telemetry: tel}
+	now := time.Now().UTC()
+	observer.observeOutboxAge(now, nil)
+	observer.observeOutboxAge(now, []store.NotificationOutbox{
+		{CreatedAt: pgtype.Timestamptz{}},
+		{CreatedAt: pgtype.Timestamptz{}},
+	})
+	observer.observeOutboxAge(now, []store.NotificationOutbox{
+		{CreatedAt: pgtype.Timestamptz{Time: now.Add(time.Hour), Valid: true}},
+		{CreatedAt: pgtype.Timestamptz{}},
+		{CreatedAt: pgtype.Timestamptz{Time: now.Add(2 * time.Hour), Valid: true}},
+	})
+
+	// Nil ctx and nil Attr fallbacks in tracing/logging helpers are safe.
+	worker := NewWorker(config.Config{}, nil, nil, nil, nil, fixedClock(now))
+	worker.WakeFromRequest(nilCtx)
+	worker.jobsListener.Stop()
+	_, finish := startWorkerSpan(nilCtx, workerJobOutbox)
+	finish(nil)
+	fake := &fakeSender{}
+	if _, err := sendTraced(nilCtx, fake, -1, "token", Message{}); err != nil {
+		t.Fatalf("sendTraced(nil ctx) error = %v", err)
+	}
+	logger := slog.New(slog.NewTextHandler(&safeBuffer{}, nil))
+	worker.telemetry = &obs.Telemetry{Logger: logger, Attr: nil}
+	worker.logEvent(nilCtx, slog.LevelWarn, "msg", workerJobOutbox, "error_code")
+	(&Worker{telemetry: &obs.Telemetry{}}).logEvent(ctx, slog.LevelError, "msg", workerJobDeletion, "")
+}
+
+func TestFCMSenderNilAndFallbackEdges(t *testing.T) {
+	var nilCtx context.Context
+	if sender, err := NewFCMSender(nilCtx, config.Config{FCMCredentialsFile: "missing-file.json"}); err == nil || sender != nil {
+		t.Fatalf("NewFCMSender(nil ctx missing file) = %v, %v", sender, err)
+	}
+	client := &stubFCMClient{err: errors.New("send failed")}
+	sender := &fcmSender{client: client}
+	if _, err := sender.Send(context.Background(), "token", Message{}); err == nil {
+		t.Fatal("fcmSender.Send with nil isUnregistered error = nil")
+	}
+	var nilSender *fcmSender
+	if _, err := nilSender.Send(context.Background(), "token", Message{}); err == nil {
+		t.Fatal("nil fcmSender.Send error = nil")
+	}
+}
+
+func fixedClock(t time.Time) func() time.Time {
+	return func() time.Time { return t }
+}
+
+func cancelledContext() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
+}

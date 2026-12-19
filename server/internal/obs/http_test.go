@@ -291,3 +291,96 @@ func TestAttrDurationMSIsBounded(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestIDAndHTTPMiddlewareEdgeCases(t *testing.T) {
+	var nilCtx context.Context
+	if RequestIDFromContext(nilCtx) != "" {
+		t.Fatal("RequestIDFromContext(nil) != empty")
+	}
+	ctx := WithRequestID(nilCtx, "req-1")
+	if got := RequestIDFromContext(ctx); got != "req-1" {
+		t.Fatalf("RequestIDFromContext() = %q, want req-1", got)
+	}
+
+	tel, _ := newHTTPTestTelemetry(t)
+	exporter := setInMemoryTracer(t)
+
+	// A nil next handler becomes 404 and a handler that writes nothing defaults to 200.
+	notFound := tel.HTTPMiddleware(nil, nil)
+	rec := httptest.NewRecorder()
+	notFound.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://example.com/healthz", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("nil next status = %d, want 404", rec.Code)
+	}
+
+	noWrite := tel.HTTPMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), func(*http.Request) string { return "GET /healthz" })
+	rec = httptest.NewRecorder()
+	noWrite.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://example.com/healthz", nil))
+	spans := exporter.GetSpans()
+	if got := spans[len(spans)-1].Name; got != "GET /healthz" {
+		t.Fatalf("method-prefixed route span name = %q, want GET /healthz", got)
+	}
+
+	emptyRoute := tel.HTTPMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}), func(*http.Request) string { return "" })
+	rec = httptest.NewRecorder()
+	emptyRoute.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://example.com/x", nil))
+	spans = exporter.GetSpans()
+	if got := spans[len(spans)-1].Name; got != "GET /unknown" {
+		t.Fatalf("empty route span name = %q, want GET /unknown", got)
+	}
+
+	// ServeMux populates r.Pattern, so the middleware renames the span to the template.
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/groups/{id}", func(http.ResponseWriter, *http.Request) {})
+	withPattern := tel.HTTPMiddleware(mux, func(*http.Request) string { return "/unknown" })
+	rec = httptest.NewRecorder()
+	withPattern.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://example.com/v1/groups/123", nil))
+	spans = exporter.GetSpans()
+	if got := spans[len(spans)-1].Name; got != "GET /v1/groups/{id}" {
+		t.Fatalf("pattern route span name = %q, want GET /v1/groups/{id}", got)
+	}
+
+	// Flusher sets an implicit 200 status before flushing.
+	flush := tel.HTTPMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.(http.Flusher).Flush()
+	}), func(*http.Request) string { return "/healthz" })
+	rec = httptest.NewRecorder()
+	flush.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://example.com/healthz", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("flush status = %d, want 200", rec.Code)
+	}
+}
+
+func TestRoutePatternFallbacksAndSpanAttr(t *testing.T) {
+	cases := []struct {
+		path string
+		want string
+	}{
+		{"/v1/invites/", "/unknown"},
+		{"/v1/invites/token/extra", "/unknown"},
+		{"/v1/invites//accept", "/unknown"},
+		{"/join", "/unknown"},
+	}
+	for _, tc := range cases {
+		if got := routeFromPattern(tc.path); got != tc.want {
+			t.Errorf("routeFromPattern(%q) = %q, want %q", tc.path, got, tc.want)
+		}
+	}
+	if _, ok := SpanAttr("email", "alice@example.com"); ok {
+		t.Fatal("SpanAttr accepted disallowed key")
+	}
+	if _, ok := SpanAttr("route", "/join/secret"); ok {
+		t.Fatal("SpanAttr accepted disallowed value")
+	}
+	if attr, ok := SpanAttr("route", "/v1/groups/{id}"); !ok || attr.Value.AsString() != "/v1/groups/{id}" {
+		t.Fatalf("SpanAttr valid = %v %v, want route attribute", attr, ok)
+	}
+	if validRoute("/v1//groups") {
+		t.Fatal("validRoute accepted empty segment")
+	}
+	if validRoute("/v1/groups/secret token") {
+		t.Fatal("validRoute accepted whitespace")
+	}
+}

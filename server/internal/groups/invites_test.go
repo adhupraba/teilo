@@ -810,3 +810,58 @@ func TestAcceptInviteMemberLimitAndConcurrentAccepts(t *testing.T) {
 		t.Fatal("already active member at limit incremented invite uses")
 	}
 }
+
+func TestInviteNilInputs(t *testing.T) {
+	ctx := context.Background()
+	var nilCtx context.Context
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e1f")
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e3f")
+	inviteID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e4f")
+
+	if _, err := CreateInvite(nilCtx, nil, userID, groupID, InviteCreateInput{}); err == nil {
+		t.Fatal("CreateInvite(nil queries) error = nil")
+	}
+	if _, err := CreateInvite(ctx, store.New(nil), uuid.Nil, groupID, InviteCreateInput{}); err == nil {
+		t.Fatal("CreateInvite(nil actor) error = nil")
+	}
+	if _, err := ListInvites(nilCtx, nil, userID, groupID); err == nil {
+		t.Fatal("ListInvites(nil queries) error = nil")
+	}
+	if _, err := PreviewInvite(nilCtx, nil, userID, "token"); err == nil {
+		t.Fatal("PreviewInvite(nil queries) error = nil")
+	}
+	if _, err := AcceptInvite(nilCtx, nil, userID, "token"); err == nil {
+		t.Fatal("AcceptInvite(nil queries) error = nil")
+	}
+	if _, err := AcceptInvite(ctx, store.New(nil), uuid.Nil, "token"); err == nil {
+		t.Fatal("AcceptInvite(nil caller) error = nil")
+	}
+	if err := RevokeInvite(nilCtx, nil, userID, groupID, inviteID); err == nil {
+		t.Fatal("RevokeInvite(nil queries) error = nil")
+	}
+}
+
+func TestInviteDatabaseErrorBranches(t *testing.T) {
+	pool := testdb.NewPool(t)
+	pool.Close()
+	q := store.New(pool)
+	ctx := context.Background()
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e1f")
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e3f")
+	inviteID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e4f")
+	if _, err := CreateInvite(ctx, q, userID, groupID, InviteCreateInput{}); err == nil {
+		t.Fatal("CreateInvite(closed pool) error = nil")
+	}
+	if _, err := ListInvites(ctx, q, userID, groupID); err == nil {
+		t.Fatal("ListInvites(closed pool) error = nil")
+	}
+	if _, err := PreviewInvite(ctx, q, userID, "token"); err == nil {
+		t.Fatal("PreviewInvite(closed pool) error = nil")
+	}
+	if _, err := AcceptInvite(ctx, q, userID, "token"); err == nil {
+		t.Fatal("AcceptInvite(closed pool) error = nil")
+	}
+	if err := RevokeInvite(ctx, q, userID, groupID, inviteID); err == nil {
+		t.Fatal("RevokeInvite(closed pool) error = nil")
+	}
+}

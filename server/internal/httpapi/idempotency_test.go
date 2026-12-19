@@ -11,9 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adhupraba/teilo/server/internal/auth"
 	"github.com/adhupraba/teilo/server/internal/idgen"
+	"github.com/adhupraba/teilo/server/internal/store"
 	"github.com/adhupraba/teilo/server/internal/testdb"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func jsonHeaders(key string) map[string]string {
@@ -770,5 +773,57 @@ func TestUpdateMeRejectedValidationIsNotCachedAndLeaksNoValues(t *testing.T) {
 	}
 	if got := decodeProfile(t, rec); got.Version != 2 || got.DisplayName != "Valid Name" {
 		t.Fatalf("valid profile = %+v, want version 2 Valid Name", got)
+	}
+}
+
+func TestMutationBoundariesAndWriteErrors(t *testing.T) {
+	var nilCtx context.Context
+	if err := (MutationResult{Status: 99}).write(httptest.NewRecorder()); err == nil {
+		t.Fatal("MutationResult.write invalid status error = nil")
+	}
+	rec := httptest.NewRecorder()
+	if err := (MutationResult{Status: http.StatusOK, Body: []byte(`{"ok":true}`)}).write(rec); err != nil {
+		t.Fatalf("MutationResult.write 200 error = %v", err)
+	}
+	if rec.Header().Get("Content-Type") != "application/json" || rec.Code != http.StatusOK {
+		t.Fatalf("write 200 = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	rec = httptest.NewRecorder()
+	if err := (MutationResult{Status: http.StatusNoContent}).write(rec); err != nil {
+		t.Fatalf("MutationResult.write 204 error = %v", err)
+	}
+	if rec.Header().Get("Content-Type") != "" {
+		t.Fatal("204 mutation response set Content-Type")
+	}
+
+	key := uuid.MustParse(testUUIDv7).String()
+	srv := New(testConfig(), nil, Dependencies{})
+	_, err := Mutation[struct{}](nilCtx, srv, MutationSpec{Key: key}, nil)
+	assertTypedError(t, err, http.StatusUnauthorized, "unauthorized")
+	_, err = Mutation[struct{}](context.Background(), nil, MutationSpec{Key: key}, nil)
+	assertTypedError(t, err, http.StatusInternalServerError, "internal_error")
+	_, err = Mutation[struct{}](context.Background(), srv, MutationSpec{}, nil)
+	assertTypedError(t, err, http.StatusBadRequest, "validation_error")
+	_, err = Mutation[struct{}](context.Background(), srv, MutationSpec{Key: "not-v7"}, nil)
+	assertTypedError(t, err, http.StatusBadRequest, "validation_error")
+	_, err = Mutation[struct{}](context.Background(), srv, MutationSpec{Key: key}, nil)
+	assertTypedError(t, err, http.StatusUnauthorized, "unauthorized")
+	authCtx := WithPrincipal(context.Background(), auth.Principal{UserID: uuid.MustParse(testUUIDv7)})
+	_, err = Mutation[struct{}](authCtx, srv, MutationSpec{Key: key}, nil)
+	assertTypedError(t, err, http.StatusInternalServerError, "internal_error")
+
+	pool := testdb.NewPool(t)
+	liveSrv := New(testConfig(), pool, Dependencies{})
+	_, err = Mutation[struct{}](authCtx, liveSrv, MutationSpec{Key: key, Method: http.MethodPost, RouteTemplate: "/v1/test"}, func(context.Context, pgx.Tx, *store.Queries) (MutationOutcome[struct{}], error) {
+		return MutationOutcome[struct{}]{Status: http.StatusInternalServerError}, nil
+	})
+	if err == nil {
+		t.Fatal("Mutation with non-2xx outcome error = nil")
+	}
+	_, err = Mutation[chan int](authCtx, liveSrv, MutationSpec{Key: key, Method: http.MethodPost, RouteTemplate: "/v1/test"}, func(context.Context, pgx.Tx, *store.Queries) (MutationOutcome[chan int], error) {
+		return MutationOutcome[chan int]{Status: http.StatusOK, Payload: make(chan int)}, nil
+	})
+	if err == nil {
+		t.Fatal("Mutation with unmarshalable payload error = nil")
 	}
 }

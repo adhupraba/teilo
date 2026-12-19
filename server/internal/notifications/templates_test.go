@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"errors"
+
 	"github.com/google/uuid"
 )
 
@@ -309,4 +311,55 @@ func TestBuildMessageValidationErrorsAreSafe(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTemplateEdgeCases(t *testing.T) {
+	if _, err := parseOutboxPayload(nil); err == nil {
+		t.Fatal("parseOutboxPayload(nil) error = nil")
+	}
+	if _, err := parseOutboxPayload([]byte("{invalid")); err == nil {
+		t.Fatal("parseOutboxPayload(invalid) error = nil")
+	}
+	if _, err := parseOutboxPayload([]byte(`{"seq":1}`)); err == nil {
+		t.Fatal("parseOutboxPayload(missing group) error = nil")
+	}
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e01")
+	expenseID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e02")
+	settlementID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e03")
+	commentID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e04")
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e05")
+
+	base := map[string]any{"group_id": groupID.String(), "seq": 1}
+	cases := []struct {
+		typ     string
+		payload map[string]any
+	}{
+		{"expense_added", base},
+		{"expense_updated", base},
+		{"expense_deleted", base},
+		{"settlement_recorded", base},
+		{"comment_added", map[string]any{"group_id": groupID.String(), "expense_id": expenseID.String(), "seq": 1}},
+		{"member_joined", base},
+		{"unknown_type", base},
+	}
+	for _, tc := range cases {
+		raw, _ := jsonMarshal(tc.payload)
+		if _, err := BuildMessage(tc.typ, raw, "Alice", "Trip", "en"); !errors.Is(err, errInvalidPayload) {
+			t.Errorf("BuildMessage(%s missing refs) error = %v, want errInvalidPayload", tc.typ, err)
+		}
+	}
+	valid := map[string]any{
+		"expense_id": expenseID.String(), "comment_id": commentID.String(),
+		"settlement_id": settlementID.String(), "user_id": userID.String(),
+		"group_id": groupID.String(), "description": "Dinner",
+		"expense_description": "Dinner", "amount_minor": 100, "currency": "EUR", "seq": 2,
+	}
+	raw, _ := jsonMarshal(valid)
+	if msg, err := BuildMessage("member_joined", raw, "Deleted user", "Trip", "en"); err != nil || msg.Body != "Someone joined the group" {
+		t.Fatalf("BuildMessage(member_joined deleted actor) = %+v, %v", msg, err)
+	}
+}
+
+func jsonMarshal(v any) ([]byte, error) {
+	return json.Marshal(v)
 }

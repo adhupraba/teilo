@@ -442,3 +442,46 @@ func TestHubPublishQueryUsesActiveMembersOnly(t *testing.T) {
 		t.Fatalf("active member ids = %v, want [%s]", ids, userID)
 	}
 }
+
+func TestListenerAndChangesListenerEdgeCases(t *testing.T) {
+	var nilCtx context.Context
+	var nilListener *Listener
+	nilListener.Start(context.Background())
+	nilListener.Ensure(context.Background())
+	nilListener.Stop()
+	if nilListener.Connected() || nilListener.RearmNeeded() {
+		t.Fatal("nil Listener reported connected/rearm")
+	}
+
+	listener := NewListener("postgres://invalid", "bad channel", nil, nil, func(context.Context, string) (ListenerConn, error) {
+		t.Fatal("dial should not be called for an invalid channel")
+		return nil, errors.New("unreachable")
+	})
+	listener.Start(nilCtx)
+	if listener.Connected() || !listener.RearmNeeded() {
+		t.Fatalf("invalid channel listener connected=%v rearm=%v", listener.Connected(), listener.RearmNeeded())
+	}
+	listener.Stop()
+
+	var nilChanges *ChangesListener
+	nilChanges.Start(context.Background())
+	nilChanges.Ensure(context.Background())
+	nilChanges.WakeFromRequest(context.Background())
+	nilChanges.Stop()
+	if nilChanges.Connected() || nilChanges.RearmNeeded() {
+		t.Fatal("nil ChangesListener reported connected/rearm")
+	}
+	empty := &ChangesListener{}
+	empty.Start(context.Background())
+	empty.Ensure(context.Background())
+	empty.WakeFromRequest(context.Background())
+	empty.Stop()
+	if empty.Connected() || empty.RearmNeeded() {
+		t.Fatal("empty ChangesListener reported connected/rearm")
+	}
+
+	c := &ChangesListener{}
+	for _, payload := range []string{"{invalid", `{"seq":0}`, `{"seq":1,"groups":["not-a-uuid"]}`, `{"seq":1,"groups":["00000000-0000-0000-0000-000000000000"]}`} {
+		c.handleNotification(payload)
+	}
+}

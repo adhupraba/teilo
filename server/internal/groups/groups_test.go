@@ -864,3 +864,47 @@ func TestDeleteGroupRejectsNonEmptyIncludingSoftDeletedRows(t *testing.T) {
 		_ = assertAppError(t, err, 409, "group_not_empty")
 	})
 }
+
+func TestGroupSettingsHelpersAndNilInputs(t *testing.T) {
+	ctx := context.Background()
+	var nilCtx context.Context
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e1f")
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e3f")
+
+	if got := utcTime(pgtype.Timestamptz{}); !got.IsZero() {
+		t.Fatalf("utcTime(invalid) = %v", got)
+	}
+	createReq := CreateGroupInput{ID: userID, Name: "Trip", Currency: "EUR", Icon: "plane", Color: 1, SimplifyDebts: true}
+	if _, err := Create(nilCtx, nil, userID, createReq); err == nil {
+		t.Fatal("Create(nil queries) error = nil")
+	}
+	if _, err := Create(ctx, store.New(nil), uuid.Nil, createReq); err == nil {
+		t.Fatal("Create(nil actor) error = nil")
+	}
+	if _, err := Update(nilCtx, nil, userID, groupID, UpdateGroupInput{BaseVersion: 1}); err == nil {
+		t.Fatal("Update(nil queries) error = nil")
+	}
+	if _, err := Delete(nilCtx, nil, userID, groupID, 1); err == nil {
+		t.Fatal("Delete(nil queries) error = nil")
+	}
+}
+
+func TestGroupSettingsDatabaseErrorBranches(t *testing.T) {
+	pool := testdb.NewPool(t)
+	pool.Close()
+	q := store.New(pool)
+	ctx := context.Background()
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e1f")
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e3f")
+	createReq := CreateGroupInput{ID: groupID, Name: "Trip", Currency: "EUR", Icon: "plane", Color: 1, SimplifyDebts: true}
+	updateReq := UpdateGroupInput{Name: "Trip", Currency: "EUR", Icon: "plane", Color: 1, SimplifyDebts: true, BaseVersion: 1}
+	if _, err := Create(ctx, q, userID, createReq); err == nil {
+		t.Fatal("Create(closed pool) error = nil")
+	}
+	if _, err := Update(ctx, q, userID, groupID, updateReq); err == nil {
+		t.Fatal("Update(closed pool) error = nil")
+	}
+	if _, err := Delete(ctx, q, userID, groupID, 1); err == nil {
+		t.Fatal("Delete(closed pool) error = nil")
+	}
+}

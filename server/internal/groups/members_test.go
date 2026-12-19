@@ -903,3 +903,47 @@ func TestSetMutedToggleVersionBumpAndNoActivity(t *testing.T) {
 	_, err = setMuted(bob, leftGroup, true)
 	_ = assertAppError(t, err, 404, "not_member")
 }
+
+func TestGroupMemberHelpersAndNilInputs(t *testing.T) {
+	var nilCtx context.Context
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e1f")
+	otherID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e2f")
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e3f")
+	leftAt := time.Date(2026, 12, 19, 12, 34, 56, 0, time.UTC)
+	member := groupMemberFromStore(store.GroupMember{
+		GroupID: groupID, UserID: userID, Role: "member",
+		JoinedAt: pgtype.Timestamptz{Time: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC), Valid: true},
+		LeftAt:   pgtype.Timestamptz{Time: leftAt, Valid: true},
+	})
+	if member.LeftAt == nil || !member.LeftAt.Equal(leftAt) || member.LeftAt.Location() != time.UTC {
+		t.Fatalf("groupMemberFromStore leftAt = %v, want %v UTC", member.LeftAt, leftAt)
+	}
+	if _, err := AddMember(nilCtx, nil, userID, groupID, otherID); err == nil {
+		t.Fatal("AddMember(nil queries) error = nil")
+	}
+	if _, err := Leave(nilCtx, nil, userID, groupID, otherID); err == nil {
+		t.Fatal("Leave(nil queries) error = nil")
+	}
+	if _, err := SetMuted(nilCtx, nil, userID, groupID, true); err == nil {
+		t.Fatal("SetMuted(nil queries) error = nil")
+	}
+}
+
+func TestGroupMemberDatabaseErrorBranches(t *testing.T) {
+	pool := testdb.NewPool(t)
+	pool.Close()
+	q := store.New(pool)
+	ctx := context.Background()
+	userID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e1f")
+	otherID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e2f")
+	groupID := uuid.MustParse("0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e3f")
+	if _, err := AddMember(ctx, q, userID, groupID, otherID); err == nil {
+		t.Fatal("AddMember(closed pool) error = nil")
+	}
+	if _, err := Leave(ctx, q, userID, groupID, otherID); err == nil {
+		t.Fatal("Leave(closed pool) error = nil")
+	}
+	if _, err := SetMuted(ctx, q, userID, groupID, true); err == nil {
+		t.Fatal("SetMuted(closed pool) error = nil")
+	}
+}
