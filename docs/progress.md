@@ -8,7 +8,11 @@ Dated record of milestones and decisions. Newest entries are appended below.
 - 2026-12-19 — design source (Kern Glass, groups-first) approved by the owner.
 - Phase 0 repository foundation complete and merged to `main` (13 commits through `91442da`); repository created at `github.com/adhupraba/teilo`, Go module `github.com/adhupraba/teilo/server`.
 - Repository-level settings not expressible in `.github/rulesets/main.json` (squash merge only, linear history, delete head branch) remain to be applied in GitHub repository settings by the owner.
-- Phase 2 server core in progress on `phase-2-server-core`: Tasks 1–21 complete (all server features plus observability instrumentation and PII span/log tests); Task 22 (server CI gates, lint config and coverage enforcement) in progress.
+- Phase 2 server core complete on `phase-2-server-core`: Tasks 1–22 complete (all server features, observability instrumentation and PII span/log tests, and server CI gates, lint config and coverage enforcement).
+
+## 2026-12-20
+
+- Phase 2 final-review and round 1 independent-review fix waves completed on `phase-2-server-core`: transaction lock-order deadlock fixes, pruned sync cursor floor, deleted-account auth gate and idempotency PII purge, group/invite membership locking, device token serialization, consistent repeatable-read pull snapshot, bounded FCM send timeout, Dependabot server Dockerfile coverage and refreshed completion docs, with regression tests.
 
 ## Sources
 

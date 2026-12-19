@@ -7,6 +7,7 @@ import (
 	"github.com/adhupraba/teilo/server/internal/apperr"
 	"github.com/adhupraba/teilo/server/internal/store"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -23,6 +24,49 @@ type PullResult struct {
 	Cursor  int64    `json:"cursor"`
 	HasMore bool     `json:"has_more"`
 	Changes []Change `json:"changes"`
+}
+
+type pullPauseHookKey struct{}
+
+// WithPullPauseHook attaches a test callback invoked inside Pull after reading
+// sync metadata and the current cursor but before loading changes. Production
+// callers leave it unset.
+func WithPullPauseHook(ctx context.Context, hook func(context.Context)) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if hook == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, pullPauseHookKey{}, hook)
+}
+
+func runPullPauseHook(ctx context.Context) {
+	if ctx == nil {
+		return
+	}
+	if hook, ok := ctx.Value(pullPauseHookKey{}).(func(context.Context)); ok && hook != nil {
+		hook(ctx)
+	}
+}
+
+// PullSnapshot runs Pull inside a read-only repeatable-read transaction so the
+// metadata check, max sequence, coalesced change list and all entity reads
+// observe one consistent snapshot.
+func PullSnapshot(ctx context.Context, pool *pgxpool.Pool, callerID uuid.UUID, cursor int64, limit int) (PullResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var out PullResult
+	err := withReadSnapshot(ctx, pool, func(q *store.Queries) error {
+		var err error
+		out, err = Pull(ctx, q, callerID, cursor, limit)
+		return err
+	})
+	if err != nil {
+		return PullResult{}, err
+	}
+	return out, nil
 }
 
 // Pull returns coalesced change-log rows visible to callerID after cursor.
@@ -70,6 +114,7 @@ func Pull(ctx context.Context, q *store.Queries, callerID uuid.UUID, cursor int6
 	if cursor > currentMaxSeq {
 		return PullResult{Cursor: cursor, HasMore: false, Changes: []Change{}}, nil
 	}
+	runPullPauseHook(ctx)
 
 	rows, err := q.ListVisibleChanges(ctx, store.ListVisibleChangesParams{
 		Cursor:   cursor,

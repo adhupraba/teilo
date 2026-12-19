@@ -316,18 +316,9 @@ func Update(ctx context.Context, q *store.Queries, actorID, groupID uuid.UUID, r
 	if q == nil {
 		return Group{}, fmt.Errorf("groups: nil queries")
 	}
-	if _, err := ensureActiveMember(ctx, q, groupID, actorID); err != nil {
-		return Group{}, err
-	}
-	existing, err := q.GetGroupForUpdate(ctx, groupID)
+	existing, _, err := lockGroupAndRequireActiveMemberWithGroup(ctx, q, groupID, actorID)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Group{}, apperr.NotMember()
-		}
-		return Group{}, fmt.Errorf("groups: lock group: %w", err)
-	}
-	if existing.DeletedAt.Valid {
-		return Group{}, apperr.NotMember()
+		return Group{}, err
 	}
 	if req.BaseVersion < 1 {
 		return Group{}, apperr.Validation("The group update is invalid.",
@@ -409,22 +400,12 @@ func Delete(ctx context.Context, q *store.Queries, actorID, groupID uuid.UUID, b
 	if q == nil {
 		return DeletedEntity{}, fmt.Errorf("groups: nil queries")
 	}
-	member, err := ensureActiveMember(ctx, q, groupID, actorID)
+	existing, member, err := lockGroupAndRequireActiveMemberWithGroup(ctx, q, groupID, actorID)
 	if err != nil {
 		return DeletedEntity{}, err
 	}
 	if member.Role != "owner" {
 		return DeletedEntity{}, apperr.Forbidden("Only the group owner can delete the group.")
-	}
-	existing, err := q.GetGroupForUpdate(ctx, groupID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return DeletedEntity{}, apperr.NotMember()
-		}
-		return DeletedEntity{}, fmt.Errorf("groups: lock group: %w", err)
-	}
-	if existing.DeletedAt.Valid {
-		return DeletedEntity{}, apperr.NotMember()
 	}
 	if baseVersion < 1 {
 		return DeletedEntity{}, apperr.Validation("The group delete is invalid.",

@@ -48,29 +48,39 @@ func groupMemberFromStore(row store.GroupMember) GroupMember {
 	}
 }
 
-// lockGroupForMembership locks the group row before membership state is read.
-// Membership mutations serialize on this lock so a concurrent leave cannot
+// lockLiveGroupForMembership locks the group row before membership state is
+// read. Group mutations serialize on this lock so a concurrent leave cannot
 // slip between an active-membership check and the mutation under READ
 // COMMITTED. Missing and soft-deleted groups collapse to 404 not_member.
-func lockGroupForMembership(ctx context.Context, q *store.Queries, groupID uuid.UUID) error {
+func lockLiveGroupForMembership(ctx context.Context, q *store.Queries, groupID uuid.UUID) (store.Group, error) {
 	existing, err := q.GetGroupForUpdate(ctx, groupID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotMember()
+			return store.Group{}, apperr.NotMember()
 		}
-		return fmt.Errorf("groups: lock group: %w", err)
+		return store.Group{}, fmt.Errorf("groups: lock group: %w", err)
 	}
 	if existing.DeletedAt.Valid {
-		return apperr.NotMember()
+		return store.Group{}, apperr.NotMember()
 	}
-	return nil
+	return existing, nil
+}
+
+func lockGroupAndRequireActiveMemberWithGroup(ctx context.Context, q *store.Queries, groupID, userID uuid.UUID) (store.Group, store.GroupMember, error) {
+	group, err := lockLiveGroupForMembership(ctx, q, groupID)
+	if err != nil {
+		return store.Group{}, store.GroupMember{}, err
+	}
+	member, err := ensureActiveMember(ctx, q, groupID, userID)
+	if err != nil {
+		return store.Group{}, store.GroupMember{}, err
+	}
+	return group, member, nil
 }
 
 func lockGroupAndRequireActiveMember(ctx context.Context, q *store.Queries, groupID, userID uuid.UUID) (store.GroupMember, error) {
-	if err := lockGroupForMembership(ctx, q, groupID); err != nil {
-		return store.GroupMember{}, err
-	}
-	return ensureActiveMember(ctx, q, groupID, userID)
+	_, member, err := lockGroupAndRequireActiveMemberWithGroup(ctx, q, groupID, userID)
+	return member, err
 }
 
 // AddMember adds a known person (someone who already shares at least one

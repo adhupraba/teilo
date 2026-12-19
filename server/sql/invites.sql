@@ -44,6 +44,9 @@ WHERE gm.group_id = sqlc.arg(group_id)
 ORDER BY gm.joined_at ASC, gm.user_id ASC
 LIMIT 8;
 
+-- name: LockInviteForRevoke :one
+SELECT id FROM group_invites WHERE id = sqlc.arg(id) FOR UPDATE;
+
 -- name: RevokeInvite :one
 UPDATE group_invites
 SET revoked_at = COALESCE(revoked_at, now())

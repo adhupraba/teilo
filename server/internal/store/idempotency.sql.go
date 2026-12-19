@@ -27,6 +27,20 @@ func (q *Queries) DeleteIdempotencyKey(ctx context.Context, arg DeleteIdempotenc
 	return err
 }
 
+const deleteSensitiveIdempotencyKeysForUser = `-- name: DeleteSensitiveIdempotencyKeysForUser :exec
+DELETE FROM idempotency_keys
+WHERE user_id = $1
+  AND NOT (method = 'DELETE' AND path = '/v1/me')
+`
+
+// DeleteSensitiveIdempotencyKeysForUser removes stored response bodies for a
+// user during account deletion while retaining replayable DELETE /v1/me rows
+// (whose stored response is an empty 204 and contains no account PII).
+func (q *Queries) DeleteSensitiveIdempotencyKeysForUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSensitiveIdempotencyKeysForUser, userID)
+	return err
+}
+
 const finishIdempotencyKey = `-- name: FinishIdempotencyKey :exec
 UPDATE idempotency_keys
 SET status = $1,

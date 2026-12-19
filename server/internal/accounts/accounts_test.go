@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -750,6 +751,78 @@ func TestPutDeviceUpsertsReassignsAndEnforcesUniqueToken(t *testing.T) {
 	}
 	if changeRows != 0 {
 		t.Fatalf("device upserts wrote %d change_log rows, want 0", changeRows)
+	}
+}
+
+func TestPutDeviceConcurrentSamePushTokenSucceedsAndLeavesOneOwner(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	alice, bob := idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	insertProfileFixture(t, pool, alice, "alice@example.com", "Alice")
+	insertProfileFixture(t, pool, bob, "bob@example.com", "Bob")
+	const token = "shared-concurrent-push-token"
+	deviceA, deviceB := idgen.NewUUIDv7(), idgen.NewUUIDv7()
+
+	paused := make(chan struct{})
+	release := make(chan struct{})
+	var pauseOnce, releaseOnce sync.Once
+	releaseFn := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseFn()
+	ctxA := withDeviceReassignPauseHook(ctx, func(context.Context) {
+		pauseOnce.Do(func() {
+			close(paused)
+			<-release
+		})
+	})
+
+	errA := make(chan error, 1)
+	go func() {
+		errA <- store.WithTx(ctxA, pool, func(tx pgx.Tx, q *store.Queries) error {
+			_, err := PutDevice(ctxA, q, alice, deviceA, "ios", token)
+			return err
+		})
+	}()
+	select {
+	case <-paused:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first PutDevice did not reach token reassign pause")
+	}
+
+	errB := make(chan error, 1)
+	go func() {
+		errB <- store.WithTx(ctx, pool, func(tx pgx.Tx, q *store.Queries) error {
+			_, err := PutDevice(ctx, q, bob, deviceB, "ios", token)
+			return err
+		})
+	}()
+
+	var errBResult error
+	bFinished := false
+	select {
+	case errBResult = <-errB:
+		bFinished = true
+	case <-time.After(300 * time.Millisecond):
+	}
+	releaseFn()
+	if err := <-errA; err != nil {
+		t.Fatalf("first PutDevice error = %v", err)
+	}
+	if !bFinished {
+		errBResult = <-errB
+	}
+	if errBResult != nil {
+		t.Fatalf("second PutDevice error = %v", errBResult)
+	}
+
+	var tokenRows, tokenOwnerRows int
+	requireNoError(t, pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE push_token = $1), count(*) FILTER (WHERE push_token = $1 AND user_id = $2) FROM devices`, token, bob).Scan(&tokenRows, &tokenOwnerRows), "count devices for token")
+	if tokenRows != 1 || tokenOwnerRows != 1 {
+		t.Fatalf("device rows for token = total:%d bob:%d, want exactly one owned by last writer bob", tokenRows, tokenOwnerRows)
+	}
+	var totalDevices int
+	requireNoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM devices WHERE push_token = $1`, token).Scan(&totalDevices), "count exact token")
+	if totalDevices != 1 {
+		t.Fatalf("devices owning token = %d, want 1", totalDevices)
 	}
 }
 

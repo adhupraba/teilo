@@ -1,8 +1,9 @@
 # Architecture
 
 Architecture overview seeded from the approved [design spec](superpowers/specs/2026-12-19-teilo-design.md)
-(§6, §7). The full DDL and OpenAPI contract arrive in later phases; `server/migrations/` and
-`api/openapi.yaml` are authoritative once present.
+(§6, §7) and implemented by the Phase 2 server core. The full DDL lives in
+`server/migrations/` and the OpenAPI contract in `api/openapi.yaml`; both are authoritative and
+drift-checked (`make server-drift`).
 
 ## Repository layout
 

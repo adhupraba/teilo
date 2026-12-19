@@ -89,6 +89,33 @@ func CommitCollectorFromContext(ctx context.Context) *CommitEvents {
 	return collector
 }
 
+// AppendChangeHooks carries optional test synchronization callbacks around the
+// change-log advisory lock acquisition. Production callers leave these unset;
+// tests attach them via WithAppendChangeHooks to force overlapping
+// transactions deterministically.
+type AppendChangeHooks struct {
+	BeforeLock func(context.Context)
+	AfterLock  func(context.Context)
+}
+
+type appendChangeHooksKey struct{}
+
+// WithAppendChangeHooks attaches test synchronization callbacks to ctx.
+func WithAppendChangeHooks(ctx context.Context, hooks AppendChangeHooks) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, appendChangeHooksKey{}, hooks)
+}
+
+func appendChangeHooksFromContext(ctx context.Context) AppendChangeHooks {
+	if ctx == nil {
+		return AppendChangeHooks{}
+	}
+	hooks, _ := ctx.Value(appendChangeHooksKey{}).(AppendChangeHooks)
+	return hooks
+}
+
 type changeNotification struct {
 	Seq    int64    `json:"seq"`
 	Groups []string `json:"groups"`
@@ -106,8 +133,15 @@ func AppendChange(ctx context.Context, q *store.Queries, p ChangeParam) (int64, 
 	if q == nil {
 		return 0, fmt.Errorf("sync: nil queries")
 	}
+	hooks := appendChangeHooksFromContext(ctx)
+	if hooks.BeforeLock != nil {
+		hooks.BeforeLock(ctx)
+	}
 	if err := q.AcquireChangeLogLock(ctx); err != nil {
 		return 0, fmt.Errorf("acquire change log lock: %w", err)
+	}
+	if hooks.AfterLock != nil {
+		hooks.AfterLock(ctx)
 	}
 	seq, err := q.InsertChangeLog(ctx, store.InsertChangeLogParams{
 		GroupID:       p.GroupID,

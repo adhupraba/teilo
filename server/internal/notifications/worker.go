@@ -38,6 +38,11 @@ const (
 	deletionBatchSize = 50
 	maxOutboxAttempts = 5
 
+	// defaultSendTimeout bounds each FCM send attempt, including any internal
+	// SDK retries, by cancelling the request context. It keeps a stalled push
+	// provider from blocking the worker and holding claimed outbox row locks.
+	defaultSendTimeout = 10 * time.Second
+
 	baseRetryDelay = 30 * time.Second
 	maxRetryDelay  = time.Hour
 
@@ -54,12 +59,13 @@ const (
 // Worker drains the notification outbox and due account-deletion jobs whenever
 // it is woken. It never starts a timer, ticker or background reconnect loop.
 type Worker struct {
-	cfg       config.Config
-	pool      *pgxpool.Pool
-	sender    PushSender
-	admin     *auth.AdminClient
-	telemetry *obs.Telemetry
-	now       func() time.Time
+	cfg         config.Config
+	pool        *pgxpool.Pool
+	sender      PushSender
+	admin       *auth.AdminClient
+	telemetry   *obs.Telemetry
+	now         func() time.Time
+	sendTimeout time.Duration
 
 	wake         chan struct{}
 	stop         chan struct{}
@@ -82,14 +88,15 @@ func NewWorker(cfg config.Config, pool *pgxpool.Pool, sender PushSender, admin *
 		clock = time.Now
 	}
 	w := &Worker{
-		cfg:       cfg,
-		pool:      pool,
-		sender:    sender,
-		admin:     admin,
-		telemetry: telemetry,
-		now:       clock,
-		wake:      make(chan struct{}, 1),
-		stop:      make(chan struct{}),
+		cfg:         cfg,
+		pool:        pool,
+		sender:      sender,
+		admin:       admin,
+		telemetry:   telemetry,
+		now:         clock,
+		sendTimeout: defaultSendTimeout,
+		wake:        make(chan struct{}, 1),
+		stop:        make(chan struct{}),
 	}
 	w.jobsListener = syncpkg.NewListener(strings.TrimSpace(cfg.DatabaseURL), jobsChannel, w.handleJobsNotify, telemetry, nil)
 	return w
@@ -346,6 +353,16 @@ func sendTraced(ctx context.Context, sender PushSender, attempt int, token strin
 	return result, err
 }
 
+func (w *Worker) sendMessage(ctx context.Context, attempt int, token string, msg Message) (PushResult, error) {
+	timeout := w.sendTimeout
+	if timeout <= 0 {
+		timeout = defaultSendTimeout
+	}
+	sendCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return sendTraced(sendCtx, w.sender, attempt, token, msg)
+}
+
 func (w *Worker) observeOutboxAge(now time.Time, rows []store.NotificationOutbox) {
 	if w.telemetry == nil || w.telemetry.Metrics == nil {
 		return
@@ -466,7 +483,7 @@ func (w *Worker) deliverOutboxRow(ctx context.Context, q *store.Queries, row sto
 		if err != nil {
 			return rowOutcome{code: lastErrorInvalidPayload}
 		}
-		result, sendErr := sendTraced(ctx, w.sender, int(row.Attempts)+1, rec.PushToken, msg)
+		result, sendErr := w.sendMessage(ctx, int(row.Attempts)+1, rec.PushToken, msg)
 		if result.Unregistered {
 			if err := q.DeleteDeviceByID(ctx, rec.DeviceID); err != nil {
 				return rowOutcome{err: err}

@@ -65,7 +65,7 @@ func (q *Queries) GetProfile(ctx context.Context, id uuid.UUID) (Profile, error)
 }
 
 const getProfileForUpdate = `-- name: GetProfileForUpdate :one
-SELECT id, email, display_name, avatar_color, locale, notification_prefs, version, created_at, updated_at, deleted_at FROM profiles WHERE id = $1 FOR UPDATE
+SELECT id, email, display_name, avatar_color, locale, notification_prefs, version, created_at, updated_at, deleted_at FROM profiles WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) GetProfileForUpdate(ctx context.Context, id uuid.UUID) (Profile, error) {

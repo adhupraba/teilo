@@ -182,7 +182,7 @@ func CreateInvite(ctx context.Context, q *store.Queries, actorID, groupID uuid.U
 		return InviteCreateResponse{}, apperr.Validation("An actor id is required.",
 			apperr.FieldError{Field: "actor_id", Message: "required"})
 	}
-	if _, err := ensureActiveMember(ctx, q, groupID, actorID); err != nil {
+	if _, err := lockGroupAndRequireActiveMember(ctx, q, groupID, actorID); err != nil {
 		return InviteCreateResponse{}, err
 	}
 	days, maxUses, err := resolveInviteOptions(req)
@@ -436,7 +436,8 @@ func AcceptInvite(ctx context.Context, q *store.Queries, callerID uuid.UUID, tok
 
 // RevokeInvite revokes an invite belonging to the group. Any active member may
 // revoke; revoking an already revoked invite is a no-op. No change_log row is
-// written.
+// written. The invite row is locked before the group row to match AcceptInvite
+// lock ordering, then membership is rechecked under the group lock.
 func RevokeInvite(ctx context.Context, q *store.Queries, actorID, groupID, inviteID uuid.UUID) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -444,7 +445,13 @@ func RevokeInvite(ctx context.Context, q *store.Queries, actorID, groupID, invit
 	if q == nil {
 		return fmt.Errorf("groups: nil queries")
 	}
-	if _, err := ensureActiveMember(ctx, q, groupID, actorID); err != nil {
+	if _, err := q.LockInviteForRevoke(ctx, inviteID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.NotFound("")
+		}
+		return fmt.Errorf("groups: lock invite: %w", err)
+	}
+	if _, err := lockGroupAndRequireActiveMember(ctx, q, groupID, actorID); err != nil {
 		return err
 	}
 	if _, err := q.RevokeInvite(ctx, store.RevokeInviteParams{ID: inviteID, GroupID: groupID}); err != nil {

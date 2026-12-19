@@ -25,7 +25,10 @@ SELECT pg_notify('teilo_changes', sqlc.arg(payload)::text);
 SELECT pg_notify('teilo_jobs', sqlc.arg(payload)::text);
 
 -- name: GetCurrentSeq :one
-SELECT COALESCE(MAX(seq), 0)::bigint AS seq FROM change_log;
+SELECT GREATEST(
+    COALESCE((SELECT MAX(seq) FROM change_log), 0)::bigint,
+    COALESCE((SELECT pruned_before_seq FROM sync_meta WHERE id = true), 0)::bigint
+)::bigint AS seq;
 
 -- name: GetSyncMeta :one
 SELECT * FROM sync_meta WHERE id = true;

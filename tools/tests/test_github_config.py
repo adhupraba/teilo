@@ -50,7 +50,7 @@ def parse_jobs(text):
 
 
 def parse_dependabot_updates(text):
-    """Return {ecosystem: (directory, interval)} for top-level update entries."""
+    """Return {(ecosystem, directory): interval} for top-level update entries."""
     self_check = re.search(r"(?m)^version:\s*2\s*$", text)
     assert self_check, "dependabot config must declare version: 2"
     updates_match = re.search(r"(?m)^updates:\s*$", text)
@@ -74,10 +74,9 @@ def parse_dependabot_updates(text):
         assert ecosystem_match, chunk
         assert directory_match, chunk
         assert interval_match, chunk
-        entries[ecosystem_match.group(1)] = (
-            directory_match.group(1),
-            interval_match.group(1),
-        )
+        key = (ecosystem_match.group(1), directory_match.group(1))
+        assert key not in entries, f"duplicate dependabot entry {key}"
+        entries[key] = interval_match.group(1)
     return entries
 
 
@@ -274,10 +273,11 @@ class GithubConfigTest(unittest.TestCase):
         self.assertEqual(
             updates,
             {
-                "gomod": ("/server", "weekly"),
-                "pub": ("/app", "weekly"),
-                "github-actions": ("/", "weekly"),
-                "docker": ("/deploy", "weekly"),
+                ("gomod", "/server"): "weekly",
+                ("pub", "/app"): "weekly",
+                ("github-actions", "/"): "weekly",
+                ("docker", "/deploy"): "weekly",
+                ("docker", "/server"): "weekly",
             },
         )
 

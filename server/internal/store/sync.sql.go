@@ -139,7 +139,10 @@ func (q *Queries) GetChangeLogVisible(ctx context.Context, arg GetChangeLogVisib
 }
 
 const getCurrentSeq = `-- name: GetCurrentSeq :one
-SELECT COALESCE(MAX(seq), 0)::bigint AS seq FROM change_log
+SELECT GREATEST(
+    COALESCE((SELECT MAX(seq) FROM change_log), 0)::bigint,
+    COALESCE((SELECT pruned_before_seq FROM sync_meta WHERE id = true), 0)::bigint
+)::bigint AS seq
 `
 
 func (q *Queries) GetCurrentSeq(ctx context.Context) (int64, error) {

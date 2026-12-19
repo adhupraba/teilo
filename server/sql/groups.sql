@@ -15,7 +15,7 @@ RETURNING *;
 SELECT * FROM groups WHERE id = sqlc.arg(id);
 
 -- name: GetGroupForUpdate :one
-SELECT * FROM groups WHERE id = sqlc.arg(id) FOR UPDATE;
+SELECT * FROM groups WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
 
 -- name: CountGroupExpensesAndSettlements :one
 SELECT

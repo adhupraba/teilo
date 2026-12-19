@@ -32,7 +32,7 @@ WHERE id = sqlc.arg(id) AND deleted_at IS NULL
 RETURNING *;
 
 -- name: GetProfileForUpdate :one
-SELECT * FROM profiles WHERE id = sqlc.arg(id) FOR UPDATE;
+SELECT * FROM profiles WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
 
 -- name: AnonymiseProfile :one
 UPDATE profiles

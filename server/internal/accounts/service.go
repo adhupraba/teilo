@@ -415,6 +415,9 @@ func DeleteAccount(ctx context.Context, q *store.Queries, userID uuid.UUID) (Pro
 	if err := q.DeleteDevicesForUser(ctx, userID); err != nil {
 		return Profile{}, fmt.Errorf("accounts: delete devices: %w", err)
 	}
+	if err := q.DeleteSensitiveIdempotencyKeysForUser(ctx, userID); err != nil {
+		return Profile{}, fmt.Errorf("accounts: delete idempotency responses: %w", err)
+	}
 	if err := appendProfileFanout(ctx, q, userID, profile.Version); err != nil {
 		return Profile{}, err
 	}
@@ -425,6 +428,27 @@ func DeleteAccount(ctx context.Context, q *store.Queries, userID uuid.UUID) (Pro
 		return Profile{}, fmt.Errorf("accounts: notify teilo_jobs: %w", err)
 	}
 	return profile, nil
+}
+
+type deviceReassignPauseHookKey struct{}
+
+func withDeviceReassignPauseHook(ctx context.Context, hook func(context.Context)) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if hook == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, deviceReassignPauseHookKey{}, hook)
+}
+
+func runDeviceReassignPauseHook(ctx context.Context) {
+	if ctx == nil {
+		return
+	}
+	if hook, ok := ctx.Value(deviceReassignPauseHookKey{}).(func(context.Context)); ok && hook != nil {
+		hook(ctx)
+	}
 }
 
 // PutDevice upserts a push installation keyed by installation id. Reassigning
@@ -457,12 +481,16 @@ func PutDevice(ctx context.Context, q *store.Queries, userID, deviceID uuid.UUID
 	if len(fields) > 0 {
 		return Device{}, apperr.Validation("The device registration is invalid.", fields...)
 	}
+	if err := q.AcquireDevicePushTokenLock(ctx, pushToken); err != nil {
+		return Device{}, fmt.Errorf("accounts: lock push token: %w", err)
+	}
 	if err := q.DeleteDeviceByPushToken(ctx, store.DeleteDeviceByPushTokenParams{
 		PushToken: pushToken,
 		ID:        deviceID,
 	}); err != nil {
 		return Device{}, fmt.Errorf("accounts: clear duplicate push token: %w", err)
 	}
+	runDeviceReassignPauseHook(ctx)
 	row, err := q.UpsertDevice(ctx, store.UpsertDeviceParams{
 		ID:        deviceID,
 		UserID:    userID,

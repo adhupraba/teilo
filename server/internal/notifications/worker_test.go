@@ -709,6 +709,81 @@ func TestWorkerRetriesWithBackoffAndStopsAfterFiveAttempts(t *testing.T) {
 	}
 }
 
+func TestWorkerSendTimeoutMarksRowFailedAndReleasesLocks(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	telemetry, _ := newTestTelemetry(t)
+	clock := newFakeClock(baseTestTime)
+
+	alice, bob := uuid.New(), uuid.New()
+	insertProfile(t, pool, alice, "Alice", "alice@example.com", "en", "")
+	insertProfile(t, pool, bob, "Bob", "bob@example.com", "en", "")
+	groupID := uuid.New()
+	insertGroup(t, pool, groupID, "Trip", "EUR", alice)
+	insertMember(t, pool, groupID, alice, "owner", false, false)
+	insertMember(t, pool, groupID, bob, "member", false, false)
+	insertDevice(t, pool, uuid.New(), bob, "ios", "bob-timeout-token")
+	rowID := insertOutbox(t, pool, "expense_added", groupID, alice, map[string]any{
+		"expense_id": uuid.New().String(), "group_id": groupID.String(),
+		"description": "Dinner", "amount_minor": 4500, "currency": "EUR",
+		"split_mode": "equal", "seq": 11,
+	}, time.Time{})
+
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseFn := func() { releaseOnce.Do(func() { close(release) }) }
+	sender := &fakeSender{fn: func(sendCtx context.Context, _ string, _ Message) (PushResult, error) {
+		select {
+		case <-sendCtx.Done():
+			return PushResult{}, sendCtx.Err()
+		case <-release:
+			return PushResult{}, errors.New("test released blocked sender")
+		}
+	}}
+	w := newTestWorker(pool, sender, nil, telemetry, clock.Now)
+	w.sendTimeout = 75 * time.Millisecond
+
+	done := make(chan struct{})
+	start := time.Now()
+	go func() {
+		w.drain(ctx)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		releaseFn()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+	})
+	select {
+	case <-done:
+	case <-time.After(1 * time.Second):
+		t.Fatal("worker did not return within bounded send timeout")
+	}
+	elapsed := time.Since(start)
+	if elapsed > 500*time.Millisecond {
+		t.Fatalf("worker drain took %s with 75ms send timeout, want bounded return", elapsed)
+	}
+
+	row := loadOutbox(t, pool, rowID)
+	if row.ProcessedAt.Valid || row.Attempts != 1 || row.LastError == nil || *row.LastError != "push_failed" {
+		t.Fatalf("row after timed-out send = %+v, want retryable push_failed with attempts 1", row)
+	}
+	if !row.AvailableAt.Valid || !row.AvailableAt.Time.Equal(baseTestTime.Add(60*time.Second)) {
+		t.Fatalf("row available_at = %+v, want retry backoff %s", row.AvailableAt, baseTestTime.Add(60*time.Second))
+	}
+
+	lockCtx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := store.WithTx(lockCtx, pool, func(tx pgx.Tx, q *store.Queries) error {
+		var id int64
+		return tx.QueryRow(lockCtx, `SELECT id FROM notification_outbox WHERE id = $1 FOR UPDATE NOWAIT`, rowID).Scan(&id)
+	}); err != nil {
+		t.Fatalf("outbox row lock was not released after bounded send: %v", err)
+	}
+}
+
 func TestWorkerUnregisteredDeletesDeviceAndContinues(t *testing.T) {
 	pool := testdb.NewPool(t)
 	ctx := context.Background()

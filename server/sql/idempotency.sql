@@ -29,3 +29,11 @@ WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key);
 -- name: DeleteIdempotencyKey :exec
 DELETE FROM idempotency_keys
 WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key);
+
+-- DeleteSensitiveIdempotencyKeysForUser removes stored response bodies for a
+-- user during account deletion while retaining replayable DELETE /v1/me rows
+-- (whose stored response is an empty 204 and contains no account PII).
+-- name: DeleteSensitiveIdempotencyKeysForUser :exec
+DELETE FROM idempotency_keys
+WHERE user_id = sqlc.arg(user_id)
+  AND NOT (method = 'DELETE' AND path = '/v1/me');

@@ -254,6 +254,17 @@ func (q *Queries) ListActiveMemberPublicProfiles(ctx context.Context, groupID uu
 	return items, nil
 }
 
+const lockInviteForRevoke = `-- name: LockInviteForRevoke :one
+SELECT id FROM group_invites WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockInviteForRevoke(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockInviteForRevoke, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const revokeInvite = `-- name: RevokeInvite :one
 UPDATE group_invites
 SET revoked_at = COALESCE(revoked_at, now())

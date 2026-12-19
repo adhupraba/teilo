@@ -11,6 +11,18 @@ import (
 	"github.com/google/uuid"
 )
 
+const acquireDevicePushTokenLock = `-- name: AcquireDevicePushTokenLock :exec
+SELECT pg_advisory_xact_lock(1718518884, hashtext($1::text))
+`
+
+// AcquireDevicePushTokenLock serializes reassignment/upsert of a push token so
+// concurrent installations claiming the same token cannot race the unique
+// devices.push_token constraint. Uses the two-int4 advisory lock namespace.
+func (q *Queries) AcquireDevicePushTokenLock(ctx context.Context, pushToken string) error {
+	_, err := q.db.Exec(ctx, acquireDevicePushTokenLock, pushToken)
+	return err
+}
+
 const deleteDevice = `-- name: DeleteDevice :exec
 DELETE FROM devices WHERE id = $1 AND user_id = $2
 `

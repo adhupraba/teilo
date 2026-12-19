@@ -432,6 +432,89 @@ func TestDeleteMeAnonymisesReplaysAndDoesNotRerun(t *testing.T) {
 	}
 }
 
+func TestDeleteMePurgesSensitiveIdempotencyResponsesAndReplayStillWorks(t *testing.T) {
+	pool := testdb.NewPool(t)
+	api := newTestAPI(t, testConfig(), pool, Hooks{})
+	handler := api.srv.Handler()
+	userID := uuid.MustParse(testUUIDv7)
+	ctx := context.Background()
+	createSelfProfile(t, handler)
+
+	profileKey := idgen.NewUUIDv7().String()
+	rec := doRequest(t, handler, http.MethodPatch, "/v1/me",
+		profileUpdateBody(t, "Alice Secret PII", 1, "en", allTruePrefs(), 1), jsonHeaders(profileKey))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH /v1/me status = %d, want 200; body=%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "alice@example.com") || !strings.Contains(rec.Body.String(), "Alice Secret PII") {
+		t.Fatalf("PATCH /v1/me response = %s, want profile PII in stored response", rec.Body.String())
+	}
+
+	deviceID := idgen.NewUUIDv7()
+	deviceKey := idgen.NewUUIDv7().String()
+	const pushToken = "device-secret-push-token-123"
+	rec = doRequest(t, handler, http.MethodPut, "/v1/devices/"+deviceID.String(),
+		mustJSON(t, map[string]any{"platform": "ios", "push_token": pushToken}), jsonHeaders(deviceKey))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT device status = %d, want 200; body=%s", rec.Code, rec.Body.String())
+	}
+
+	// Another user's stored response must be untouched by this account's delete.
+	otherUser := testUUIDv7Alt
+	if _, err := pool.Exec(ctx, `INSERT INTO profiles (id, email, display_name, avatar_color, locale) VALUES ($1, 'bob@example.com', 'Bob', 1, 'en')`, otherUser); err != nil {
+		t.Fatalf("insert other profile: %v", err)
+	}
+	otherKey := idgen.NewUUIDv7().String()
+	if _, err := pool.Exec(ctx, `INSERT INTO idempotency_keys (user_id, key, method, path, status, body, expires_at) VALUES ($1, $2, 'PATCH', '/v1/me', 200, '{"display_name":"Bob Kept"}'::jsonb, now() + interval '24 hours')`, otherUser, otherKey); err != nil {
+		t.Fatalf("insert other idempotency row: %v", err)
+	}
+
+	deleteKey := idgen.NewUUIDv7().String()
+	rec = doRequest(t, handler, http.MethodDelete, "/v1/me", "", authHeaders(deleteKey))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE /v1/me status = %d, want 204; body=%s", rec.Code, rec.Body.String())
+	}
+
+	rows, err := pool.Query(ctx, `SELECT method, path, COALESCE(body::text, '') FROM idempotency_keys WHERE user_id = $1`, userID)
+	if err != nil {
+		t.Fatalf("query idempotency keys: %v", err)
+	}
+	defer rows.Close()
+	var stored []string
+	for rows.Next() {
+		var method, path, body string
+		if err := rows.Scan(&method, &path, &body); err != nil {
+			t.Fatalf("scan idempotency key: %v", err)
+		}
+		stored = append(stored, method+" "+path+" "+body)
+		if strings.Contains(body, "alice@example.com") || strings.Contains(body, "Alice Secret PII") || strings.Contains(body, pushToken) {
+			t.Errorf("deleted account idempotency response retained PII: %s %s %s", method, path, body)
+		}
+		if method != http.MethodDelete || path != "/v1/me" {
+			t.Errorf("deleted account retained non-delete idempotency row: %s %s", method, path)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate idempotency keys: %v", err)
+	}
+	if len(stored) != 1 {
+		t.Fatalf("deleted account idempotency rows = %d (%v), want only the DELETE /v1/me row", len(stored), stored)
+	}
+	var otherCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM idempotency_keys WHERE user_id = $1 AND key = $2`, otherUser, otherKey).Scan(&otherCount); err != nil {
+		t.Fatalf("count other idempotency rows: %v", err)
+	}
+	if otherCount != 1 {
+		t.Fatalf("other user's idempotency row count = %d, want 1", otherCount)
+	}
+
+	// The preserved key still replays the stored 204 byte-for-byte.
+	rec = doRequest(t, handler, http.MethodDelete, "/v1/me", "", authHeaders(deleteKey))
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Fatalf("replayed DELETE /v1/me = %d body=%q, want 204 empty", rec.Code, rec.Body.String())
+	}
+}
+
 func TestDeletedAccountTokenIsRejectedExceptDeleteMeReplay(t *testing.T) {
 	pool := testdb.NewPool(t)
 	api := newTestAPI(t, testConfig(), pool, Hooks{})

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/adhupraba/teilo/server/internal/apperr"
-	"github.com/adhupraba/teilo/server/internal/store"
 	syncpkg "github.com/adhupraba/teilo/server/internal/sync"
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -54,7 +53,7 @@ func (s *Server) PullSync(ctx context.Context, request PullSyncRequestObject) (P
 		limit = *request.Params.Limit
 	}
 	pullStart := time.Now()
-	result, err := syncpkg.Pull(ctx, store.New(s.pool), userID, cursor, limit)
+	result, err := syncpkg.PullSnapshot(ctx, s.pool, userID, cursor, limit)
 	if err != nil {
 		return nil, err
 	}

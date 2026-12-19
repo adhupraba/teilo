@@ -104,7 +104,7 @@ func (q *Queries) GetGroup(ctx context.Context, id uuid.UUID) (Group, error) {
 }
 
 const getGroupForUpdate = `-- name: GetGroupForUpdate :one
-SELECT id, name, currency, icon, color, simplify_debts, created_by, version, created_at, updated_at, deleted_at FROM groups WHERE id = $1 FOR UPDATE
+SELECT id, name, currency, icon, color, simplify_debts, created_by, version, created_at, updated_at, deleted_at FROM groups WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) GetGroupForUpdate(ctx context.Context, id uuid.UUID) (Group, error) {
