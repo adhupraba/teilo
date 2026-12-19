@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+!deploy/.env.example
+server/bin/
+server/teilo
+app/build/
+app/.dart_tool/
+app/.flutter-plugins*
+app/android/.gradle/
+app/ios/Pods/
+app/ios/.symlinks/
+.idea/
+.DS_Store
+*.log
+coverage/

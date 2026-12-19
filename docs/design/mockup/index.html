@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teilo — Kern Glass · Design source (groups-first)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter+Tight:wght@400..700&family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="pg">
+
+  <!-- Presentation notes (not part of the app) -->
+  <aside class="pg-notes" aria-label="Direction notes">
+    <div class="pg-kicker"><span class="pg-letter">D</span><span class="pg-mono">Kern Glass · design source</span></div>
+    <h1>Groups<em>-first.</em></h1>
+    <p class="pg-tagline">Kern's Swiss bento ledger and Liquid Glass chrome, organised around groups the way Splitser works. Every balance stays in its group's own currency. This mock-up is the visual reference for <a href="../ui-spec.md">ui-spec.md</a> and <a href="../theme-tokens.md">theme-tokens.md</a>; the spec wins if they disagree.</p>
+
+    <h2>Flow</h2>
+    <ul>
+      <li><b>Groups</b> home lists open and settled groups, each with your balance in that group's currency, plus currency-free counts.</li>
+      <li><b>Group</b>: Expenses · Balances · Payments, a Stats button, group settings and the add-expense button. Adding, settling and stats happen only here.</li>
+      <li><b>Settle up</b>: Simplified ↔ Direct plan, “who stands where” cards, record one payment, a custom payment or all of them.</li>
+      <li><b>Friends</b> show one balance chip per currency; tap for friend detail. <b>Activity</b> has a group filter; <b>Account</b> links to the full settings and auth flow.</li>
+    </ul>
+
+    <h2>All screens</h2>
+    <p>Every screen and state in the design source is in the <b>Screen / state</b> picker below: tabs, group flow, settings, members &amp; invites, left groups, auth (welcome → reset), and the offline, retrying, conflict, empty-account and empty-group states.</p>
+
+    <h2>Money rules</h2>
+    <p>One currency per group. Nothing is summed or converted across currencies on any screen. Amounts are integer minor units (JPY has none); splits use largest remainder.</p>
+
+    <h2>Palette</h2>
+    <ul class="pg-swatches">
+      <li><i style="background:#0b0c0f"></i><span><b>Graphite</b>#0B0C0F</span></li>
+      <li><i style="background:#121419"></i><span><b>Panel</b>#121419</span></li>
+      <li><i style="background:#f1eee6"></i><span><b>Paper</b>#F1EEE6</span></li>
+      <li><i style="background:#ff6a2b"></i><span><b>Signal</b>#FF6A2B</span></li>
+      <li><i style="background:#d8f558"></i><span><b>Acid</b>owed</span></li>
+      <li><i style="background:#ff6b84"></i><span><b>Rose</b>you owe</span></li>
+    </ul>
+
+    <h2>Try</h2>
+    <p>Open <b>Lisbon Weekend</b> → Balances → Settle up → toggle Simplified/Direct → Record all. Add an expense with multiple payers or in <b>Tokyo 2027</b> (whole yen). Tap + on Groups to create a group. From Account open Profile, Notifications, Sync status, Server, Left groups and About. Sign out goes to Welcome.</p>
+
+    <h2>Preview</h2>
+    <div class="pg-controls">
+      <label class="pg-row" for="jump">Screen / state
+        <select id="jump" class="pg-select pg-jump">
+          <optgroup label="Tabs">
+            <option value="groups">Groups (home)</option>
+            <option value="friends">Friends</option>
+            <option value="activity">Activity</option>
+            <option value="account">Account</option>
+          </optgroup>
+          <optgroup label="Group flow">
+            <option value="group-expenses">Group · Expenses</option>
+            <option value="group-balances">Group · Balances</option>
+            <option value="group-payments">Group · Payments</option>
+            <option value="expense">Expense detail</option>
+            <option value="add-expense">Add expense sheet</option>
+            <option value="edit-expense">Edit expense sheet</option>
+            <option value="settle">Settle up</option>
+            <option value="custom-pay">Record a payment sheet</option>
+            <option value="stats">Group stats</option>
+            <option value="new-group">New group sheet</option>
+          </optgroup>
+          <optgroup label="Group settings &amp; people">
+            <option value="group-settings">Group settings</option>
+            <option value="members">Members &amp; invites</option>
+            <option value="add-member">Add known member sheet</option>
+            <option value="share-invite">Share invite sheet</option>
+            <option value="confirm-leave">Leave group confirm</option>
+            <option value="join">Join group preview</option>
+            <option value="join-expired">Invite expired (error)</option>
+            <option value="left-groups">Left groups</option>
+            <option value="left-group">Left group (read-only detail)</option>
+            <option value="profile">Profile edit</option>
+            <option value="notifications">Notification settings</option>
+            <option value="sync-sheet">Sync status sheet</option>
+            <option value="signout-sheet">Sign out · pending changes</option>
+            <option value="about">About</option>
+          </optgroup>
+          <optgroup label="Auth &amp; onboarding">
+            <option value="welcome">Welcome</option>
+            <option value="signin">Sign in</option>
+            <option value="signup">Sign up</option>
+            <option value="checkemail">Check email</option>
+            <option value="forgot">Forgot password</option>
+            <option value="reset">Reset password</option>
+            <option value="server">Server address</option>
+          </optgroup>
+          <optgroup label="States">
+            <option value="offline">Offline</option>
+            <option value="retrying">Retrying (error)</option>
+            <option value="conflict">Conflict notice</option>
+            <option value="empty-account">Empty account</option>
+            <option value="empty-group">Empty group</option>
+          </optgroup>
+        </select>
+      </label>
+      <label class="pg-row" for="glass">Glass style
+        <select id="glass" class="pg-select">
+          <option value="liquid">Liquid</option>
+          <option value="tinted">Tinted</option>
+          <option value="solid">Solid</option>
+          <option value="contrast">Contrast</option>
+        </select>
+      </label>
+      <label class="pg-row" for="reduce-motion">Reduce motion <input id="reduce-motion" class="pg-check" type="checkbox"></label>
+    </div>
+    <button class="pg-replay" id="replay" type="button">Replay boot</button>
+  </aside>
+
+  <main class="pg-wrap">
+    <div class="pg-switch" role="group" aria-label="Preview platform">
+      <button class="pg-btn is-active" data-platform-btn="ios" aria-pressed="true" type="button">iPhone · iOS 27</button>
+      <button class="pg-btn" data-platform-btn="android" aria-pressed="false" type="button">Android</button>
+    </div>
+    <div class="pg-device" id="device" data-platform="ios">
+      <div id="app"></div>
+    </div>
+    <p class="pg-hint">Design source v1 · Kern Glass · groups-first · synthetic data · works offline except fonts · source: claude.ai design canvas “Teilo — Kern Glass”, page v2 · Groups-first, extended for auth, settings, invites and states</p>
+  </main>
+</div>
+
+<!-- App markup, rendered by app.js: {{holes}}, <sc-if>, <sc-for>, on*="{{handler}}" -->
+<template id="app-tpl">
+<div class="{{rootCls}}" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #000; color: #f1eee6; font-family: 'Inter Tight', system-ui, sans-serif">
+<div class="{{stageCls}}">
+<div class="glow g1" aria-hidden="true"></div>
+<div class="glow g2" aria-hidden="true"></div>
+<div class="grid-bg" aria-hidden="true"></div>
+
+<!-- GROUPS (home) -->
+<sc-if value="{{isGroups}}" hint-placeholder-val="{{ true }}">
+<main class="view navpad {{anim}}" onScroll="{{onScroll}}" aria-label="Groups">
+<header class="hrow st d1">
+<div><p class="mono">Sat · 19 Dec</p><h1 class="greet">Groups</h1></div>
+<div class="hrow" style="gap: 8px"><button class="{{syncCls}}" type="button" onClick="{{runSync}}" aria-label="Sync now"><span class="pdot"></span><span>{{syncLabel}}</span></button><button class="key icon" type="button" onClick="{{openNG}}" aria-label="New group"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"></path></svg></button></div>
+</header>
+<sc-if value="{{syncStripOn}}" hint-placeholder-val="{{ false }}"><div class="syncstrip st d2" role="status"><span class="pdot"></span><span>{{syncStrip}}</span></div></sc-if>
+<sc-if value="{{hasGroups}}" hint-placeholder-val="{{ true }}"><div>
+<div class="tri st d2">
+<div class="tile mini"><span class="mono">Owed to you</span><span class="mv pos">{{cntOwed}}</span><span class="ms">{{cntOwedLbl}}</span></div>
+<div class="tile mini"><span class="mono">You owe</span><span class="mv neg">{{cntOwe}}</span><span class="ms">{{cntOweLbl}}</span></div>
+<div class="tile mini"><span class="mono">All square</span><span class="mv">{{cntSq}}</span><span class="ms">{{cntSqLbl}}</span></div>
+</div>
+<p class="hint st d2">Each balance stays in its group’s own currency. Nothing is added up across currencies or converted.</p>
+<div class="sec st d3"><h2 class="mono">Open · {{openCount}}</h2><span class="mono fa">Latest first</span></div>
+<div class="tile list st d4">
+<sc-for list="{{openGroups}}" as="g" hint-placeholder-count="3">
+<button class="{{g.cls}}" type="button" onClick="{{g.open}}" aria-label="{{g.aria}}">
+<span class="gtile t-{{g.tone}}"><sc-if value="{{g.hasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.iconPath}}"></path></svg></sc-if><sc-if value="{{g.noIcon}}" hint-placeholder-val="{{ true }}">{{g.code}}</sc-if></span>
+<span class="lmain"><span class="lt gl">{{g.name}}</span><span class="ll">{{g.last}}</span><span class="lm">{{g.meta}}</span></span>
+<span class="{{g.amtCls}}">{{g.amt}}<small>{{g.sub}}</small></span>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{hasSettled}}" hint-placeholder-val="{{ true }}"><div>
+<div class="sec st d5"><h2 class="mono">Settled · {{settledCount}}</h2><span class="mono fa">History kept</span></div>
+<div class="tile list st d6">
+<sc-for list="{{settledGroups}}" as="g" hint-placeholder-count="1">
+<button class="{{g.cls}}" type="button" onClick="{{g.open}}" aria-label="{{g.aria}}">
+<span class="gtile t-{{g.tone}}"><sc-if value="{{g.hasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.iconPath}}"></path></svg></sc-if><sc-if value="{{g.noIcon}}" hint-placeholder-val="{{ true }}">{{g.code}}</sc-if></span>
+<span class="lmain"><span class="lt gl">{{g.name}}</span><span class="ll">{{g.last}}</span><span class="lm">{{g.meta}}</span></span>
+<span class="{{g.amtCls}}">{{g.amt}}<small>{{g.sub}}</small></span>
+</button>
+</sc-for>
+</div>
+</div></sc-if>
+</div></sc-if>
+<sc-if value="{{groupsBlank}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc st d2" style="margin-top: 16px">
+<span class="mono">No groups yet</span>
+<p>Create a group for a trip, a flat or a dinner. Every group keeps its own currency and its own ledger — nothing is added up across currencies.</p>
+<button class="key sig" type="button" onClick="{{openNG}}">New group</button>
+</div></sc-if>
+<div class="foot st d7"><span class="mono fa">Every cent accounted for</span><span class="mono fa">Local-first</span></div>
+</main>
+</sc-if>
+
+<!-- FRIENDS -->
+<sc-if value="{{isFriends}}" hint-placeholder-val="{{ false }}">
+<main class="view navpad {{anim}}" onScroll="{{onScroll}}" aria-label="Friends">
+<header class="st d1"><p class="mono">People you share groups with</p><h1 class="greet">Friends</h1></header>
+<label class="search st d2"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"></circle><path d="m13.2 13.2 3.3 3.3"></path></svg><input class="sin" value="{{fq}}" onChange="{{onFq}}" placeholder="Search friends" aria-label="Search friends"></label>
+<sc-if value="{{hasFriends}}" hint-placeholder-val="{{ true }}"><div>
+<div class="sec st d3"><h2 class="mono">Your friends · {{friendCount}}</h2><span class="mono fa">Per currency</span></div>
+<div class="tile list st d4">
+<sc-for list="{{friends}}" as="f" hint-placeholder-count="5">
+<button class="lrow" type="button" onClick="{{f.open}}"><span class="av av-{{f.tone}}">{{f.ini}}</span><span class="lmain"><span class="lt">{{f.name}}</span><span class="lm">{{f.groups}}</span></span><span class="chips"><sc-for list="{{f.bals}}" as="b" hint-placeholder-count="1"><span class="bchip {{b.cls}}">{{b.amt}}</span></sc-for></span></button>
+</sc-for>
+</div>
+</div></sc-if>
+<sc-if value="{{noMatches}}" hint-placeholder-val="{{ false }}"><p class="empty">Nobody matches “{{fq}}”</p></sc-if>
+<sc-if value="{{friendsBlank}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc st d3">
+<span class="mono">No friends yet</span>
+<p>Friends are everyone you share an active group with. Create a group and invite someone to get started.</p>
+<button class="key sig" type="button" onClick="{{openNG}}">New group</button>
+</div></sc-if>
+<p class="note">One chip per currency: positive means they owe you. Tap a person for their shared groups. To settle up, open the group the balance belongs to.</p>
+</main>
+</sc-if>
+
+<!-- ACTIVITY -->
+<sc-if value="{{isActivity}}" hint-placeholder-val="{{ false }}">
+<main class="view navpad {{anim}}" onScroll="{{onScroll}}" aria-label="Activity">
+<header class="st d1"><p class="mono">{{actScope}}</p><h1 class="greet">Activity</h1></header>
+<sc-if value="{{activityBlank}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc st d2" style="margin-top: 16px">
+<span class="mono">No activity yet</span>
+<p>Expenses, payments, comments and group changes appear here as they happen, across all your groups.</p>
+</div></sc-if>
+<div class="fchips st d2" role="group" aria-label="Filter activity by group"><sc-for list="{{actChips}}" as="c" hint-placeholder-count="3"><button class="{{c.cls}}" type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}">{{c.label}}</button></sc-for></div>
+<sc-if value="{{noActs}}" hint-placeholder-val="{{ false }}"><p class="empty">Nothing in this group yet</p></sc-if>
+<div class="st d2">
+<sc-for list="{{actDays}}" as="day" hint-placeholder-count="3">
+<div>
+<div class="day"><span class="mono">{{day.label}}</span></div>
+<div class="tile list">
+<sc-for list="{{day.items}}" as="r" hint-placeholder-count="2">
+<button class="lrow" type="button" onClick="{{r.open}}">
+<span class="av sm av-{{r.tone}}">{{r.ini}}</span>
+<span class="lmain"><span class="lt">{{r.text}}</span><span class="lm">{{r.meta}}</span></span>
+<span class="la">{{r.amt}}<small class="{{r.subCls}}">{{r.sub}}</small></span>
+</button>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</main>
+</sc-if>
+
+<!-- ACCOUNT -->
+<sc-if value="{{isAccount}}" hint-placeholder-val="{{ false }}">
+<main class="view navpad {{anim}}" onScroll="{{onScroll}}" aria-label="Account">
+<header class="st d1"><p class="mono">Settings</p><h1 class="greet">Account</h1></header>
+<section class="tile prof st d2"><span class="av lg av-{{profileTone}}">{{profileIni}}</span><b>{{profileName}}</b><span class="mono">{{profileEmail}}</span></section>
+<div class="tile list st d3" style="margin-top: 10px">
+<button class="lrow" type="button" onClick="{{openProfile}}"><span class="code"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="7" r="3"></circle><path d="M4.5 16.5c.8-2.8 3-4.3 5.5-4.3s4.7 1.5 5.5 4.3"></path></svg></span><span class="lmain"><span class="lt">Profile</span><span class="lm">Name, avatar colour</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+<button class="lrow" type="button" onClick="{{openNotifs}}"><span class="code"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8.5a4.5 4.5 0 0 1 9 0c0 4 1.5 5.5 1.5 5.5H4s1.5-1.5 1.5-5.5M8.5 16.5a1.6 1.6 0 0 0 3 0"></path></svg></span><span class="lmain"><span class="lt">Notifications</span><span class="lm">{{notifRow}}</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+<button class="lrow" type="button" onClick="{{openSyncSheet}}"><span class="code acid"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 8A6 6 0 0 0 4.7 6.5M4.5 12a6 6 0 0 0 10.8 1.5M15.5 3.5V8H11M4.5 16.5V12H9"></path></svg></span><span class="lmain"><span class="lt">Sync status</span><span class="lm">{{syncRow}}</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+<button class="lrow" type="button" onClick="{{openServerAccount}}"><span class="code"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="13" height="5" rx="1.5"></rect><rect x="3.5" y="11" width="13" height="5" rx="1.5"></rect></svg></span><span class="lmain"><span class="lt">Server</span><span class="lm">{{authServerHost}} · change to self-host</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+<button class="lrow" type="button" onClick="{{openLeftGroups}}"><span class="code"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H5a1.5 1.5 0 0 0-1.5 1.5v9A1.5 1.5 0 0 0 5 16h3M12.5 13.5 16 10l-3.5-3.5M16 10H8"></path></svg></span><span class="lmain"><span class="lt">Left groups</span><span class="lm">Read-only history</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+<button class="lrow" type="button" onClick="{{openAbout}}"><span class="code"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"></circle><path d="M10 9v4.5M10 6.5v.2"></path></svg></span><span class="lmain"><span class="lt">About</span><span class="lm">Version, licences, source</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+</div>
+<div class="tile list st d4" style="margin-top: 10px">
+<button class="lrow" type="button" onClick="{{requestSignOut}}"><span class="lmain"><span class="lt">Sign out</span><span class="lm">Unsynced changes are checked first</span></span></button>
+<button class="lrow danger" type="button" onClick="{{requestDeleteAccount}}"><span class="lmain"><span class="lt">Delete account</span><span class="lm">Anonymises you · group history stays correct</span></span></button>
+</div>
+<div class="foot st d5"><span class="mono fa">Teilo 0.1 · MIT</span><span class="mono fa">No telemetry</span></div>
+</main>
+</sc-if>
+
+<!-- GROUP -->
+<sc-if value="{{isGroup}}" hint-placeholder-val="{{ false }}">
+<main class="view gpad {{anim}}" onScroll="{{onScroll}}" aria-label="Group: {{gName}}">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">{{gCurLbl}}</span>
+<div class="hrow" style="gap: 8px">
+<button class="key icon" type="button" onClick="{{goStats}}" aria-label="Group stats"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5v6.5h6.5A6.5 6.5 0 1 1 10 3.5Z"></path><path d="M12.5 2.8a5.5 5.5 0 0 1 4.7 4.7h-4.7Z"></path></svg></button>
+<sc-if value="{{gLeft}}" hint-placeholder-val="{{ false }}"><span class="key icon rolock" aria-label="Read-only"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="9" width="10" height="7" rx="1.6"></rect><path d="M7 9V7a3 3 0 0 1 6 0v2"></path></svg></span></sc-if>
+<sc-if value="{{gActive}}" hint-placeholder-val="{{ true }}"><button class="key icon" type="button" onClick="{{goSettings}}" aria-label="Group settings"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5"></circle><circle cx="10" cy="10" r="1.5"></circle><circle cx="15.5" cy="10" r="1.5"></circle></svg></button></sc-if>
+</div>
+</div>
+<sc-if value="{{gLeft}}" hint-placeholder-val="{{ false }}"><div class="robar st d2"><span class="mono">Read-only</span><span>You left this group. Its history stays on this device.</span></div></sc-if>
+<div class="ghead st d2">
+<span class="gtile lg t-{{gTone}}"><sc-if value="{{gHasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{gIconPath}}"></path></svg></sc-if><sc-if value="{{gNoIcon}}" hint-placeholder-val="{{ true }}">{{gCode}}</sc-if></span>
+<div style="min-width: 0"><h1 class="gtitle">{{gName}}</h1>
+<div class="hrow" style="justify-content: flex-start"><span class="stack"><sc-for list="{{gAvs}}" as="m" hint-placeholder-count="3"><span class="av sm av-{{m.tone}}">{{m.ini}}</span></sc-for></span><span class="mono">{{gMembersLbl}}</span></div>
+</div>
+</div>
+<section class="{{balCls}}">
+<div class="hrow"><span class="mono">Your balance</span><span class="mono fa">{{gSimpLbl}}</span></div>
+<div class="{{gAmtCls}}">{{gAmt}}</div>
+<span class="mono">{{gSub}}</span>
+</section>
+<div class="seg seg3 st d4" role="tablist" aria-label="Group sections"><span class="seg-i" style="transform: translateX({{gtX}}%)"></span>
+<sc-for list="{{gTabs}}" as="t" hint-placeholder-count="3"><button class="{{t.cls}}" role="tab" aria-selected="{{t.on}}" type="button" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+
+<sc-if value="{{gtExp}}" hint-placeholder-val="{{ true }}"><div class="tabbody">
+<sc-if value="{{gHasExp}}" hint-placeholder-val="{{ true }}"><div>
+<label class="search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"></circle><path d="m13.2 13.2 3.3 3.3"></path></svg><input class="sin" value="{{q}}" onChange="{{onQ}}" placeholder="Search in {{gName}}" aria-label="Search expenses"></label>
+<sc-for list="{{days}}" as="day" hint-placeholder-count="3">
+<div>
+<div class="day"><span class="mono">{{day.label}}</span></div>
+<div class="tile list">
+<sc-for list="{{day.items}}" as="r" hint-placeholder-count="2">
+<button class="{{r.cls}}" type="button" onClick="{{r.open}}">
+<span class="{{r.codeCls}}">{{r.code}}</span>
+<span class="lmain"><span class="lt">{{r.title}}</span><span class="lm"><sc-if value="{{r.pending}}" hint-placeholder-val="{{ false }}"><span class="pend">Syncing · </span></sc-if>{{r.meta}}</span></span>
+<span class="la">{{r.amt}}<small class="{{r.subCls}}">{{r.sub}}</small></span>
+</button>
+</sc-for>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{noHits}}" hint-placeholder-val="{{ false }}"><p class="empty">No expenses match “{{q}}”</p></sc-if>
+</div></sc-if>
+<sc-if value="{{gEmpty}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc">
+<span class="mono">No expenses yet</span>
+<p>Share an invite link so people can join, then add the first expense with the orange button.</p>
+<button class="key sig" type="button" onClick="{{invite}}">{{inviteLbl}}</button>
+</div></sc-if>
+</div></sc-if>
+
+<sc-if value="{{gtBal}}" hint-placeholder-val="{{ false }}"><div class="tabbody">
+<button class="{{settleCtaCls}}" type="button" onClick="{{goSettle}}" aria-disabled="{{settleOff}}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h12l-3-3M16 13H4l3 3"></path></svg><span>{{settleCtaLbl}}</span></button>
+<sc-if value="{{gActive}}" hint-placeholder-val="{{ true }}"><button class="txtbtn linkrow" type="button" onClick="{{openCustomPay}}">Record a payment</button></sc-if>
+<div class="tile list" style="margin-top: 12px">
+<sc-for list="{{balRows}}" as="b" hint-placeholder-count="3">
+<div class="lrow"><span class="av av-{{b.tone}}">{{b.ini}}</span><span class="lmain"><span class="lt">{{b.name}}<sc-if value="{{b.you}}" hint-placeholder-val="{{ false }}"><span class="youtag">YOU</span></sc-if></span><span class="lm">{{b.meta}}</span></span><span class="{{b.cls}}">{{b.amt}}<small>{{b.sub}}</small></span></div>
+</sc-for>
+</div>
+<div class="bento">
+<div class="tile mini"><span class="mono">Spent by you</span><span class="mv">{{spentYou}}</span><span class="ms">Paid out of pocket</span></div>
+<div class="tile mini"><span class="mono">Total spent</span><span class="mv">{{spentAll}}</span><span class="ms">{{spentCount}}</span></div>
+</div>
+<p class="note">Net per person in {{gCur}}. Positive gets money back, negative pays. Each group settles on its own.</p>
+</div></sc-if>
+
+<sc-if value="{{gtSet}}" hint-placeholder-val="{{ false }}"><div class="tabbody">
+<sc-if value="{{hasSets}}" hint-placeholder-val="{{ true }}"><div class="tile list" style="margin-top: 12px">
+<sc-for list="{{setRows}}" as="r" hint-placeholder-count="2">
+<div class="{{r.cls}}"><span class="code acid">ST</span><span class="lmain"><span class="lt">{{r.title}}</span><span class="lm"><sc-if value="{{r.pending}}" hint-placeholder-val="{{ false }}"><span class="pend">Syncing · </span></sc-if>{{r.meta}}</span></span><span class="la">{{r.amt}}<small class="pos">Payment</small></span></div>
+</sc-for>
+</div></sc-if>
+<sc-if value="{{noSets}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc"><span class="mono">No payments yet</span><p>When someone pays back, record it from Balances → Settle up. Teilo records payments; it never moves money.</p></div></sc-if>
+</div></sc-if>
+</main>
+</sc-if>
+
+<!-- EXPENSE DETAIL -->
+<sc-if value="{{isExpense}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Expense detail">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Expense · {{gName}}</span>
+<sc-if value="{{gActive}}" hint-placeholder-val="{{ true }}"><button class="key" type="button" onClick="{{openEdit}}">Edit</button></sc-if>
+<sc-if value="{{gLeft}}" hint-placeholder-val="{{ false }}"><span class="key icon rolock" aria-label="Read-only"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="9" width="10" height="7" rx="1.6"></rect><path d="M7 9V7a3 3 0 0 1 6 0v2"></path></svg></span></sc-if>
+</div>
+<section class="dhero st d2">
+<div class="hrow"><span class="mono ink dtag"><i></i>{{exCat}} · {{exDay}}</span><span class="code inv">{{exCode}}</span></div>
+<h1 class="dt">{{exTitle}}</h1>
+<div class="da num">{{exAmt}}</div>
+<div class="hrow dsub"><span class="mono ink">Paid by {{exPayer}}</span><span class="mono ink">{{exSync}}</span></div>
+</section>
+<section class="tile block st d3">
+<div class="hrow"><h2 class="mono">{{exMode}}</h2><span class="mono fa">{{exCount}}</span></div>
+<div class="sbar" style="margin: 13px 0 6px"><sc-for list="{{exSegs}}" as="s" hint-placeholder-count="3"><i class="{{s.tone}}" style="width: {{s.w}}%"></i></sc-for></div>
+<sc-for list="{{exRows}}" as="r" hint-placeholder-count="3"><div class="srow"><span class="who"><span class="av sm av-{{r.tone}}">{{r.ini}}</span>{{r.name}}<small>{{r.extra}}</small></span><span class="amt">{{r.amt}}</span></div></sc-for>
+<div class="srow tot"><span class="mono">Total</span><span class="amt sigc">{{exAmt}}</span></div>
+</section>
+<sc-if value="{{exHasNote}}" hint-placeholder-val="{{ true }}">
+<section class="tile block st d4"><h2 class="mono">Note</h2><p class="memo">{{exNote}}</p></section>
+</sc-if>
+<section class="tile block st d5">
+<div class="hrow"><h2 class="mono">Comments</h2><span class="mono fa">{{exCmtCount}}</span></div>
+<sc-for list="{{exComments}}" as="c" hint-placeholder-count="1"><div class="cmt"><span class="av sm av-{{c.tone}}">{{c.ini}}</span><div class="bub"><div class="hrow" style="justify-content: flex-start"><b style="font-size: 12px">{{c.name}}</b><span class="mono fa">{{c.when}}</span></div><p>{{c.text}}</p></div></div></sc-for>
+<sc-if value="{{gActive}}" hint-placeholder-val="{{ true }}"><div class="cin"><input class="fld" value="{{comment}}" onChange="{{onComment}}" placeholder="Add a comment…" aria-label="Add a comment"><button class="key sig" type="button" onClick="{{postComment}}">Post</button></div></sc-if>
+<sc-if value="{{gLeft}}" hint-placeholder-val="{{ false }}"><p class="note" style="margin: 6px 0 8px">Comments are read-only after leaving the group.</p></sc-if>
+</section>
+<section class="tile block st d6">
+<h2 class="mono">History</h2>
+<div class="hist" style="margin-top: 6px"><span class="mono fa">{{exCreated}}</span><span>{{exHistory}}</span></div>
+<sc-if value="{{gActive}}" hint-placeholder-val="{{ true }}"><button class="txtbtn danger" type="button" onClick="{{askDeleteExpense}}">Delete expense</button></sc-if>
+</section>
+</main>
+</sc-if>
+
+<!-- SETTLE UP -->
+<sc-if value="{{isSettle}}" hint-placeholder-val="{{ false }}">
+<div class="scr">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Settle up" style="padding-bottom: 130px">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">{{gName}} · {{gCur}}</span>
+<span style="width: 44px"></span>
+</div>
+<h1 class="ttl st d1">Settle up</h1>
+<p class="lede st d2">Record payments people made outside Teilo. Tap one payment to record it alone, or record them all at once.</p>
+<section class="tile bal st d3">
+<div class="hrow"><span class="mono">Payment plan</span>
+<div class="ptog" role="group" aria-label="Payment plan"><span class="ptog-i" style="transform: translateX({{planX}}%)"></span><button class="{{psCls}}" type="button" onClick="{{planS}}" aria-pressed="{{simplify}}">Simplified</button><button class="{{pdCls}}" type="button" onClick="{{planD}}" aria-pressed="{{direct}}">Direct</button></div>
+</div>
+<sc-if value="{{showPlan}}" hint-placeholder-val="{{ true }}"><div>
+<p class="pnote">{{planNote}}</p>
+<sc-for list="{{lanes}}" as="l" hint-placeholder-count="2">
+<button class="lane ld{{$index}}" type="button" onClick="{{l.pick}}" aria-label="{{l.aria}}"><span class="av sm av-{{l.ft}}">{{l.fi}}</span><span class="ln">{{l.fn}}</span><span class="track"><i class="dot"></i></span><span class="av sm av-{{l.tt}}">{{l.ti}}</span><span class="ln">{{l.tn}}</span><span class="lamt">{{l.amt}}</span></button>
+</sc-for>
+</div></sc-if>
+<sc-if value="{{allSquare}}" hint-placeholder-val="{{ false }}"><p class="square">All square · nothing left to settle</p></sc-if>
+</section>
+<button class="txtbtn linkrow st d4" type="button" onClick="{{openCustomPay}}">Record a payment…</button>
+<sc-if value="{{showPlan}}" hint-placeholder-val="{{ true }}"><div>
+<div class="sec st d4"><h2 class="mono">Who stands where</h2><span class="mono fa">{{gCur}}</span></div>
+<sc-for list="{{stand}}" as="p" hint-placeholder-count="3">
+<div class="tile pcard st d5">
+<div class="hrow" style="justify-content: flex-start; gap: 12px"><span class="av av-{{p.tone}}">{{p.ini}}</span><div><span class="mono">{{p.head}}</span><div class="{{p.cls}}">{{p.amt}}</div></div></div>
+<sc-for list="{{p.lines}}" as="l" hint-placeholder-count="1"><div class="pline"><span>{{l.label}}</span><span class="amt">{{l.amt}}</span></div></sc-for>
+</div>
+</sc-for>
+</div></sc-if>
+</main>
+<div class="dock"><button class="{{allCtaCls}}" type="button" onClick="{{recordAll}}" aria-disabled="{{allOff}}">{{allCtaLbl}}</button></div>
+<sc-if value="{{allDone}}" hint-placeholder-val="{{ false }}"><div class="doneov" role="status">
+<svg class="okc" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#d8f558"></circle><path class="draw" d="M20 33l8 8 16-17" stroke="#0b0c0f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h2 class="shtitle" style="font-size: 24px">Recorded</h2>
+<p class="mono">{{allDoneLbl}}</p>
+</div></sc-if>
+</div>
+</sc-if>
+
+<!-- GROUP STATS -->
+<sc-if value="{{isStats}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Group stats">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">{{gName}}</span>
+<span style="width: 44px"></span>
+</div>
+<header class="hrow st d1" style="align-items: flex-end"><div><p class="mono">Group spending</p><h1 class="ttl">Stats</h1></div><span class="mono fa">{{gCur}} only</span></header>
+<section class="tile paper ihero st d2">
+<span class="mono ink">Total spent</span>
+<div class="iamt num">{{stTotal}}</div>
+<div class="hrow" style="justify-content: flex-start; gap: 8px"><span class="delta">{{stShare}}</span><span class="mono ink">{{stShareLbl}}</span></div>
+</section>
+<section class="tile card st d3">
+<div class="hrow"><h2 class="mono">By category</h2><span class="mono fa">{{stCatCount}}</span></div>
+<sc-for list="{{stCats}}" as="c" hint-placeholder-count="4"><div class="cat"><div class="hrow"><span class="cn"><span class="code sm {{c.tone}}">{{c.code}}</span>{{c.label}}<em>{{c.pct}}</em></span><span class="ca">{{c.amt}}</span></div><div class="track2"><i class="{{c.fcls}}" style="transform: scaleX({{c.scale}})"></i></div></div></sc-for>
+</section>
+<section class="tile card st d4">
+<div class="hrow"><h2 class="mono">Paid by</h2><span class="mono fa">Out of pocket</span></div>
+<sc-for list="{{stPaid}}" as="c" hint-placeholder-count="3"><div class="cat"><div class="hrow"><span class="cn"><span class="av sm av-{{c.tone}}">{{c.ini}}</span>{{c.name}}<em>{{c.pct}}</em></span><span class="ca">{{c.amt}}</span></div><div class="track2"><i class="{{c.fcls}}" style="transform: scaleX({{c.scale}})"></i></div></div></sc-for>
+</section>
+<p class="note">Every figure is in {{gCur}}, this group’s only currency. Teilo never converts between currencies.</p>
+</main>
+</sc-if>
+
+<!-- FRIEND DETAIL -->
+<sc-if value="{{isFriend}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Friend detail">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Friend</span>
+<span style="width: 44px"></span>
+</div>
+<section class="tile prof st d2"><span class="av lg av-{{fdTone}}">{{fdIni}}</span><b>{{fdName}}</b><span class="mono">{{fdGroupCount}}</span></section>
+<div class="sec st d3"><h2 class="mono">Pairwise balances</h2><span class="mono fa">Per currency</span></div>
+<sc-if value="{{fdHasBal}}" hint-placeholder-val="{{ true }}"><div class="tile list st d3">
+<sc-for list="{{fdBalRows}}" as="b" hint-placeholder-count="2">
+<div class="lrow"><span class="code acid">{{b.code}}</span><span class="lmain"><span class="lt">{{b.name}}</span><span class="lm">{{b.sub}}</span></span><span class="la {{b.cls}}">{{b.amt}}</span></div>
+</sc-for>
+</div></sc-if>
+<sc-if value="{{fdNoBal}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc st d3"><span class="mono">No open balance</span><p>You are all square with {{fdName}} across every shared currency.</p></div></sc-if>
+<p class="note">One row per currency. Nothing is combined across currencies. To add an expense or settle up, open one of the shared groups.</p>
+<div class="sec st d4"><h2 class="mono">Shared groups</h2><span class="mono fa">{{fdGroupCount}}</span></div>
+<div class="tile list st d4">
+<sc-for list="{{fdGroups}}" as="g" hint-placeholder-count="2">
+<button class="{{g.cls}}" type="button" onClick="{{g.open}}" aria-label="{{g.aria}}">
+<span class="gtile t-{{g.tone}}"><sc-if value="{{g.hasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.iconPath}}"></path></svg></sc-if><sc-if value="{{g.noIcon}}" hint-placeholder-val="{{ true }}">{{g.code}}</sc-if></span>
+<span class="lmain"><span class="lt gl">{{g.name}}</span><span class="ll">{{g.last}}</span><span class="lm">{{g.meta}}</span></span>
+<span class="{{g.amtCls}}">{{g.amt}}<small>{{g.sub}}</small></span>
+</button>
+</sc-for>
+</div>
+</main>
+</sc-if>
+
+<!-- GROUP SETTINGS -->
+<sc-if value="{{isGSettings}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Group settings">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">{{gName}} · {{gCur}}</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1"><p class="mono">{{gsOwnerTag}}</p><h1 class="ttl">Group settings</h1></header>
+<div class="ngprev st d2" style="padding: 14px 0 12px"><span class="gtile xl t-{{gsTone}}"><sc-if value="{{gHasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{gIconPath}}"></path></svg></sc-if><sc-if value="{{gNoIcon}}" hint-placeholder-val="{{ true }}">{{gsCode}}</sc-if></span></div>
+<div class="tile field st d2"><label class="mono" for="teilo-gs-name">Name</label><input id="teilo-gs-name" class="desc" value="{{gsName}}" onChange="{{onGsName}}" placeholder="Group name" autocomplete="off"></div>
+<div class="hrow segh"><span class="mono">Icon</span><span class="mono fa">Curated set or monogram</span></div>
+<div class="icogrid" role="group" aria-label="Group icon"><sc-for list="{{gsIcons}}" as="ic" hint-placeholder-count="5"><button class="{{ic.cls}}" type="button" onClick="{{ic.pick}}" aria-label="{{ic.label}}" aria-pressed="{{ic.on}}"><sc-if value="{{ic.hasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.iconPath}}"></path></svg></sc-if><sc-if value="{{ic.noIcon}}" hint-placeholder-val="{{ false }}">{{gsCode}}</sc-if></button></sc-for></div>
+<div class="hrow segh"><span class="mono">Colour</span></div>
+<div class="swrow" role="group" aria-label="Group colour"><sc-for list="{{gsTones}}" as="t" hint-placeholder-count="5"><button class="{{t.cls}}" type="button" onClick="{{t.pick}}" aria-label="{{t.label}}" aria-pressed="{{t.on}}"></button></sc-for></div>
+<div class="tile list st d3" style="margin-top: 16px">
+<div class="lrow"><span class="code acid">$€¥</span><span class="lmain"><span class="lt">Currency · {{gsCur}}</span><span class="lm">{{gsCurLockLbl}}</span></span><sc-if value="{{gsCurLocked}}" hint-placeholder-val="{{ false }}"><span class="key icon rolock" aria-label="Currency locked"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="9" width="10" height="7" rx="1.6"></rect><path d="M7 9V7a3 3 0 0 1 6 0v2"></path></svg></span></sc-if><sc-if value="{{gsCurEditable}}" hint-placeholder-val="{{ false }}"><button class="key sm" type="button" onClick="{{gsCycleCur}}">Change</button></sc-if></div>
+<button class="lrow" type="button" onClick="{{gsToggleSimplify}}" aria-pressed="{{gsSimplify}}"><span class="lmain"><span class="lt">Simplify debts</span><span class="lm">Fewest payments when settling up</span></span><span class="{{gsSimpCls}}"><i></i></span></button>
+<button class="lrow" type="button" onClick="{{gsToggleMute}}" aria-pressed="{{gsMute}}"><span class="lmain"><span class="lt">Mute notifications</span><span class="lm">Silence push for this group only</span></span><span class="{{gsMuteCls}}"><i></i></span></button>
+<button class="lrow" type="button" onClick="{{gsOpenMembers}}"><span class="code"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="7" r="2.6"></circle><path d="M2.8 16c.6-2.6 2.3-4 4.7-4s4.1 1.4 4.7 4M12.5 5.2a2.4 2.4 0 0 1 0 4.4M14.5 12.2c1.5.4 2.4 1.7 2.7 3.8"></path></svg></span><span class="lmain"><span class="lt">Members &amp; invites</span><span class="lm">{{gsMembersCount}} · {{gsInvitesCount}}</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+</div>
+<p class="note">Currency can only change while the group has no expenses or payments at all, soft-deleted ones included.</p>
+<div class="sec st d4"><h2 class="mono">Danger zone</h2><span class="mono fa">Careful</span></div>
+<div class="tile list st d4">
+<button class="lrow {{gsLeaveCls}}" type="button" onClick="{{gsRequestLeave}}" aria-disabled="{{gsLeaveOff}}"><span class="lmain"><span class="lt">Leave group</span><span class="lm">{{gsLeaveHint}}</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+<button class="lrow danger {{gsDeleteCls}}" type="button" onClick="{{gsRequestDelete}}" aria-disabled="{{gsDeleteOff}}"><span class="lmain"><span class="lt">Delete group</span><span class="lm">{{gsDeleteHint}}</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg></button>
+</div>
+</main>
+</sc-if>
+
+<!-- MEMBERS & INVITES -->
+<sc-if value="{{isMembers}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Members and invites">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">{{gName}}</span>
+<button class="key" type="button" onClick="{{gmAddMember}}">Add</button>
+</div>
+<header class="st d1"><p class="mono">{{gmOwnerNote}}</p><h1 class="ttl">Members &amp; invites</h1></header>
+<div class="sec st d2"><h2 class="mono">Members</h2><span class="mono fa">{{gMembersLbl}} · roles</span></div>
+<div class="tile list st d2">
+<sc-for list="{{gmRows}}" as="m" hint-placeholder-count="3">
+<div class="lrow"><span class="av av-{{m.tone}}">{{m.ini}}</span><span class="lmain"><span class="lt">{{m.name}}<sc-if value="{{m.you}}" hint-placeholder-val="{{ false }}"><span class="youtag">YOU</span></sc-if></span><span class="lm">{{m.paid}}</span></span><span class="{{m.roleCls}}">{{m.role}}</span><sc-if value="{{m.canRemove}}" hint-placeholder-val="{{ false }}"><button class="key sm danger" type="button" onClick="{{m.remove}}">Remove</button></sc-if></div>
+</sc-for>
+</div>
+<p class="note">Any active member can edit any expense. Only the owner can remove a zero-balance member; a member may leave only when their pairwise balance with everyone is zero.</p>
+<div class="sec st d3"><h2 class="mono">Invite links</h2><span class="mono fa">Revocable</span></div>
+<sc-if value="{{gmNoInvites}}" hint-placeholder-val="{{ true }}"><div class="tile emptyc st d3"><span class="mono">No active invite links</span><p>Create a link and share it. Anyone signed in who opens it can join this group until it expires or is revoked.</p><button class="key sig" type="button" onClick="{{gmCreateInvite}}">Create invite link</button></div></sc-if>
+<sc-if value="{{gmHasInvites}}" hint-placeholder-val="{{ false }}"><div class="tile list st d3">
+<sc-for list="{{gmInvites}}" as="iv" hint-placeholder-count="1">
+<div class="lrow"><span class="code acid">LINK</span><span class="lmain"><span class="lt" style="font-family: var(--mono); font-size: 10.5px; white-space: normal; word-break: break-all; line-height: 1.35">{{iv.url}}</span><span class="lm">{{iv.meta}}</span></span><button class="key sm" type="button" onClick="{{iv.revoke}}">Revoke</button></div>
+</sc-for>
+</div></sc-if>
+<sc-if value="{{gmHasInvites}}" hint-placeholder-val="{{ false }}"><button class="key tall full st d4" type="button" onClick="{{gmCreateInvite}}">Create another invite link</button></sc-if>
+<p class="note">Invite links are multi-use (up to 10) and expire after 7 days by default. Tokens are stored only as a hash on the server.</p>
+</main>
+</sc-if>
+
+<!-- NOTIFICATION SETTINGS -->
+<sc-if value="{{isNotifs}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Notification settings">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Account</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1"><p class="mono">Push &amp; alerts</p><h1 class="ttl">Notifications</h1></header>
+<div class="sec st d2"><h2 class="mono">Push types</h2><span class="mono fa">All on by default</span></div>
+<div class="tile list st d2">
+<sc-for list="{{nfRows}}" as="n" hint-placeholder-count="6">
+<button class="lrow" type="button" onClick="{{n.toggle}}" aria-pressed="{{n.on}}"><span class="lmain"><span class="lt">{{n.label}}</span><span class="lm">{{n.sub}}</span></span><span class="{{n.cls}}"><i></i></span></button>
+</sc-for>
+</div>
+<p class="note">{{nfPushNote}}</p>
+<div class="sec st d3"><h2 class="mono">Muted groups</h2><span class="mono fa">{{nfMutedCount}} muted</span></div>
+<div class="tile list st d3">
+<sc-for list="{{nfGroups}}" as="g" hint-placeholder-count="3">
+<button class="lrow" type="button" onClick="{{g.toggle}}" aria-pressed="{{g.muted}}"><span class="gtile sm t-{{g.tone}}"><sc-if value="{{g.hasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.iconPath}}"></path></svg></sc-if><sc-if value="{{g.noIcon}}" hint-placeholder-val="{{ true }}">{{g.code}}</sc-if></span><span class="lmain"><span class="lt">{{g.name}}</span><span class="lm">Mute this group’s notifications</span></span><span class="{{g.cls}}"><i></i></span></button>
+</sc-for>
+</div>
+<p class="note">Muting a group silences push for it without changing your per-type preferences. Activity is still recorded.</p>
+</main>
+</sc-if>
+
+<!-- PROFILE EDIT -->
+<sc-if value="{{isProfile}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Profile edit">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Account</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1"><p class="mono">How you appear to groups</p><h1 class="ttl">Profile</h1></header>
+<section class="tile prof st d2"><span class="av lg av-{{profileTone}}">{{profileIni}}</span><b>{{pfName}}</b><span class="mono">{{profileEmail}}</span></section>
+<div class="tile field st d3"><label class="mono" for="teilo-pf-name">Display name</label><input id="teilo-pf-name" class="desc" value="{{pfName}}" onChange="{{onPfName}}" placeholder="Your name" autocomplete="name"></div>
+<div class="hrow segh"><span class="mono">Avatar colour</span><span class="mono fa">Deterministic if untouched</span></div>
+<div class="swrow st d3" role="group" aria-label="Avatar colour"><sc-for list="{{pfTones}}" as="t" hint-placeholder-count="5"><button class="{{t.cls}}" type="button" onClick="{{t.pick}}" aria-label="{{t.label}}" aria-pressed="{{t.on}}"></button></sc-for></div>
+<div class="tile field st d4" style="opacity: .72"><label class="mono" for="teilo-pf-email">Email · read-only</label><input id="teilo-pf-email" class="desc" value="{{pfEmail}}" readonly autocomplete="email"></div>
+<p class="note">Email is managed by your sign-in provider. Changing it happens in Supabase Auth, not in Teilo.</p>
+<button class="cta st d4" type="button" onClick="{{pfSave}}">Save profile</button>
+</main>
+</sc-if>
+
+<!-- LEFT GROUPS -->
+<sc-if value="{{isLeftGroups}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="Left groups">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Account</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1"><p class="mono">Read-only history</p><h1 class="ttl">Left groups</h1></header>
+<p class="lede st d2">You left these groups. They no longer appear on Groups, Friends or Activity; the history already on this device stays readable.</p>
+<sc-if value="{{noLeft}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc st d3"><span class="mono">No left groups</span><p>When you leave a group it appears here, read-only.</p></div></sc-if>
+<sc-if value="{{hasLeft}}" hint-placeholder-val="{{ true }}">
+<div class="tile list st d3" style="margin-top: 14px">
+<sc-for list="{{leftGroups}}" as="g" hint-placeholder-count="1">
+<button class="{{g.cls}}" type="button" onClick="{{g.open}}" aria-label="{{g.aria}}">
+<span class="gtile t-{{g.tone}}"><sc-if value="{{g.hasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.iconPath}}"></path></svg></sc-if><sc-if value="{{g.noIcon}}" hint-placeholder-val="{{ true }}">{{g.code}}</sc-if></span>
+<span class="lmain"><span class="lt gl">{{g.name}}</span><span class="ll">{{g.last}}</span><span class="lm">{{g.meta}}</span></span>
+<span class="la muted">Read-only<small>Left</small></span>
+</button>
+</sc-for>
+</div>
+<p class="note">A left group is read-only: no new expenses, payments, comments or invites. The server sends no further changes for it.</p>
+</sc-if>
+</main>
+</sc-if>
+
+<!-- ABOUT -->
+<sc-if value="{{isAbout}}" hint-placeholder-val="{{ false }}">
+<main class="view {{anim}}" onScroll="{{onScroll}}" aria-label="About Teilo">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Account</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1"><p class="mono">Open source · MIT</p><h1 class="ttl">About Teilo</h1></header>
+<div class="tile paper st d2" style="padding: 16px; margin-top: 14px"><span class="mono ink">Teilo</span><div class="iamt" style="font-size: 40px">0.1.0</div><span class="mono ink">dev build · {{aboutServer}}</span></div>
+<div class="tile list st d3" style="margin-top: 10px">
+<div class="lrow"><span class="lmain"><span class="lt">Licence</span><span class="lm">MIT · source and issue tracker in the repository</span></span></div>
+<div class="lrow"><span class="lmain"><span class="lt">Third-party notices</span><span class="lm">Flutter · Archivo · Inter Tight · JetBrains Mono · Lucide icons · packages</span></span></div>
+<div class="lrow"><span class="lmain"><span class="lt">Fonts</span><span class="lm">Archivo &amp; Inter Tight &amp; JetBrains Mono · SIL Open Font License 1.1</span></span></div>
+<div class="lrow"><span class="lmain"><span class="lt">Privacy</span><span class="lm">No telemetry, no analytics, no ads</span></span></div>
+</div>
+<p class="note">Teilo is an open-source expense splitter. One currency per group, integer minor units, local-first sync. Your data stays on this device until it syncs to your server.</p>
+</main>
+</sc-if>
+
+<!-- JOIN GROUP PREVIEW -->
+<sc-if value="{{isJoin}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Join group">
+<header class="st d1" style="text-align: center">
+<div class="brandrow" style="justify-content: center"><span class="brandmark">T</span><span class="mono">You're invited</span></div>
+<div class="ngprev" style="padding: 18px 0 10px"><span class="gtile xl t-{{joinTone}}">{{joinCode}}</span></div>
+<h1 class="ttl" style="margin-top: 0">{{joinName}}</h1>
+<p class="lede" style="margin: 8px auto 0">{{joinInviter}} invited you to join this group.</p>
+</header>
+<div class="tile st d2" style="padding: 16px; margin-top: 16px">
+<div class="hrow"><span class="mono">Members</span><span class="hrow" style="gap: 0"><span class="stack"><sc-for list="{{joinAvs}}" as="m" hint-placeholder-count="3"><span class="av sm av-{{m.tone}}">{{m.ini}}</span></sc-for></span><span class="mono" style="margin-left: 8px">{{joinMemberCount}} members after you join</span></span></div>
+<div class="hrow" style="margin-top: 14px"><span class="mono">Currency</span><span class="mono" style="color: var(--tx)">{{joinCur}} · one currency for this group</span></div>
+<div class="hrow" style="margin-top: 12px"><span class="mono">Signed in as</span><span class="mono" style="color: var(--tx)">{{authEmailDisplay}}</span></div>
+</div>
+<div class="authcta st d3" style="margin-top: 20px">
+<button class="cta" type="button" onClick="{{joinJoinNow}}">Join {{joinName}}</button>
+<button class="key tall full" type="button" onClick="{{joinNotNow}}">Not now</button>
+</div>
+<p class="note" style="text-align: center">Joining makes you an active member. You'll see expenses, balances and payments in {{joinCur}} only.</p>
+</main>
+</sc-if>
+
+<!-- JOIN EXPIRED / ERROR -->
+<sc-if value="{{isJoinErr}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Invite expired">
+<header class="st d1" style="text-align: center">
+<div class="authicon tile paper" style="margin: 34px auto 0"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="20" r="14"></circle><path d="M20 13v8M20 26v.4"></path></svg></div>
+<h1 class="ttl" style="margin-top: 18px">This invite has expired</h1>
+<p class="lede" style="margin: 8px auto 0">The link is expired, revoked or has reached its maximum number of uses. Ask {{joinInviter}} for a new one.</p>
+</header>
+<div class="authcta st d2" style="margin-top: 22px">
+<button class="cta" type="button" onClick="{{joinErrBack}}">Back to Groups</button>
+</div>
+<p class="note" style="text-align: center">Invite links expire after 7 days by default and can be revoked at any time by any member of the group.</p>
+</main>
+</sc-if>
+
+<!-- AUTH · WELCOME -->
+<sc-if value="{{isWelcome}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Welcome to Teilo">
+<header class="st d1">
+<div class="brandrow"><span class="brandmark">T</span><span class="mono">Teilo · expense splitting</span></div>
+<h1 class="authlogo">Teilo<em>.</em></h1>
+<p class="lede authlede">Split expenses with friends, offline-first, in each group’s own currency. Money that is always right.</p>
+</header>
+<div class="authbento st d2">
+<div class="tile paper bcard span2"><span class="mono ink">One currency per group</span><b class="bl">Nothing converted, nothing guessed.</b></div>
+<div class="tile mini"><span class="mono">Offline first</span><span class="mv">0 ms</span><span class="ms">waits on the network</span></div>
+<div class="tile mini sigt"><span class="mono">Exact</span><span class="mv">€</span><span class="ms">integer minor units</span></div>
+</div>
+<div class="authcta st d3">
+<button class="cta" type="button" onClick="{{goSignIn}}">Sign in</button>
+<button class="key tall full" type="button" onClick="{{goSignUp}}">Create an account</button>
+<button class="txtbtn quiet" type="button" onClick="{{openServerAuth}}">Server · {{authServerHost}}</button>
+</div>
+<footer class="foot st d4"><span class="mono fa">Open source · MIT</span><span class="mono fa">No telemetry</span></footer>
+</main>
+</sc-if>
+
+<!-- AUTH · SIGN IN -->
+<sc-if value="{{isSignin}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Sign in">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{goWelcome}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Welcome back</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1"><p class="mono">Your groups are on this device</p><h1 class="ttl">Sign in</h1></header>
+<div class="tile field st d2" style="margin-top: 16px"><label class="mono" for="teilo-si-email">Email</label><input id="teilo-si-email" class="desc" type="email" value="{{authEmail}}" onChange="{{onAuthEmail}}" placeholder="you@example.com" autocomplete="email"></div>
+<div class="tile field st d2"><label class="mono" for="teilo-si-pass">Password</label><input id="teilo-si-pass" class="desc" type="password" value="{{authPass}}" onChange="{{onAuthPass}}" placeholder="••••••••" autocomplete="current-password"></div>
+<button class="txtbtn linkrow left st d2" type="button" onClick="{{goForgot}}">Forgot password?</button>
+<button class="cta st d3" type="button" onClick="{{authSubmitSignIn}}">Sign in</button>
+<div class="authdiv st d3"><span class="mono">or continue with</span></div>
+<button class="key tall full st d3" type="button" onClick="{{authSuccess}}">Continue with Google</button>
+<button class="key tall full st d3" type="button" onClick="{{authSuccess}}">Continue with Apple</button>
+<p class="authswap st d4">New to Teilo? <button class="txtbtn inline" type="button" onClick="{{goSignUp}}">Create an account</button></p>
+<p class="note">By continuing you agree to the MIT-licensed app’s terms. Teilo has no analytics or tracking.</p>
+</main>
+</sc-if>
+
+<!-- AUTH · SIGN UP -->
+<sc-if value="{{isSignup}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Create an account">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{goSignIn}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Join Teilo</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1"><p class="mono">Email + password</p><h1 class="ttl">Create account</h1></header>
+<div class="tile field st d2" style="margin-top: 16px"><label class="mono" for="teilo-su-name">Display name</label><input id="teilo-su-name" class="desc" value="{{authName}}" onChange="{{onAuthName}}" placeholder="Alice Lindqvist" autocomplete="name"></div>
+<div class="tile field st d2"><label class="mono" for="teilo-su-email">Email</label><input id="teilo-su-email" class="desc" type="email" value="{{authEmail}}" onChange="{{onAuthEmail}}" placeholder="you@example.com" autocomplete="email"></div>
+<div class="tile field st d2"><label class="mono" for="teilo-su-pass">Password</label><input id="teilo-su-pass" class="desc" type="password" value="{{authPass}}" onChange="{{onAuthPass}}" placeholder="At least 8 characters" autocomplete="new-password"></div>
+<p class="hint">We’ll send a confirmation link to your email if the server requires verification.</p>
+<button class="cta st d3" type="button" onClick="{{authSubmitSignUp}}">Create account</button>
+<div class="authdiv st d3"><span class="mono">or continue with</span></div>
+<button class="key tall full st d3" type="button" onClick="{{authSuccess}}">Continue with Google</button>
+<button class="key tall full st d3" type="button" onClick="{{authSuccess}}">Continue with Apple</button>
+<p class="authswap st d4">Already have an account? <button class="txtbtn inline" type="button" onClick="{{goSignIn}}">Sign in</button></p>
+</main>
+</sc-if>
+
+<!-- AUTH · CHECK EMAIL -->
+<sc-if value="{{isCheckemail}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Check your email">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{goSignIn}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Step 2 of 2</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1" style="text-align: center">
+<div class="authicon tile paper" style="margin: 26px auto 0"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="10" width="28" height="20" rx="3"></rect><path d="m7.5 12 12.5 9 12.5-9"></path></svg></div>
+<h1 class="ttl" style="margin-top: 18px">Check your email</h1>
+<p class="lede" style="margin: 8px auto 0">We sent a confirmation link to <b>{{authEmailDisplay}}</b>. Open it on this device to finish signing in.</p>
+</header>
+<div class="authcta st d2" style="margin-top: 22px">
+<button class="key tall full" type="button" onClick="{{resendEmail}}">Resend email</button>
+<button class="txtbtn linkrow" type="button" onClick="{{goSignIn}}">Use a different email</button>
+</div>
+<p class="note" style="text-align: center">The link opens Teilo through a deep link and returns you to your groups. Links expire after 24 hours.</p>
+</main>
+</sc-if>
+
+<!-- AUTH · FORGOT PASSWORD -->
+<sc-if value="{{isForgot}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Forgot password">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{goSignIn}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Sign in</span>
+<span style="width: 44px"></span>
+</div>
+<sc-if value="{{forgotSent}}" hint-placeholder-val="{{ false }}">
+<header class="st d1" style="text-align: center">
+<div class="authicon tile paper" style="margin: 26px auto 0"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="10" width="28" height="20" rx="3"></rect><path d="m7.5 12 12.5 9 12.5-9"></path></svg></div>
+<h1 class="ttl" style="margin-top: 18px">Check your inbox</h1>
+<p class="lede" style="margin: 8px auto 0">If an account exists for {{authEmailDisplay}}, a reset link is on its way. Open it on this device to choose a new password.</p>
+</header>
+<div class="authcta st d2" style="margin-top: 22px"><button class="cta" type="button" onClick="{{goSignIn}}">Back to sign in</button></div>
+</sc-if>
+<sc-if value="{{forgotForm}}" hint-placeholder-val="{{ true }}">
+<header class="st d1"><p class="mono">Account recovery</p><h1 class="ttl">Forgot password</h1></header>
+<p class="lede st d2" style="margin-top: 8px">Enter the email you use for Teilo. We’ll send a link to choose a new password.</p>
+<div class="tile field st d2" style="margin-top: 14px"><label class="mono" for="teilo-fp-email">Email</label><input id="teilo-fp-email" class="desc" type="email" value="{{authEmail}}" onChange="{{onAuthEmail}}" placeholder="you@example.com" autocomplete="email"></div>
+<button class="cta st d3" type="button" onClick="{{authForgotSubmit}}">Send reset link</button>
+<button class="txtbtn linkrow st d3" type="button" onClick="{{goSignIn}}">Back to sign in</button>
+</sc-if>
+</main>
+</sc-if>
+
+<!-- AUTH · RESET PASSWORD -->
+<sc-if value="{{isReset}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Reset password">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{goSignIn}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Reset link</span>
+<span style="width: 44px"></span>
+</div>
+<sc-if value="{{resetDone}}" hint-placeholder-val="{{ false }}">
+<header class="st d1" style="text-align: center">
+<div class="authicon tile paper" style="margin: 26px auto 0"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="20" r="14"></circle><path d="m13.5 20.5 4.5 4.5 9-10"></path></svg></div>
+<h1 class="ttl" style="margin-top: 18px">Password updated</h1>
+<p class="lede" style="margin: 8px auto 0">Your password has been changed. Sign in with your new password on this device.</p>
+</header>
+<div class="authcta st d2" style="margin-top: 22px"><button class="cta" type="button" onClick="{{goSignIn}}">Sign in</button></div>
+</sc-if>
+<sc-if value="{{resetForm}}" hint-placeholder-val="{{ true }}">
+<header class="st d1"><p class="mono">Choose a new password</p><h1 class="ttl">Reset password</h1></header>
+<div class="tile field st d2" style="margin-top: 16px"><label class="mono" for="teilo-rp-pass">New password</label><input id="teilo-rp-pass" class="desc" type="password" value="{{authNewPass}}" onChange="{{onAuthNewPass}}" placeholder="At least 8 characters" autocomplete="new-password"></div>
+<div class="tile field st d2"><label class="mono" for="teilo-rp-pass2">Confirm password</label><input id="teilo-rp-pass2" class="desc" type="password" value="{{authNewPass2}}" onChange="{{onAuthNewPass2}}" placeholder="Repeat the password" autocomplete="new-password"></div>
+<button class="cta st d3" type="button" onClick="{{authResetSubmit}}">Update password</button>
+<p class="note">This screen opens from the email deep link. If the link has expired, request a new one from Forgot password.</p>
+</sc-if>
+</main>
+</sc-if>
+
+<!-- AUTH · SERVER ADDRESS -->
+<sc-if value="{{isServer}}" hint-placeholder-val="{{ false }}">
+<main class="view authv {{anim}}" onScroll="{{onScroll}}" aria-label="Server address">
+<div class="topbar st d1">
+<button class="key" type="button" onClick="{{back}}" aria-label="Back"><svg class="oi" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.5-5.5 5.5 5.5 5.5"></path></svg><svg class="oa" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4.5M9.5 5l-5 5 5 5"></path></svg></button>
+<span class="mono">Connection</span>
+<span style="width: 44px"></span>
+</div>
+<header class="st d1"><p class="mono">Self-hosters welcome</p><h1 class="ttl">Server address</h1></header>
+<p class="lede st d2" style="margin-top: 8px">Point Teilo at any Teilo server. The app reads its public auth config from <span style="font-family: var(--mono); font-size: 11px">/v1/config</span> before signing in.</p>
+<div class="tile field st d2" style="margin-top: 14px"><label class="mono" for="teilo-srv">Server URL</label><input id="teilo-srv" class="desc" type="url" value="{{authServer}}" onChange="{{onAuthServer}}" placeholder="https://api.teilo.app" autocomplete="url"></div>
+<sc-if value="{{serverFromAccount}}" hint-placeholder-val="{{ false }}"><div class="tile warncard st d3"><span class="mono">Before you change the server</span><p>Changing the server signs you out and wipes this device’s local data, including unsynced changes.</p></div></sc-if>
+<p class="hint">The hosted instance uses Supabase Auth for identity. To self-host, run one Go binary plus PostgreSQL and point this at it.</p>
+<button class="cta st d3" type="button" onClick="{{serverSave}}">{{serverCta}}</button>
+<p class="note">The server address is saved on this device only. Nothing is sent until you continue.</p>
+</main>
+</sc-if>
+
+<!-- NAV: iOS 27 Liquid Glass, four tabs -->
+<sc-if value="{{navIos}}" hint-placeholder-val="{{ true }}">
+<nav class="inav" aria-label="Primary">
+<div class="icap glass"><span class="ilens" style="transform: translateX({{tabX}}%)"></span>
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button class="{{t.icls}}" type="button" onClick="{{t.go}}" aria-label="{{t.label}}" aria-current="{{t.cur}}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg><span>{{t.label}}</span></button></sc-for>
+</div>
+</nav>
+</sc-if>
+
+<!-- NAV: Android Kern bar, four tabs -->
+<sc-if value="{{navAnd}}" hint-placeholder-val="{{ false }}">
+<nav class="{{andCls}}" aria-label="Primary">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button class="{{t.acls}}" type="button" onClick="{{t.go}}" aria-current="{{t.cur}}"><span class="pillw"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg></span><span>{{t.label}}</span></button></sc-for>
+</nav>
+</sc-if>
+
+<!-- FAB: add expense lives inside a group -->
+<sc-if value="{{fabOn}}" hint-placeholder-val="{{ false }}">
+<button class="fab glass tint" type="button" onClick="{{openAdd}}" aria-label="Add expense to {{gName}}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"></path></svg></button>
+</sc-if>
+</div>
+
+<!-- in-app banner (foreground push) -->
+<sc-if value="{{bannerOn}}" hint-placeholder-val="{{ false }}">
+<button class="{{bannerCls}}" type="button" onClick="{{openBanner}}"><span class="av av-paper">BO</span><span style="flex: 1; min-width: 0"><span class="hrow"><b>Bob · Lisbon Weekend</b><span class="mono fa">now</span></span><span class="btxt">Commented on Dinner at Time Out Market</span></span></button>
+</sc-if>
+
+<!-- ADD / EDIT EXPENSE SHEET -->
+<sc-if value="{{addOn}}" hint-placeholder-val="{{ false }}">
+<div class="{{addWrapCls}}">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeAdd}}"></button>
+<section class="sheet" role="dialog" aria-label="{{dSheetTitle}}">
+<div class="grab" aria-hidden="true"></div>
+<div class="shhead"><button class="txtbtn" type="button" onClick="{{closeAdd}}">Cancel</button><h2 class="shtitle">{{dSheetTitle}}</h2><span class="mono" style="max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{dGroupLbl}}</span></div>
+<div class="{{bodyCls}}">
+<button class="tile paper amtt" type="button" onClick="{{showPad}}" aria-label="Amount, {{dAmtFull}}">
+<span class="hrow"><span class="mono ink">Amount</span><span class="chip">{{dChip}}</span></span>
+<span class="abig num"><span class="curs">{{dSym}}</span>{{dAmt}}<sc-if value="{{pad}}" hint-placeholder-val="{{ false }}"><i class="caret"></i></sc-if></span>
+</button>
+<div class="tile field"><label class="mono" for="teilo-desc">For</label><input id="teilo-desc" class="desc" value="{{dTitle}}" placeholder="What was it for?" onChange="{{onTitle}}" onFocus="{{hidePad}}" autocomplete="off"></div>
+<div class="meta3">
+<button class="tile mt" type="button" onClick="{{cyclePayer}}"><span class="mono">Paid by</span><span class="mtv"><span class="av sm av-{{dPayerTone}}">{{dPayerIni}}</span><b>{{dPayer}}</b></span></button>
+<button class="tile mt" type="button" onClick="{{cycleCat}}"><span class="mono">Category</span><span class="mtv"><span class="code sm {{dCatTone}}">{{dCatCode}}</span><b>{{dCat}}</b></span></button>
+<button class="tile mt" type="button"><span class="mono">Date</span><span class="mtv"><b>{{dDate}}</b></span></button>
+</div>
+<button class="tile togrow paytog" type="button" onClick="{{toggleMulti}}" aria-pressed="{{dMultiOn}}"><span><span class="lt">Multiple payers</span><span class="lm">Paid by more than one person</span></span><span class="{{dMultiCls}}"><i></i></span></button>
+<sc-if value="{{dMultiOn}}" hint-placeholder-val="{{ false }}"><div class="tile plist paylist">
+<sc-for list="{{dPayers}}" as="p" hint-placeholder-count="3">
+<div class="prow"><span class="av sm av-{{p.tone}}">{{p.ini}}</span><span class="pn" style="flex: 1">{{p.name}}</span><span class="stp"><button type="button" onClick="{{p.dec}}" aria-label="Less from {{p.name}}">−</button><span>{{p.amt}}</span><button type="button" onClick="{{p.inc}}" aria-label="More from {{p.name}}">+</button></span></div>
+</sc-for>
+</div></sc-if>
+<div class="hrow segh"><span class="mono">Split</span><span class="mono fa">{{dCount}}</span></div>
+<div class="seg" role="tablist" aria-label="Split mode"><span class="seg-i" style="transform: translateX({{segX}}%)"></span>
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="4"><button class="{{m.cls}}" role="tab" aria-selected="{{m.on}}" type="button" onClick="{{m.pick}}">{{m.label}}</button></sc-for>
+</div>
+<div class="tile plist">
+<sc-for list="{{dPeople}}" as="p" hint-placeholder-count="3">
+<div class="prow">
+<button class="pt" type="button" onClick="{{p.toggle}}" aria-pressed="{{p.on}}"><span class="{{p.chk}}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 6.3 2.3 2.3 4.7-5"></path></svg></span><span class="av sm av-{{p.tone}}">{{p.ini}}</span><span class="pn">{{p.name}}</span></button>
+<sc-if value="{{p.step}}" hint-placeholder-val="{{ false }}"><span class="stp"><button type="button" onClick="{{p.dec}}" aria-label="Less for {{p.name}}">−</button><span>{{p.val}}</span><button type="button" onClick="{{p.inc}}" aria-label="More for {{p.name}}">+</button></span></sc-if>
+<span class="{{p.aCls}}">{{p.amt}}</span>
+</div>
+</sc-for>
+</div>
+<div class="sbar" style="margin-top: 12px"><sc-for list="{{dSegs}}" as="s" hint-placeholder-count="3"><i class="{{s.tone}}" style="width: {{s.w}}%"></i></sc-for></div>
+<p class="{{dNoteCls}}">{{dNote}}</p>
+<button class="{{ctaCls}}" type="button" onClick="{{save}}" aria-disabled="{{ctaDisabled}}">
+<sc-if value="{{saved}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="draw" d="m4.5 10.5 3.6 3.6L15.5 6.5"></path></svg></sc-if>
+<span>{{ctaLabel}}</span>
+</button>
+<p class="mono fa" style="text-align: center; margin-top: 12px">Saved on this device instantly · syncs in the background</p>
+</div>
+<sc-if value="{{pad}}" hint-placeholder-val="{{ false }}">
+<div class="pad glass">
+<div class="hrow" style="padding: 0 6px"><span class="mono" style="color: #e8e5d9">{{padHint}}</span><button class="key sig" type="button" onClick="{{hidePad}}" style="height: 36px">Done</button></div>
+<div class="padg"><sc-for list="{{keys}}" as="k" hint-placeholder-count="12"><button class="pk" type="button" onClick="{{k.press}}" aria-label="{{k.aria}}">{{k.label}}</button></sc-for></div>
+</div>
+</sc-if>
+</section>
+</div>
+</sc-if>
+
+<!-- NEW GROUP SHEET -->
+<sc-if value="{{ngOn}}" hint-placeholder-val="{{ false }}">
+<div class="{{ngWrapCls}}">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeNG}}"></button>
+<section class="sheet" role="dialog" aria-label="New group">
+<div class="grab" aria-hidden="true"></div>
+<div class="shhead"><button class="txtbtn" type="button" onClick="{{closeNG}}">Cancel</button><h2 class="shtitle">New group</h2><span style="width: 52px"></span></div>
+<div class="shbody">
+<div class="ngprev"><span class="gtile xl t-{{ngTone}}"><sc-if value="{{ngHasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ngIconPath}}"></path></svg></sc-if><sc-if value="{{ngNoIcon}}" hint-placeholder-val="{{ true }}">{{ngCode}}</sc-if></span></div>
+<div class="tile field"><label class="mono" for="teilo-gname">Name</label><input id="teilo-gname" class="desc" value="{{ngName}}" placeholder="Porto Spring, Flat 12B…" onChange="{{onNGName}}" autocomplete="off"></div>
+<div class="hrow segh"><span class="mono">Currency</span><span class="mono fa">{{ngCurName}}</span></div>
+<label class="search" style="margin-top: 0"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"></circle><path d="m13.2 13.2 3.3 3.3"></path></svg><input class="sin" value="{{ngQ}}" onChange="{{onNGQ}}" placeholder="Search ISO 4217 currencies" aria-label="Search currencies"></label>
+<div class="curgrid" style="margin-top: 10px" role="group" aria-label="Currency"><sc-for list="{{ngCurs}}" as="c" hint-placeholder-count="6"><button class="{{c.cls}}" type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}"><b>{{c.sym}}</b><span>{{c.code}}</span></button></sc-for></div>
+<sc-if value="{{ngNoCurs}}" hint-placeholder-val="{{ false }}"><p class="empty">No currency matches “{{ngQ}}”</p></sc-if>
+<p class="hint">One currency per group. Every expense and payment in it uses this currency, and it locks once the first expense or payment is added.</p>
+<div class="hrow segh"><span class="mono">Icon &amp; colour</span></div>
+<div class="icogrid" role="group" aria-label="Icon"><sc-for list="{{ngIcons}}" as="ic" hint-placeholder-count="5"><button class="{{ic.cls}}" type="button" onClick="{{ic.pick}}" aria-label="{{ic.label}}" aria-pressed="{{ic.on}}"><sc-if value="{{ic.hasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.iconPath}}"></path></svg></sc-if><sc-if value="{{ic.noIcon}}" hint-placeholder-val="{{ false }}">{{ngCode}}</sc-if></button></sc-for></div>
+<div class="swrow" role="group" aria-label="Colour"><sc-for list="{{ngTones}}" as="t" hint-placeholder-count="5"><button class="{{t.cls}}" type="button" onClick="{{t.pick}}" aria-label="{{t.label}}" aria-pressed="{{t.on}}"></button></sc-for></div>
+<button class="tile togrow" type="button" onClick="{{toggleNGSimp}}" aria-pressed="{{ngSimp}}"><span><span class="lt">Simplify debts</span><span class="lm">Fewest payments when settling up</span></span><span class="{{ngSwCls}}"><i></i></span></button>
+<button class="{{ngCtaCls}}" type="button" onClick="{{createGroup}}" aria-disabled="{{ngOff}}">Create group</button>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- RECORD ONE PAYMENT -->
+<sc-if value="{{settleOn}}" hint-placeholder-val="{{ false }}">
+<div class="{{settleWrapCls}}">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeSettle}}"></button>
+<section class="hsheet" role="dialog" aria-label="Record a payment">
+<div class="grab" aria-hidden="true"></div>
+<sc-if value="{{settleAsk}}" hint-placeholder-val="{{ true }}"><div>
+<div class="hrow" style="margin-top: 14px"><h2 class="shtitle">Record a payment</h2><span class="mono">{{gCur}}</span></div>
+<div class="sflow"><div class="sp"><span class="av lg av-{{sFt}}">{{sFi}}</span><span class="mono">{{sFn}}</span></div><span class="track big"><i class="dot"></i></span><div class="sp"><span class="av lg av-{{sTt}}">{{sTi}}</span><span class="mono">{{sTn}}</span></div></div>
+<div class="samt num">{{sAmt}}</div>
+<p class="mono" style="text-align: center; color: #d8f558">{{sHint}}</p>
+<button class="cta" type="button" onClick="{{confirmSettle}}">Record {{sAmt}}</button>
+<p class="mono fa" style="text-align: center; margin-top: 12px">Records the payment · Teilo never moves money</p>
+</div></sc-if>
+<sc-if value="{{settleDone}}" hint-placeholder-val="{{ false }}"><div class="sdone">
+<svg class="okc" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#d8f558"></circle><path class="draw" d="M20 33l8 8 16-17" stroke="#0b0c0f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h2 class="shtitle" style="font-size: 24px">Recorded</h2>
+<p class="mono">{{sDone}}</p>
+</div></sc-if>
+</section>
+</div>
+</sc-if>
+
+<!-- INVITE / SHARE SHEET -->
+<sc-if value="{{inviteOn}}" hint-placeholder-val="{{ false }}">
+<div class="shw">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeInvite}}"></button>
+<section class="sheet" role="dialog" aria-label="Invite to {{invName}}">
+<div class="grab" aria-hidden="true"></div>
+<div class="shhead"><button class="txtbtn" type="button" onClick="{{closeInvite}}">Cancel</button><h2 class="shtitle">Invite to group</h2><span style="width: 52px"></span></div>
+<div class="shbody">
+<div class="ngprev" style="padding: 6px 0 10px"><span class="gtile xl t-{{invTone}}"><sc-if value="{{invHasIcon}}" hint-placeholder-val="{{ false }}"><svg class="gicon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{invIconPath}}"></path></svg></sc-if><sc-if value="{{invNoIcon}}" hint-placeholder-val="{{ true }}">{{invCode}}</sc-if></span></div>
+<h2 class="invname">{{invName}}</h2>
+<div class="hrow segh"><span class="mono">Invite link</span><span class="mono fa">{{invMeta}}</span></div>
+<div class="linkbox"><span class="mono">{{invUrl}}</span></div>
+<button class="cta" type="button" onClick="{{copyInvite}}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="9" height="10" rx="2"></rect><path d="M4.5 13V5a2 2 0 0 1 2-2H13"></path></svg><span>{{invCopyLabel}}</span></button>
+<button class="key tall full" type="button" onClick="{{invShare}}">Share link</button>
+<p class="note">Anyone signed in who opens this link can join as a member. Links are multi-use (up to 10) and expire after 7 days by default; revoke any time from Members &amp; invites.</p>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- CONFIRM SHEET -->
+<sc-if value="{{confirmOn}}" hint-placeholder-val="{{ false }}">
+<div class="shw">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeConfirm}}"></button>
+<section class="hsheet" role="dialog" aria-label="{{confirmTitle}}">
+<div class="grab" aria-hidden="true"></div>
+<div class="confirmbox">
+<span class="mono">Please confirm</span>
+<h2 class="shtitle" style="font-size: 24px; margin-top: 8px">{{confirmTitle}}</h2>
+<p class="lede">{{confirmBody}}</p>
+<button class="{{confirmBtnCls}}" type="button" onClick="{{confirmYes}}">{{confirmCta}}</button>
+<button class="key tall full" type="button" onClick="{{closeConfirm}}">Cancel</button>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- SYNC STATUS SHEET -->
+<sc-if value="{{syncSheetOn}}" hint-placeholder-val="{{ false }}">
+<div class="shw">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeSyncSheet}}"></button>
+<section class="hsheet" role="dialog" aria-label="Sync status">
+<div class="grab" aria-hidden="true"></div>
+<div class="sheetpad">
+<div class="hrow" style="margin-top: 12px"><h2 class="shtitle">Sync status</h2><button class="txtbtn" type="button" onClick="{{closeSyncSheet}}">Done</button></div>
+<div class="tile mini" style="margin-top: 12px"><div class="hrow"><span class="mono">Status</span><span class="{{syncSheetPillCls}}"><span class="pdot"></span><span>{{syncSheetStatus}}</span></span></div><p class="spsub">{{syncSheetSub}}</p></div>
+<div class="tile list" style="margin-top: 10px">
+<div class="lrow"><span class="lmain"><span class="lt">Last synced</span><span class="lm">Sat 19 Dec · just now</span></span></div>
+<div class="lrow"><span class="lmain"><span class="lt">Pending</span><span class="lm">{{syncPendingLabel}}</span></span><span class="la muted">{{syncPendingCount}}</span></div>
+</div>
+<sc-if value="{{syncSheetHasPending}}" hint-placeholder-val="{{ false }}"><div class="sec"><h2 class="mono">Waiting to sync</h2><span class="mono fa">Outbox</span></div>
+<div class="tile list"><sc-for list="{{syncPendingRows}}" as="p" hint-placeholder-count="2"><div class="lrow"><span class="code acid">UP</span><span class="lmain"><span class="lt">{{p.label}}</span><span class="lm">{{p.meta}}</span></span></div></sc-for></div></sc-if>
+<button class="cta" type="button" onClick="{{syncSheetNow}}">Sync now</button>
+<p class="note">Sync runs in the background when connected; with SSE connected no polling runs. Manual sync is always safe to retry — every mutation carries an idempotency key.</p>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- SIGN OUT SHEET -->
+<sc-if value="{{signoutOn}}" hint-placeholder-val="{{ false }}">
+<div class="shw">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeSignout}}"></button>
+<section class="hsheet" role="dialog" aria-label="Sign out">
+<div class="grab" aria-hidden="true"></div>
+<div class="confirmbox">
+<span class="mono">{{signoutKicker}}</span>
+<h2 class="shtitle" style="font-size: 24px; margin-top: 8px">{{signoutTitle}}</h2>
+<p class="lede">{{signoutBody}}</p>
+<sc-if value="{{signoutHasPending}}" hint-placeholder-val="{{ false }}">
+<button class="cta" type="button" onClick="{{signoutSyncNow}}">{{signoutSyncLabel}}</button>
+<button class="key tall full danger" type="button" onClick="{{signoutDiscard}}">{{signoutLabel}}</button>
+<button class="key tall full" type="button" onClick="{{closeSignout}}">Cancel</button>
+</sc-if>
+<sc-if value="{{signoutNoPending}}" hint-placeholder-val="{{ false }}">
+<button class="cta" type="button" onClick="{{signoutClean}}">Sign out</button>
+<button class="key tall full" type="button" onClick="{{closeSignout}}">Cancel</button>
+</sc-if>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- ADD KNOWN MEMBER SHEET -->
+<sc-if value="{{addMemberOn}}" hint-placeholder-val="{{ false }}">
+<div class="shw">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeAddMember}}"></button>
+<section class="sheet" role="dialog" aria-label="Add a member">
+<div class="grab" aria-hidden="true"></div>
+<div class="shhead"><button class="txtbtn" type="button" onClick="{{closeAddMember}}">Cancel</button><h2 class="shtitle">Add to {{addMemberGroupName}}</h2><span style="width: 52px"></span></div>
+<div class="shbody">
+<p class="lede" style="margin: 4px 0 14px">Pick someone you already share a group with. No directory search, no email lookup.</p>
+<sc-if value="{{addMemberNoCandidates}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc"><span class="mono">Nobody new to add</span><p>Everyone you share a group with is already in {{addMemberGroupName}}. Invite someone with a link instead.</p></div></sc-if>
+<div class="tile list"><sc-for list="{{addMemberCandidates}}" as="p" hint-placeholder-count="4"><button class="lrow" type="button" onClick="{{p.add}}"><span class="av av-{{p.tone}}">{{p.ini}}</span><span class="lmain"><span class="lt">{{p.name}}</span><span class="lm">{{p.meta}}</span></span><span class="key sm">Add</span></button></sc-for></div>
+<p class="note">Adding a known person makes them an active member immediately. They can see the group and its history.</p>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- CUSTOM RECORD A PAYMENT SHEET -->
+<sc-if value="{{customOn}}" hint-placeholder-val="{{ false }}">
+<div class="shw">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeCustomPay}}"></button>
+<section class="sheet" role="dialog" aria-label="Record a payment">
+<div class="grab" aria-hidden="true"></div>
+<div class="shhead"><button class="txtbtn" type="button" onClick="{{closeCustomPay}}">Cancel</button><h2 class="shtitle">Record a payment</h2><span class="mono">{{cCur}}</span></div>
+<div class="shbody">
+<p class="lede" style="margin: 4px 0 8px">Record a partial or custom payment for {{cGroupName}}. Tap either person to change who paid whom.</p>
+<div class="sflow" style="margin-top: 14px">
+<button class="sp" type="button" onClick="{{cycleCustomFrom}}"><span class="av lg av-{{cFromTone}}">{{cFromIni}}</span><span class="mono">{{cFromName}} pays</span></button>
+<span class="track big"><i class="dot"></i></span>
+<button class="sp" type="button" onClick="{{cycleCustomTo}}"><span class="av lg av-{{cToTone}}">{{cToIni}}</span><span class="mono">{{cToName}}</span></button>
+</div>
+<div class="tile field"><label class="mono" for="teilo-camt">Amount · {{cCur}}</label><input id="teilo-camt" class="desc num" inputmode="decimal" value="{{cAmtStr}}" onChange="{{onCustomAmt}}" placeholder="0.00" autocomplete="off"><span class="mono fa" style="display:block; margin-top:4px">{{cPreview}} · exact minor units</span></div>
+<div class="tile field"><label class="mono">Date</label><button class="desc" type="button" onClick="{{cycleCustomDate}}">{{cDate}}</button></div>
+<div class="tile field"><label class="mono" for="teilo-cnote">Note · optional</label><input id="teilo-cnote" class="desc" value="{{cNote}}" onChange="{{onCustomNote}}" placeholder="Cash, bank transfer…" autocomplete="off"></div>
+<sc-if value="{{cError}}" hint-placeholder-val="{{ false }}"><p class="vnote err">{{cError}}</p></sc-if>
+<button class="{{customCtaCls}}" type="button" onClick="{{confirmCustomPay}}" aria-disabled="{{customOff}}"><span>Record payment</span></button>
+<p class="note" style="text-align: center">Records a settlement in {{cGroupName}} using {{cCur}}. Teilo records payments; it never moves money.</p>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- in-app notice (conflict, sync, profile saved) -->
+<sc-if value="{{noticeOn}}" hint-placeholder-val="{{ false }}">
+<div class="noticebar" role="status"><span class="ndot"></span><span class="ntext">{{noticeText}}</span><button class="txtbtn" type="button" onClick="{{dismissNotice}}">OK</button></div>
+</sc-if>
+
+<!-- hardware -->
+<div class="island oi" aria-hidden="true"></div>
+<div class="punch oa" aria-hidden="true"></div>
+<div class="hind oi" aria-hidden="true"></div>
+<div class="hind gbar oa" aria-hidden="true"></div>
+
+<!-- BOOT -->
+<sc-if value="{{bootOn}}" hint-placeholder-val="{{ false }}">
+<div class="{{bootCls}}" aria-hidden="true">
+<div class="grid-bg"></div>
+<div class="bt"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+<div class="bword"><span class="l1">T</span><span class="l2">e</span><span class="l3">i</span><span class="l4">l</span><span class="l5">o</span></div>
+<div class="hrow" style="position: relative; margin-top: 14px"><span class="mono">Opening ledger</span><span class="mono num">{{bootPct}}</span></div>
+<div class="bbar"><i></i></div>
+</div>
+</sc-if>
+</div>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
