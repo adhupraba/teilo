@@ -236,6 +236,113 @@ func (q *Queries) InsertChangeLog(ctx context.Context, arg InsertChangeLogParams
 	return seq, err
 }
 
+const listVisibleChanges = `-- name: ListVisibleChanges :many
+WITH visible AS (
+    SELECT cl.seq,
+           cl.group_id,
+           cl.entity_type,
+           cl.entity_id,
+           cl.op,
+           cl.entity_version,
+           cl.actor_id,
+           cl.created_at
+    FROM change_log cl
+    WHERE cl.seq > $2::bigint
+      AND (
+          EXISTS (
+              SELECT 1
+              FROM group_members gm
+              WHERE gm.group_id = cl.group_id
+                AND gm.user_id = $3::uuid
+                AND gm.left_at IS NULL
+          )
+          OR (
+              cl.entity_type = 'group_member'
+              AND cl.op = 'delete'
+              AND cl.entity_id = $3::uuid
+              AND cl.seq = (
+                  SELECT MAX(cl2.seq)
+                  FROM change_log cl2
+                  WHERE cl2.group_id = cl.group_id
+                    AND cl2.entity_type = 'group_member'
+                    AND cl2.entity_id = $3::uuid
+                    AND cl2.op = 'delete'
+              )
+          )
+      )
+),
+coalesced AS (
+    SELECT DISTINCT ON (v.entity_type, v.group_id, v.entity_id)
+           v.seq,
+           v.group_id,
+           v.entity_type,
+           v.entity_id,
+           v.op,
+           v.entity_version,
+           v.actor_id,
+           v.created_at
+    FROM visible v
+    ORDER BY v.entity_type, v.group_id, v.entity_id, v.seq DESC
+)
+SELECT seq,
+       group_id,
+       entity_type,
+       entity_id,
+       op,
+       entity_version,
+       actor_id,
+       created_at
+FROM coalesced
+ORDER BY seq ASC
+LIMIT $1::int
+`
+
+type ListVisibleChangesParams struct {
+	RowLimit int32
+	Cursor   int64
+	UserID   uuid.UUID
+}
+
+type ListVisibleChangesRow struct {
+	Seq           int64
+	GroupID       uuid.UUID
+	EntityType    string
+	EntityID      uuid.UUID
+	Op            string
+	EntityVersion int32
+	ActorID       uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+}
+
+func (q *Queries) ListVisibleChanges(ctx context.Context, arg ListVisibleChangesParams) ([]ListVisibleChangesRow, error) {
+	rows, err := q.db.Query(ctx, listVisibleChanges, arg.RowLimit, arg.Cursor, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVisibleChangesRow{}
+	for rows.Next() {
+		var i ListVisibleChangesRow
+		if err := rows.Scan(
+			&i.Seq,
+			&i.GroupID,
+			&i.EntityType,
+			&i.EntityID,
+			&i.Op,
+			&i.EntityVersion,
+			&i.ActorID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const notifyTeiloChanges = `-- name: NotifyTeiloChanges :exec
 SELECT pg_notify('teilo_changes', $1::text)
 `

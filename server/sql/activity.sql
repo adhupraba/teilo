@@ -14,6 +14,9 @@ VALUES (
 )
 RETURNING *;
 
+-- name: GetActivity :one
+SELECT * FROM activity WHERE id = sqlc.arg(id);
+
 -- name: ListVisibleActivity :many
 SELECT a.id,
        a.group_id,

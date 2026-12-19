@@ -12,6 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getActivity = `-- name: GetActivity :one
+SELECT id, group_id, type, actor_id, expense_id, settlement_id, comment_id, payload, created_at FROM activity WHERE id = $1
+`
+
+func (q *Queries) GetActivity(ctx context.Context, id uuid.UUID) (Activity, error) {
+	row := q.db.QueryRow(ctx, getActivity, id)
+	var i Activity
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.Type,
+		&i.ActorID,
+		&i.ExpenseID,
+		&i.SettlementID,
+		&i.CommentID,
+		&i.Payload,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getVisibleActivityCursor = `-- name: GetVisibleActivityCursor :one
 SELECT a.id, a.created_at
 FROM activity a

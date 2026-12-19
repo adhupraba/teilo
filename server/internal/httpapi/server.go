@@ -251,10 +251,6 @@ func (s *Server) GetGroupSnapshot(ctx context.Context, request GetGroupSnapshotR
 	return GetGroupSnapshot501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }
 
-func (s *Server) PullSync(ctx context.Context, request PullSyncRequestObject) (PullSyncResponseObject, error) {
-	return PullSync501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
 func (s *Server) BootstrapSync(ctx context.Context, request BootstrapSyncRequestObject) (BootstrapSyncResponseObject, error) {
 	return BootstrapSync501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }

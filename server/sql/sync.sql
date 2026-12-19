@@ -93,6 +93,66 @@ WHERE cl.seq > sqlc.arg(cursor)::bigint
 ORDER BY cl.seq ASC
 LIMIT sqlc.arg(row_limit)::int;
 
+-- name: ListVisibleChanges :many
+WITH visible AS (
+    SELECT cl.seq,
+           cl.group_id,
+           cl.entity_type,
+           cl.entity_id,
+           cl.op,
+           cl.entity_version,
+           cl.actor_id,
+           cl.created_at
+    FROM change_log cl
+    WHERE cl.seq > sqlc.arg(cursor)::bigint
+      AND (
+          EXISTS (
+              SELECT 1
+              FROM group_members gm
+              WHERE gm.group_id = cl.group_id
+                AND gm.user_id = sqlc.arg(user_id)::uuid
+                AND gm.left_at IS NULL
+          )
+          OR (
+              cl.entity_type = 'group_member'
+              AND cl.op = 'delete'
+              AND cl.entity_id = sqlc.arg(user_id)::uuid
+              AND cl.seq = (
+                  SELECT MAX(cl2.seq)
+                  FROM change_log cl2
+                  WHERE cl2.group_id = cl.group_id
+                    AND cl2.entity_type = 'group_member'
+                    AND cl2.entity_id = sqlc.arg(user_id)::uuid
+                    AND cl2.op = 'delete'
+              )
+          )
+      )
+),
+coalesced AS (
+    SELECT DISTINCT ON (v.entity_type, v.group_id, v.entity_id)
+           v.seq,
+           v.group_id,
+           v.entity_type,
+           v.entity_id,
+           v.op,
+           v.entity_version,
+           v.actor_id,
+           v.created_at
+    FROM visible v
+    ORDER BY v.entity_type, v.group_id, v.entity_id, v.seq DESC
+)
+SELECT seq,
+       group_id,
+       entity_type,
+       entity_id,
+       op,
+       entity_version,
+       actor_id,
+       created_at
+FROM coalesced
+ORDER BY seq ASC
+LIMIT sqlc.arg(row_limit)::int;
+
 -- name: GetBootstrapRows :many
 SELECT g.*
 FROM groups g
