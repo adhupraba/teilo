@@ -1,0 +1,807 @@
+package accounts
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/adhupraba/teilo/server/internal/apperr"
+	"github.com/adhupraba/teilo/server/internal/auth"
+	"github.com/adhupraba/teilo/server/internal/idgen"
+	"github.com/adhupraba/teilo/server/internal/store"
+	syncpkg "github.com/adhupraba/teilo/server/internal/sync"
+	"github.com/adhupraba/teilo/server/internal/testdb"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func requireNoError(t *testing.T, err error, what string) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("%s: %v", what, err)
+	}
+}
+
+func withAccountsTx[T any](t *testing.T, ctx context.Context, pool *pgxpool.Pool, fn func(ctx context.Context, q *store.Queries) (T, error)) (T, error) {
+	t.Helper()
+	var out T
+	err := store.WithTx(ctx, pool, func(tx pgx.Tx, q *store.Queries) error {
+		var err error
+		out, err = fn(ctx, q)
+		return err
+	})
+	return out, err
+}
+
+func defaultPrefs() NotificationPrefs {
+	return NotificationPrefs{
+		ExpenseAdded:       true,
+		ExpenseUpdated:     true,
+		ExpenseDeleted:     true,
+		SettlementRecorded: true,
+		CommentAdded:       true,
+		MemberJoined:       true,
+	}
+}
+
+func assertPrefs(t *testing.T, got, want NotificationPrefs) {
+	t.Helper()
+	if got != want {
+		t.Fatalf("notification prefs = %+v, want %+v", got, want)
+	}
+}
+
+func assertUTCTimestamp(t *testing.T, ts time.Time, name string) {
+	t.Helper()
+	if ts.IsZero() {
+		t.Fatalf("%s is zero", name)
+	}
+	if ts.Location() != time.UTC {
+		t.Fatalf("%s location = %v, want UTC", name, ts.Location())
+	}
+}
+
+func insertProfileFixture(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, email, name string) {
+	t.Helper()
+	_, err := pool.Exec(context.Background(), `INSERT INTO profiles (id, email, display_name, avatar_color, locale) VALUES ($1, $2, $3, 1, 'en')`, id, email, name)
+	requireNoError(t, err, "insert profile fixture")
+}
+
+func insertGroupFixture(t *testing.T, pool *pgxpool.Pool, id, owner uuid.UUID) {
+	t.Helper()
+	_, err := pool.Exec(context.Background(), `INSERT INTO groups (id, name, currency, icon, color, simplify_debts, created_by) VALUES ($1, 'Trip', 'EUR', '', 0, true, $2)`, id, owner)
+	requireNoError(t, err, "insert group fixture")
+}
+
+func insertMembershipFixture(t *testing.T, pool *pgxpool.Pool, groupID, userID uuid.UUID, role string, left bool) {
+	t.Helper()
+	var err error
+	if left {
+		_, err = pool.Exec(context.Background(), `INSERT INTO group_members (group_id, user_id, role, muted, left_at) VALUES ($1, $2, $3, false, now())`, groupID, userID, role)
+	} else {
+		_, err = pool.Exec(context.Background(), `INSERT INTO group_members (group_id, user_id, role, muted) VALUES ($1, $2, $3, false)`, groupID, userID, role)
+	}
+	requireNoError(t, err, "insert membership fixture")
+}
+
+func TestEnsureProfileCreatesDeterministicallyAndPreservesUpdates(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	userID := idgen.NewUUIDv7()
+	claims := auth.Claims{
+		UserID:      userID,
+		Email:       "alice@example.com",
+		DisplayName: "Alice",
+		Locale:      "fr",
+	}
+
+	profile, err := EnsureProfile(ctx, q, claims)
+	requireNoError(t, err, "EnsureProfile first")
+	if profile.ID != userID {
+		t.Fatalf("profile id = %s, want %s", profile.ID, userID)
+	}
+	if profile.Email != "alice@example.com" || profile.DisplayName != "Alice" || profile.Locale != "fr" {
+		t.Fatalf("profile claims fields = %+v, want alice/fr", profile)
+	}
+	if profile.AvatarColor != int(avatarColor(userID)) {
+		t.Fatalf("avatar color = %d, want %d", profile.AvatarColor, avatarColor(userID))
+	}
+	if profile.AvatarColor < 0 || profile.AvatarColor > 4 {
+		t.Fatalf("avatar color = %d, want 0..4", profile.AvatarColor)
+	}
+	if profile.Version != 1 {
+		t.Fatalf("version = %d, want 1", profile.Version)
+	}
+	assertPrefs(t, profile.NotificationPrefs, defaultPrefs())
+	assertUTCTimestamp(t, profile.CreatedAt, "created_at")
+	assertUTCTimestamp(t, profile.UpdatedAt, "updated_at")
+
+	updated, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
+		prefs := defaultPrefs()
+		prefs.CommentAdded = false
+		return UpdateProfile(ctx, q, userID, UpdateInput{
+			DisplayName:       "Alice Updated",
+			AvatarColor:       3,
+			Locale:            "de",
+			NotificationPrefs: prefs,
+			BaseVersion:       1,
+		})
+	})
+	requireNoError(t, err, "UpdateProfile")
+	if updated.Version != 2 {
+		t.Fatalf("updated version = %d, want 2", updated.Version)
+	}
+
+	preserved, err := EnsureProfile(ctx, q, claims)
+	requireNoError(t, err, "EnsureProfile second")
+	if preserved.DisplayName != "Alice Updated" || preserved.Email != "alice@example.com" || preserved.AvatarColor != 3 || preserved.Locale != "de" || preserved.Version != 2 {
+		t.Fatalf("EnsureProfile overwrote existing profile: %+v", preserved)
+	}
+	prefs := defaultPrefs()
+	prefs.CommentAdded = false
+	assertPrefs(t, preserved.NotificationPrefs, prefs)
+
+	// A second ensure for a different user uses the deterministic colour
+	// formula and defaults locale when the claim is empty.
+	otherID := idgen.NewUUIDv7()
+	other, err := EnsureProfile(ctx, q, auth.Claims{UserID: otherID, Email: "bob@example.com", DisplayName: "", Locale: ""})
+	requireNoError(t, err, "EnsureProfile fallback claims")
+	if other.AvatarColor != int(avatarColor(otherID)) {
+		t.Fatalf("other avatar color = %d, want %d", other.AvatarColor, avatarColor(otherID))
+	}
+	if other.Locale != "en" {
+		t.Fatalf("fallback locale = %q, want en", other.Locale)
+	}
+	if strings.TrimSpace(other.DisplayName) == "" || utf8.RuneCountInString(other.DisplayName) > 80 {
+		t.Fatalf("fallback display name = %q, want non-empty <= 80 runes", other.DisplayName)
+	}
+}
+
+func TestEnsureProfileRejectsInvalidClaims(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	if _, err := EnsureProfile(ctx, nil, auth.Claims{UserID: idgen.NewUUIDv7()}); err == nil {
+		t.Fatal("EnsureProfile(nil queries) error = nil, want error")
+	}
+	if _, err := EnsureProfile(ctx, q, auth.Claims{}); err == nil {
+		t.Fatal("EnsureProfile(zero user id) error = nil, want error")
+	}
+}
+
+func TestUpdateProfileBumpsVersionAndFansOutToActiveGroups(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	userID := idgen.NewUUIDv7()
+	_, err := EnsureProfile(ctx, q, auth.Claims{UserID: userID, Email: "alice@example.com", DisplayName: "Alice", Locale: "en"})
+	requireNoError(t, err, "EnsureProfile")
+
+	active1, active2 := idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	leftGroup, deletedGroup := idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	insertGroupFixture(t, pool, active1, userID)
+	insertGroupFixture(t, pool, active2, userID)
+	insertGroupFixture(t, pool, leftGroup, userID)
+	insertGroupFixture(t, pool, deletedGroup, userID)
+	insertMembershipFixture(t, pool, active1, userID, "owner", false)
+	insertMembershipFixture(t, pool, active2, userID, "member", false)
+	insertMembershipFixture(t, pool, leftGroup, userID, "member", true)
+	insertMembershipFixture(t, pool, deletedGroup, userID, "owner", false)
+	if _, err := pool.Exec(ctx, `UPDATE groups SET deleted_at = now() WHERE id = $1`, deletedGroup); err != nil {
+		t.Fatalf("soft delete group fixture: %v", err)
+	}
+
+	collector := &syncpkg.CommitEvents{}
+	txCtx := syncpkg.WithCommitCollector(ctx, collector)
+	prefs := defaultPrefs()
+	prefs.SettlementRecorded = false
+	var updated Profile
+	err = store.WithTx(txCtx, pool, func(tx pgx.Tx, q *store.Queries) error {
+		var err error
+		updated, err = UpdateProfile(txCtx, q, userID, UpdateInput{
+			DisplayName:       "Alice Two",
+			AvatarColor:       4,
+			Locale:            "es",
+			NotificationPrefs: prefs,
+			BaseVersion:       1,
+		})
+		return err
+	})
+	requireNoError(t, err, "UpdateProfile")
+
+	if updated.DisplayName != "Alice Two" || updated.AvatarColor != 4 || updated.Locale != "es" || updated.Version != 2 {
+		t.Fatalf("updated profile = %+v", updated)
+	}
+	if updated.Email != "alice@example.com" {
+		t.Fatalf("updated email = %q, want preserved", updated.Email)
+	}
+	assertPrefs(t, updated.NotificationPrefs, prefs)
+	assertUTCTimestamp(t, updated.CreatedAt, "created_at")
+	assertUTCTimestamp(t, updated.UpdatedAt, "updated_at")
+
+	events := collector.Events()
+	if len(events) != 2 {
+		t.Fatalf("fanout events = %d, want 2", len(events))
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, ev := range events {
+		seen[ev.GroupID] = true
+		var entityType, op string
+		var entityID, actorID, groupID uuid.UUID
+		var version int
+		if err := pool.QueryRow(ctx, `
+			SELECT group_id, entity_type, entity_id, op, entity_version, actor_id
+			FROM change_log WHERE seq = $1`, ev.Seq).
+			Scan(&groupID, &entityType, &entityID, &op, &version, &actorID); err != nil {
+			t.Fatalf("query change_log seq %d: %v", ev.Seq, err)
+		}
+		if groupID != ev.GroupID || entityType != "profile" || entityID != userID || op != "upsert" || version != 2 || actorID != userID {
+			t.Fatalf("change_log row = (%s,%s,%s,%s,%d,%s)", groupID, entityType, entityID, op, version, actorID)
+		}
+	}
+	if !seen[active1] || !seen[active2] || len(seen) != 2 {
+		t.Fatalf("fanout groups = %v, want only active groups %s and %s", seen, active1, active2)
+	}
+	var inactiveRows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM change_log WHERE entity_type = 'profile' AND entity_id = $1 AND group_id IN ($2, $3)`, userID, leftGroup, deletedGroup).Scan(&inactiveRows); err != nil {
+		t.Fatalf("count inactive change_log: %v", err)
+	}
+	if inactiveRows != 0 {
+		t.Fatalf("inactive group change_log rows = %d, want 0", inactiveRows)
+	}
+}
+
+func TestUpdateProfileVersionConflictHasGenericMetadataOnly(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	userID := idgen.NewUUIDv7()
+	_, err := EnsureProfile(ctx, q, auth.Claims{UserID: userID, Email: "alice@example.com", DisplayName: "Alice", Locale: "en"})
+	requireNoError(t, err, "EnsureProfile")
+
+	_, err = withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
+		return UpdateProfile(ctx, q, userID, UpdateInput{
+			DisplayName:       "Alice Two",
+			AvatarColor:       2,
+			Locale:            "en",
+			NotificationPrefs: defaultPrefs(),
+			BaseVersion:       1,
+		})
+	})
+	requireNoError(t, err, "first UpdateProfile")
+
+	collector := &syncpkg.CommitEvents{}
+	txCtx := syncpkg.WithCommitCollector(ctx, collector)
+	_, err = withAccountsTx(t, txCtx, pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
+		return UpdateProfile(ctx, q, userID, UpdateInput{
+			DisplayName:       "Secret Conflict Name",
+			AvatarColor:       1,
+			Locale:            "en",
+			NotificationPrefs: defaultPrefs(),
+			BaseVersion:       1,
+		})
+	})
+	if err == nil {
+		t.Fatal("conflicting UpdateProfile error = nil, want conflict")
+	}
+	var ae *apperr.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("conflict error = %T %v, want *apperr.Error", err, err)
+	}
+	if ae.Code != "conflict_version" || ae.Status != 409 {
+		t.Fatalf("conflict code/status = %s/%d, want conflict_version/409", ae.Code, ae.Status)
+	}
+	if ae.CurrentVersion == nil || *ae.CurrentVersion != 2 {
+		t.Fatalf("conflict current_version = %v, want 2", ae.CurrentVersion)
+	}
+	if ae.CurrentDeleted != nil || ae.ActorID != nil || len(ae.FieldErrors) != 0 {
+		t.Fatalf("conflict carries unexpected metadata: %+v", ae)
+	}
+	if strings.Contains(ae.Detail, "Secret Conflict Name") || strings.Contains(ae.Detail, "alice@example.com") || strings.Contains(ae.Error(), "Secret") {
+		t.Fatalf("conflict error leaked PII: detail=%q err=%q", ae.Detail, ae.Error())
+	}
+	if len(collector.Events()) != 0 {
+		t.Fatalf("conflict emitted %d commit events, want 0", len(collector.Events()))
+	}
+
+	var displayName string
+	var version int
+	if err := pool.QueryRow(ctx, `SELECT display_name, version FROM profiles WHERE id = $1`, userID).Scan(&displayName, &version); err != nil {
+		t.Fatalf("query profile after conflict: %v", err)
+	}
+	if displayName != "Alice Two" || version != 2 {
+		t.Fatalf("profile after conflict = (%q,%d), want unchanged (Alice Two,2)", displayName, version)
+	}
+}
+
+func TestUpdateProfileValidation(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	userID := idgen.NewUUIDv7()
+	_, err := EnsureProfile(ctx, q, auth.Claims{UserID: userID, Email: "alice@example.com", DisplayName: "Alice", Locale: "en"})
+	requireNoError(t, err, "EnsureProfile")
+
+	valid := UpdateInput{DisplayName: "Alice", AvatarColor: 0, Locale: "en", NotificationPrefs: defaultPrefs(), BaseVersion: 1}
+	cases := []struct {
+		name   string
+		mutate func(*UpdateInput)
+		field  string
+	}{
+		{"blank display name", func(in *UpdateInput) { in.DisplayName = "  " }, "display_name"},
+		{"too long display name", func(in *UpdateInput) { in.DisplayName = strings.Repeat("a", 81) }, "display_name"},
+		{"avatar below range", func(in *UpdateInput) { in.AvatarColor = -1 }, "avatar_color"},
+		{"avatar above range", func(in *UpdateInput) { in.AvatarColor = 5 }, "avatar_color"},
+		{"locale too short", func(in *UpdateInput) { in.Locale = "e" }, "locale"},
+		{"locale too long", func(in *UpdateInput) { in.Locale = "abcdefghijklmnopq" }, "locale"},
+		{"base version invalid", func(in *UpdateInput) { in.BaseVersion = 0 }, "base_version"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := valid
+			tc.mutate(&in)
+			_, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
+				return UpdateProfile(ctx, q, userID, in)
+			})
+			var ae *apperr.Error
+			if !errors.As(err, &ae) || ae.Code != "validation_error" || ae.Status != 400 {
+				t.Fatalf("UpdateProfile error = %v, want 400 validation_error", err)
+			}
+			if len(ae.FieldErrors) != 1 || ae.FieldErrors[0].Field != tc.field {
+				t.Fatalf("field errors = %+v, want field %s", ae.FieldErrors, tc.field)
+			}
+			if strings.Contains(ae.Detail, in.DisplayName) && strings.TrimSpace(in.DisplayName) != "" {
+				t.Fatalf("validation detail leaked display name: %q", ae.Detail)
+			}
+		})
+	}
+	if _, err := EnsureProfile(ctx, nil, auth.Claims{UserID: userID}); err == nil {
+		t.Fatal("EnsureProfile(nil) error = nil, want error")
+	}
+}
+
+func TestDeleteAccountAnonymisesFansOutAndSchedulesJob(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	alice := idgen.NewUUIDv7()
+	bob := idgen.NewUUIDv7()
+	_, err := EnsureProfile(ctx, q, auth.Claims{UserID: alice, Email: "alice@example.com", DisplayName: "Alice", Locale: "en"})
+	requireNoError(t, err, "EnsureProfile alice")
+	insertProfileFixture(t, pool, bob, "bob@example.com", "Bob")
+
+	active1, active2 := idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	leftGroup, deletedGroup := idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	for _, g := range []uuid.UUID{active1, active2, leftGroup, deletedGroup} {
+		insertGroupFixture(t, pool, g, alice)
+	}
+	insertMembershipFixture(t, pool, active1, alice, "owner", false)
+	insertMembershipFixture(t, pool, active2, alice, "member", false)
+	insertMembershipFixture(t, pool, leftGroup, alice, "member", true)
+	insertMembershipFixture(t, pool, deletedGroup, alice, "owner", false)
+	if _, err := pool.Exec(ctx, `UPDATE groups SET deleted_at = now() WHERE id = $1`, deletedGroup); err != nil {
+		t.Fatalf("soft delete group: %v", err)
+	}
+	insertMembershipFixture(t, pool, active1, bob, "member", false)
+
+	aliceDevice1, aliceDevice2, bobDevice := idgen.NewUUIDv7(), idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	for _, d := range []struct {
+		id, user uuid.UUID
+		token    string
+	}{{aliceDevice1, alice, "alice-device-1"}, {aliceDevice2, alice, "alice-device-2"}, {bobDevice, bob, "bob-device"}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO devices (id, user_id, platform, push_token) VALUES ($1, $2, 'ios', $3)`, d.id, d.user, d.token); err != nil {
+			t.Fatalf("insert device: %v", err)
+		}
+	}
+
+	// Kept rows: memberships, expenses (+payers/splits), settlements, comments, activity.
+	expenseID := idgen.NewUUIDv7()
+	if _, err := pool.Exec(ctx, `INSERT INTO expenses (id, group_id, description, amount_minor, currency, category, expense_date, split_mode, created_by) VALUES ($1, $2, 'Dinner', 1200, 'EUR', 'food_drink', '2026-12-19', 'equal', $3)`, expenseID, active1, alice); err != nil {
+		t.Fatalf("insert expense: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO expense_payers (expense_id, user_id, amount_minor) VALUES ($1, $2, 1200)`, expenseID, alice); err != nil {
+		t.Fatalf("insert payer: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO expense_splits (expense_id, user_id, amount_minor) VALUES ($1, $2, 1200)`, expenseID, alice); err != nil {
+		t.Fatalf("insert split: %v", err)
+	}
+	settlementID := idgen.NewUUIDv7()
+	if _, err := pool.Exec(ctx, `INSERT INTO settlements (id, group_id, from_user_id, to_user_id, amount_minor, currency, settlement_date, created_by) VALUES ($1, $2, $3, $4, 600, 'EUR', '2026-12-19', $3)`, settlementID, active1, alice, bob); err != nil {
+		t.Fatalf("insert settlement: %v", err)
+	}
+	commentID := idgen.NewUUIDv7()
+	if _, err := pool.Exec(ctx, `INSERT INTO comments (id, group_id, expense_id, author_id, body) VALUES ($1, $2, $3, $4, 'Thanks')`, commentID, active1, expenseID, alice); err != nil {
+		t.Fatalf("insert comment: %v", err)
+	}
+	activityID := idgen.NewUUIDv7()
+	if _, err := pool.Exec(ctx, `INSERT INTO activity (id, group_id, type, actor_id, expense_id, payload) VALUES ($1, $2, 'expense_added', $3, $4, '{}'::jsonb)`, activityID, active1, alice, expenseID); err != nil {
+		t.Fatalf("insert activity: %v", err)
+	}
+
+	listenCtx, cancelListen := context.WithTimeout(ctx, 10*time.Second)
+	defer cancelListen()
+	listener, err := pgx.ConnectConfig(listenCtx, pool.Config().ConnConfig.Copy())
+	requireNoError(t, err, "connect listener")
+	t.Cleanup(func() { _ = listener.Close(context.Background()) })
+	_, err = listener.Exec(listenCtx, "LISTEN teilo_jobs")
+	requireNoError(t, err, "listen teilo_jobs")
+
+	collector := &syncpkg.CommitEvents{}
+	txCtx := syncpkg.WithCommitCollector(ctx, collector)
+	var deleted Profile
+	err = store.WithTx(txCtx, pool, func(tx pgx.Tx, q *store.Queries) error {
+		var err error
+		deleted, err = DeleteAccount(txCtx, q, alice)
+		return err
+	})
+	requireNoError(t, err, "DeleteAccount")
+
+	if deleted.ID != alice || deleted.DisplayName != "Deleted user" || deleted.Email != "" || deleted.Version != 2 {
+		t.Fatalf("deleted profile result = %+v", deleted)
+	}
+	assertPrefs(t, deleted.NotificationPrefs, defaultPrefs())
+
+	var displayName, email string
+	var deletedAt bool
+	var version int
+	var prefsRaw []byte
+	if err := pool.QueryRow(ctx, `SELECT display_name, email, deleted_at IS NOT NULL, version, notification_prefs FROM profiles WHERE id = $1`, alice).
+		Scan(&displayName, &email, &deletedAt, &version, &prefsRaw); err != nil {
+		t.Fatalf("query anonymised profile: %v", err)
+	}
+	if displayName != "Deleted user" || email != "" || !deletedAt || version != 2 {
+		t.Fatalf("anonymised row = (%q,%q,deleted=%v,v%d)", displayName, email, deletedAt, version)
+	}
+	var prefs NotificationPrefs
+	if err := json.Unmarshal(prefsRaw, &prefs); err != nil {
+		t.Fatalf("decode stored prefs: %v", err)
+	}
+	assertPrefs(t, prefs, defaultPrefs())
+
+	var aliceDevices, bobDevices int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE user_id = $1), count(*) FILTER (WHERE user_id = $2) FROM devices`, alice, bob).Scan(&aliceDevices, &bobDevices); err != nil {
+		t.Fatalf("count devices: %v", err)
+	}
+	if aliceDevices != 0 || bobDevices == 0 {
+		t.Fatalf("devices after delete = alice:%d bob:%d, want 0/non-zero", aliceDevices, bobDevices)
+	}
+
+	events := collector.Events()
+	if len(events) != 2 {
+		t.Fatalf("delete fanout events = %d, want 2", len(events))
+	}
+	seenGroups := map[uuid.UUID]bool{}
+	for _, ev := range events {
+		seenGroups[ev.GroupID] = true
+		var entityType, op string
+		var entityID, actorID uuid.UUID
+		var entityVersion int
+		if err := pool.QueryRow(ctx, `SELECT entity_type, entity_id, op, entity_version, actor_id FROM change_log WHERE seq = $1`, ev.Seq).
+			Scan(&entityType, &entityID, &op, &entityVersion, &actorID); err != nil {
+			t.Fatalf("query delete change_log: %v", err)
+		}
+		if entityType != "profile" || entityID != alice || op != "upsert" || entityVersion != 2 || actorID != alice {
+			t.Fatalf("delete change_log = (%s,%s,%s,%d,%s)", entityType, entityID, op, entityVersion, actorID)
+		}
+	}
+	if !seenGroups[active1] || !seenGroups[active2] || len(seenGroups) != 2 {
+		t.Fatalf("delete fanout groups = %v, want active1/active2 only", seenGroups)
+	}
+
+	var jobAttempts int
+	var jobCompleted, jobLastError bool
+	if err := pool.QueryRow(ctx, `SELECT attempts, completed_at IS NOT NULL, last_error IS NOT NULL FROM account_deletion_jobs WHERE user_id = $1`, alice).
+		Scan(&jobAttempts, &jobCompleted, &jobLastError); err != nil {
+		t.Fatalf("query deletion job: %v", err)
+	}
+	if jobAttempts != 0 || jobCompleted || jobLastError {
+		t.Fatalf("deletion job = attempts:%d completed:%v last_error:%v, want 0/false/false", jobAttempts, jobCompleted, jobLastError)
+	}
+
+	// Kept historical data.
+	var memberships, expenses, payers, splits, settlements, comments, activities int
+	checkCount := func(name, query string, dest *int, args ...any) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, query, args...).Scan(dest); err != nil {
+			t.Fatalf("count %s: %v", name, err)
+		}
+	}
+	checkCount("memberships", `SELECT count(*) FROM group_members WHERE user_id = $1`, &memberships, alice)
+	checkCount("expenses", `SELECT count(*) FROM expenses WHERE created_by = $1`, &expenses, alice)
+	checkCount("payers", `SELECT count(*) FROM expense_payers WHERE expense_id = $1`, &payers, expenseID)
+	checkCount("splits", `SELECT count(*) FROM expense_splits WHERE expense_id = $1`, &splits, expenseID)
+	checkCount("settlements", `SELECT count(*) FROM settlements WHERE created_by = $1`, &settlements, alice)
+	checkCount("comments", `SELECT count(*) FROM comments WHERE author_id = $1`, &comments, alice)
+	checkCount("activities", `SELECT count(*) FROM activity WHERE actor_id = $1`, &activities, alice)
+	if memberships != 4 || expenses != 1 || payers != 1 || splits != 1 || settlements != 1 || comments != 1 || activities != 1 {
+		t.Fatalf("kept rows = memberships:%d expenses:%d payers:%d splits:%d settlements:%d comments:%d activities:%d", memberships, expenses, payers, splits, settlements, comments, activities)
+	}
+
+	waitCtx, cancelWait := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelWait()
+	foundJobNotify := false
+	for !foundJobNotify {
+		notification, err := listener.WaitForNotification(waitCtx)
+		if err != nil {
+			t.Fatalf("wait for teilo_jobs notification: %v", err)
+		}
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(notification.Payload), &payload); err != nil {
+			t.Fatalf("decode teilo_jobs payload %q: %v", notification.Payload, err)
+		}
+		if payload["job"] == "account_deletion" {
+			foundJobNotify = true
+			if strings.Contains(notification.Payload, "alice@example.com") || strings.Contains(notification.Payload, "Alice") {
+				t.Fatalf("teilo_jobs payload leaked PII: %q", notification.Payload)
+			}
+		}
+	}
+
+	// Repeating DeleteAccount after the profile is already anonymised is a
+	// no-op: no extra version bump, fanout or job reset.
+	beforeVersion := version
+	collector2 := &syncpkg.CommitEvents{}
+	again, err := withAccountsTx(t, syncpkg.WithCommitCollector(ctx, collector2), pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
+		return DeleteAccount(ctx, q, alice)
+	})
+	requireNoError(t, err, "DeleteAccount already deleted")
+	if again.Version != beforeVersion || len(collector2.Events()) != 0 {
+		t.Fatalf("second delete mutated profile: %+v events=%d", again, len(collector2.Events()))
+	}
+
+	// EnsureProfile must not resurrect an anonymised profile.
+	preserved, err := EnsureProfile(ctx, store.New(pool), auth.Claims{UserID: alice, Email: "alice@example.com", DisplayName: "Alice", Locale: "en"})
+	requireNoError(t, err, "EnsureProfile after delete")
+	if preserved.DisplayName != "Deleted user" || preserved.Email != "" || preserved.Version != beforeVersion {
+		t.Fatalf("EnsureProfile resurrected deleted profile: %+v", preserved)
+	}
+}
+
+func TestDeleteAccountKeepsEarliestJobAndResetsAttempts(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	userID := idgen.NewUUIDv7()
+	_, err := EnsureProfile(ctx, q, auth.Claims{UserID: userID, Email: "alice@example.com", DisplayName: "Alice", Locale: "en"})
+	requireNoError(t, err, "EnsureProfile")
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO account_deletion_jobs (user_id, requested_at, attempts, last_error, completed_at)
+		VALUES ($1, now() - interval '2 days', 4, 'previous_failure', now())`, userID); err != nil {
+		t.Fatalf("seed deletion job: %v", err)
+	}
+	_, err = withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
+		return DeleteAccount(ctx, q, userID)
+	})
+	requireNoError(t, err, "DeleteAccount")
+
+	var oldRequested bool
+	var attempts int
+	var lastError, completed bool
+	if err := pool.QueryRow(ctx, `
+		SELECT requested_at < now() - interval '1 day', attempts, last_error IS NOT NULL, completed_at IS NOT NULL
+		FROM account_deletion_jobs WHERE user_id = $1`, userID).
+		Scan(&oldRequested, &attempts, &lastError, &completed); err != nil {
+		t.Fatalf("query reset deletion job: %v", err)
+	}
+	if !oldRequested || attempts != 0 || lastError || completed {
+		t.Fatalf("reset deletion job = oldRequested:%v attempts:%d lastError:%v completed:%v, want true/0/false/false", oldRequested, attempts, lastError, completed)
+	}
+}
+
+func TestPutDeviceUpsertsReassignsAndEnforcesUniqueToken(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	alice := idgen.NewUUIDv7()
+	bob := idgen.NewUUIDv7()
+	insertProfileFixture(t, pool, alice, "alice@example.com", "Alice")
+	insertProfileFixture(t, pool, bob, "bob@example.com", "Bob")
+
+	deviceID := idgen.NewUUIDv7()
+	created, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Device, error) {
+		return PutDevice(ctx, q, alice, deviceID, "ios", "push-token-a")
+	})
+	requireNoError(t, err, "PutDevice create")
+	if created.ID != deviceID || created.UserID != alice || created.Platform != "ios" || created.PushToken != "push-token-a" {
+		t.Fatalf("created device = %+v", created)
+	}
+	assertUTCTimestamp(t, created.CreatedAt, "device created_at")
+	assertUTCTimestamp(t, created.UpdatedAt, "device updated_at")
+
+	time.Sleep(10 * time.Millisecond)
+	updated, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Device, error) {
+		return PutDevice(ctx, q, alice, deviceID, "android", "push-token-b")
+	})
+	requireNoError(t, err, "PutDevice update")
+	if updated.Platform != "android" || updated.PushToken != "push-token-b" || updated.UserID != alice {
+		t.Fatalf("updated device = %+v", updated)
+	}
+	if !updated.CreatedAt.Equal(created.CreatedAt) {
+		t.Fatalf("created_at changed: %v -> %v", created.CreatedAt, updated.CreatedAt)
+	}
+	if !updated.UpdatedAt.After(created.UpdatedAt) {
+		t.Fatalf("updated_at = %v, want after %v", updated.UpdatedAt, created.UpdatedAt)
+	}
+
+	reassigned, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Device, error) {
+		return PutDevice(ctx, q, bob, deviceID, "android", "push-token-b")
+	})
+	requireNoError(t, err, "PutDevice reassign")
+	if reassigned.UserID != bob {
+		t.Fatalf("reassigned user = %s, want bob %s", reassigned.UserID, bob)
+	}
+	var rows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM devices WHERE id = $1`, deviceID).Scan(&rows); err != nil {
+		t.Fatalf("count device rows: %v", err)
+	}
+	if rows != 1 {
+		t.Fatalf("device rows = %d, want 1", rows)
+	}
+
+	// Another device owns a token; registering that token on deviceID deletes
+	// the other row first so the token exists only once.
+	otherDevice := idgen.NewUUIDv7()
+	if _, err := pool.Exec(ctx, `INSERT INTO devices (id, user_id, platform, push_token) VALUES ($1, $2, 'ios', 'shared-token')`, otherDevice, alice); err != nil {
+		t.Fatalf("insert colliding device: %v", err)
+	}
+	collided, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Device, error) {
+		return PutDevice(ctx, q, alice, deviceID, "ios", "shared-token")
+	})
+	requireNoError(t, err, "PutDevice token collision")
+	if collided.PushToken != "shared-token" || collided.UserID != alice {
+		t.Fatalf("collided device = %+v", collided)
+	}
+	var otherCount, tokenCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM devices WHERE id = $1`, otherDevice).Scan(&otherCount); err != nil {
+		t.Fatalf("count other device: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM devices WHERE push_token = 'shared-token'`).Scan(&tokenCount); err != nil {
+		t.Fatalf("count push token: %v", err)
+	}
+	if otherCount != 0 || tokenCount != 1 {
+		t.Fatalf("collision cleanup = other:%d token:%d, want 0/1", otherCount, tokenCount)
+	}
+
+	var changeRows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM change_log`).Scan(&changeRows); err != nil {
+		t.Fatalf("count change_log: %v", err)
+	}
+	if changeRows != 0 {
+		t.Fatalf("device upserts wrote %d change_log rows, want 0", changeRows)
+	}
+}
+
+func TestDeleteDeviceOwnershipAndAbsentNoOp(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	alice := idgen.NewUUIDv7()
+	bob := idgen.NewUUIDv7()
+	insertProfileFixture(t, pool, alice, "alice@example.com", "Alice")
+	insertProfileFixture(t, pool, bob, "bob@example.com", "Bob")
+	aliceDevice, bobDevice := idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	for _, d := range []struct {
+		id, user uuid.UUID
+		token    string
+	}{{aliceDevice, alice, "alice-token"}, {bobDevice, bob, "bob-token"}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO devices (id, user_id, platform, push_token) VALUES ($1, $2, 'android', $3)`, d.id, d.user, d.token); err != nil {
+			t.Fatalf("insert device: %v", err)
+		}
+	}
+
+	// Deleting another user's device is a no-op and leaves the row intact.
+	_, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (struct{}, error) {
+		return struct{}{}, DeleteDevice(ctx, q, alice, bobDevice)
+	})
+	requireNoError(t, err, "DeleteDevice other user")
+	var bobRows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM devices WHERE id = $1`, bobDevice).Scan(&bobRows); err != nil {
+		t.Fatalf("count bob device: %v", err)
+	}
+	if bobRows != 1 {
+		t.Fatalf("bob device rows = %d, want 1", bobRows)
+	}
+
+	for _, id := range []uuid.UUID{aliceDevice, aliceDevice} {
+		_, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (struct{}, error) {
+			return struct{}{}, DeleteDevice(ctx, q, alice, id)
+		})
+		requireNoError(t, err, "DeleteDevice own/absent")
+	}
+	var aliceRows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM devices WHERE id = $1`, aliceDevice).Scan(&aliceRows); err != nil {
+		t.Fatalf("count alice device: %v", err)
+	}
+	if aliceRows != 0 {
+		t.Fatalf("alice device rows = %d, want 0", aliceRows)
+	}
+}
+
+func TestPutDeviceValidation(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	userID := idgen.NewUUIDv7()
+	insertProfileFixture(t, pool, userID, "alice@example.com", "Alice")
+	cases := []struct {
+		name     string
+		id       uuid.UUID
+		platform string
+		token    string
+		field    string
+	}{
+		{"nil id", uuid.Nil, "ios", "token", "installation_id"},
+		{"invalid platform", idgen.NewUUIDv7(), "windows", "token-secret-value", "platform"},
+		{"empty token", idgen.NewUUIDv7(), "ios", "", "push_token"},
+		{"too long token", idgen.NewUUIDv7(), "ios", strings.Repeat("t", 4097), "push_token"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Device, error) {
+				return PutDevice(ctx, q, userID, tc.id, tc.platform, tc.token)
+			})
+			var ae *apperr.Error
+			if !errors.As(err, &ae) || ae.Code != "validation_error" || ae.Status != 400 {
+				t.Fatalf("PutDevice error = %v, want 400 validation_error", err)
+			}
+			if len(ae.FieldErrors) != 1 || ae.FieldErrors[0].Field != tc.field {
+				t.Fatalf("field errors = %+v, want field %s", ae.FieldErrors, tc.field)
+			}
+			if strings.Contains(ae.Detail, "token-secret-value") || strings.Contains(ae.Detail, "windows") {
+				t.Fatalf("validation detail leaked request value: %q", ae.Detail)
+			}
+		})
+	}
+	var rows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM devices`).Scan(&rows); err != nil {
+		t.Fatalf("count devices: %v", err)
+	}
+	if rows != 0 {
+		t.Fatalf("invalid PutDevice created %d rows, want 0", rows)
+	}
+}
+
+func TestMissingProfileReturnsNotFound(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	missing := idgen.NewUUIDv7()
+
+	if _, err := GetProfile(ctx, q, missing); err == nil {
+		t.Fatal("GetProfile missing error = nil, want 404")
+	} else {
+		var ae *apperr.Error
+		if !errors.As(err, &ae) || ae.Code != "not_found" || ae.Status != 404 {
+			t.Fatalf("GetProfile missing error = %v, want not_found 404", err)
+		}
+	}
+	if _, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
+		return UpdateProfile(ctx, q, missing, UpdateInput{
+			DisplayName:       "Nobody",
+			AvatarColor:       0,
+			Locale:            "en",
+			NotificationPrefs: defaultPrefs(),
+			BaseVersion:       1,
+		})
+	}); err == nil {
+		t.Fatal("UpdateProfile missing error = nil, want 404")
+	} else {
+		var ae *apperr.Error
+		if !errors.As(err, &ae) || ae.Code != "not_found" || ae.Status != 404 {
+			t.Fatalf("UpdateProfile missing error = %v, want not_found 404", err)
+		}
+	}
+	if _, err := withAccountsTx(t, ctx, pool, func(ctx context.Context, q *store.Queries) (Profile, error) {
+		return DeleteAccount(ctx, q, missing)
+	}); err == nil {
+		t.Fatal("DeleteAccount missing error = nil, want 404")
+	} else {
+		var ae *apperr.Error
+		if !errors.As(err, &ae) || ae.Code != "not_found" || ae.Status != 404 {
+			t.Fatalf("DeleteAccount missing error = %v, want not_found 404", err)
+		}
+	}
+}

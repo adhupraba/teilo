@@ -8,10 +8,12 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/adhupraba/teilo/server/internal/accounts"
 	"github.com/adhupraba/teilo/server/internal/apperr"
 	"github.com/adhupraba/teilo/server/internal/auth"
 	"github.com/adhupraba/teilo/server/internal/idgen"
 	"github.com/adhupraba/teilo/server/internal/obs"
+	"github.com/adhupraba/teilo/server/internal/store"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/google/uuid"
 )
@@ -49,7 +51,7 @@ func (s *Server) handlerWithRoutes() http.Handler {
 			WriteError(w, r, apperr.Validation("The request body could not be decoded."))
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			WriteError(w, r, apperr.Internal())
+			WriteError(w, r, err)
 		},
 	})
 	h := HandlerWithOptions(si, StdHTTPServerOptions{
@@ -204,6 +206,12 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		if err != nil {
 			WriteError(w, r, apperr.Unauthorized())
 			return
+		}
+		if s.pool != nil {
+			if _, err := accounts.EnsureProfile(r.Context(), store.New(s.pool), claims); err != nil {
+				WriteError(w, r, apperr.Internal())
+				return
+			}
 		}
 		principal := auth.Principal{
 			UserID:      claims.UserID,

@@ -25,6 +25,31 @@ func (q *Queries) DeleteDevice(ctx context.Context, arg DeleteDeviceParams) erro
 	return err
 }
 
+const deleteDeviceByPushToken = `-- name: DeleteDeviceByPushToken :exec
+DELETE FROM devices
+WHERE push_token = $1
+  AND id <> $2
+`
+
+type DeleteDeviceByPushTokenParams struct {
+	PushToken string
+	ID        uuid.UUID
+}
+
+func (q *Queries) DeleteDeviceByPushToken(ctx context.Context, arg DeleteDeviceByPushTokenParams) error {
+	_, err := q.db.Exec(ctx, deleteDeviceByPushToken, arg.PushToken, arg.ID)
+	return err
+}
+
+const deleteDevicesForUser = `-- name: DeleteDevicesForUser :exec
+DELETE FROM devices WHERE user_id = $1
+`
+
+func (q *Queries) DeleteDevicesForUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDevicesForUser, userID)
+	return err
+}
+
 const upsertDevice = `-- name: UpsertDevice :one
 INSERT INTO devices (id, user_id, platform, push_token)
 VALUES ($1, $2, $3, $4)

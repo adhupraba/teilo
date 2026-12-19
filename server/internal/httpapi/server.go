@@ -320,14 +320,6 @@ func (s *Server) UpdateComment(ctx context.Context, request UpdateCommentRequest
 	return UpdateComment501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }
 
-func (s *Server) DeleteDevice(ctx context.Context, request DeleteDeviceRequestObject) (DeleteDeviceResponseObject, error) {
-	return DeleteDevice501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) PutDevice(ctx context.Context, request PutDeviceRequestObject) (PutDeviceResponseObject, error) {
-	return PutDevice501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
 func (s *Server) CreateExpense(ctx context.Context, request CreateExpenseRequestObject) (CreateExpenseResponseObject, error) {
 	return CreateExpense501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }
@@ -390,18 +382,6 @@ func (s *Server) PreviewInvite(ctx context.Context, request PreviewInviteRequest
 
 func (s *Server) AcceptInvite(ctx context.Context, request AcceptInviteRequestObject) (AcceptInviteResponseObject, error) {
 	return AcceptInvite501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) DeleteMe(ctx context.Context, request DeleteMeRequestObject) (DeleteMeResponseObject, error) {
-	return DeleteMe501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error) {
-	return GetMe501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error) {
-	return UpdateMe501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }
 
 func (s *Server) CreateSettlement(ctx context.Context, request CreateSettlementRequestObject) (CreateSettlementResponseObject, error) {

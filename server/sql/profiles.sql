@@ -30,3 +30,17 @@ SET display_name = sqlc.arg(display_name),
     updated_at = now()
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL
 RETURNING *;
+
+-- name: GetProfileForUpdate :one
+SELECT * FROM profiles WHERE id = sqlc.arg(id) FOR UPDATE;
+
+-- name: AnonymiseProfile :one
+UPDATE profiles
+SET display_name = 'Deleted user',
+    email = '',
+    notification_prefs = '{"expense_added":true,"expense_updated":true,"expense_deleted":true,"settlement_recorded":true,"comment_added":true,"member_joined":true}'::jsonb,
+    deleted_at = now(),
+    version = version + 1,
+    updated_at = now()
+WHERE id = sqlc.arg(id) AND deleted_at IS NULL
+RETURNING *;

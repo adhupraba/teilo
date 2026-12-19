@@ -10,3 +10,11 @@ RETURNING *;
 
 -- name: DeleteDevice :exec
 DELETE FROM devices WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
+
+-- name: DeleteDeviceByPushToken :exec
+DELETE FROM devices
+WHERE push_token = sqlc.arg(push_token)
+  AND id <> sqlc.arg(id);
+
+-- name: DeleteDevicesForUser :exec
+DELETE FROM devices WHERE user_id = sqlc.arg(user_id);

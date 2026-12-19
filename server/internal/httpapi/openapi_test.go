@@ -627,8 +627,8 @@ func TestAuthAndIdempotencyHeaders(t *testing.T) {
 		assertProblem(t, rec, http.StatusUnauthorized, "unauthorized")
 		assertNoSecrets(t, "unauthorized body", rec.Body.String(), testBearer, testAuthSecret)
 	}
-	// Valid bearer reaches the authenticated stub.
-	rec := doRequest(t, handler, http.MethodGet, "/v1/me", "", authHeaders(""))
+	// Valid bearer reaches an authenticated stub.
+	rec := doRequest(t, handler, http.MethodGet, "/v1/activity", "", authHeaders(""))
 	assertProblem(t, rec, http.StatusNotImplemented, "not_implemented")
 
 	spec, err := GetSpec()
@@ -662,8 +662,8 @@ func TestAuthAndIdempotencyHeaders(t *testing.T) {
 		}
 	}
 
-	// A valid UUIDv7 key passes the idempotency check and reaches the stub.
-	rec = doRequest(t, handler, http.MethodDelete, "/v1/devices/"+testUUIDv7, "", authHeaders(testUUIDv7Alt))
+	// A valid UUIDv7 key passes the idempotency check and reaches a stub.
+	rec = doRequest(t, handler, http.MethodPost, "/v1/invites/"+testUUIDv7+"/accept", "", authHeaders(testUUIDv7Alt))
 	assertProblem(t, rec, http.StatusNotImplemented, "not_implemented")
 }
 

@@ -20,3 +20,12 @@ SET status = sqlc.arg(status),
     body = sqlc.arg(body),
     expires_at = sqlc.arg(expires_at)
 WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key);
+
+-- name: GetIdempotencyKey :one
+SELECT *
+FROM idempotency_keys
+WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key);
+
+-- name: DeleteIdempotencyKey :exec
+DELETE FROM idempotency_keys
+WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key);

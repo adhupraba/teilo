@@ -12,12 +12,64 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anonymiseProfile = `-- name: AnonymiseProfile :one
+UPDATE profiles
+SET display_name = 'Deleted user',
+    email = '',
+    notification_prefs = '{"expense_added":true,"expense_updated":true,"expense_deleted":true,"settlement_recorded":true,"comment_added":true,"member_joined":true}'::jsonb,
+    deleted_at = now(),
+    version = version + 1,
+    updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, email, display_name, avatar_color, locale, notification_prefs, version, created_at, updated_at, deleted_at
+`
+
+func (q *Queries) AnonymiseProfile(ctx context.Context, id uuid.UUID) (Profile, error) {
+	row := q.db.QueryRow(ctx, anonymiseProfile, id)
+	var i Profile
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.AvatarColor,
+		&i.Locale,
+		&i.NotificationPrefs,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getProfile = `-- name: GetProfile :one
 SELECT id, email, display_name, avatar_color, locale, notification_prefs, version, created_at, updated_at, deleted_at FROM profiles WHERE id = $1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, id uuid.UUID) (Profile, error) {
 	row := q.db.QueryRow(ctx, getProfile, id)
+	var i Profile
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.AvatarColor,
+		&i.Locale,
+		&i.NotificationPrefs,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getProfileForUpdate = `-- name: GetProfileForUpdate :one
+SELECT id, email, display_name, avatar_color, locale, notification_prefs, version, created_at, updated_at, deleted_at FROM profiles WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetProfileForUpdate(ctx context.Context, id uuid.UUID) (Profile, error) {
+	row := q.db.QueryRow(ctx, getProfileForUpdate, id)
 	var i Profile
 	err := row.Scan(
 		&i.ID,

@@ -246,3 +246,179 @@ func TestAppendChangeSerializesTransactions(t *testing.T) {
 		t.Fatalf("seq2 = %d, want > seq1 = %d", got.seq, seq1)
 	}
 }
+
+// TestConcurrentOverlappingChangesNotSkipped proves the advisory lock also
+// protects pull cursors when two multi-statement mutation transactions overlap:
+// the second transaction's change_log allocation waits for the first to commit,
+// so a cursor derived from a pull after the first commit can never skip an
+// earlier sequence that commits later.
+func TestConcurrentOverlappingChangesNotSkipped(t *testing.T) {
+	pool, userID, groupID := setupChangeFixtures(t)
+	baseCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := pool.Exec(baseCtx, `INSERT INTO group_members (group_id, user_id, role, muted) VALUES ($1, $2, 'owner', false)`, groupID, userID); err != nil {
+		t.Fatalf("insert membership: %v", err)
+	}
+
+	insertExpense := func(ctx context.Context, tx pgx.Tx, id uuid.UUID, description string) error {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO expenses (id, group_id, description, amount_minor, currency, category, expense_date, split_mode, created_by)
+			VALUES ($1, $2, $3, 1000, 'EUR', 'food_drink', '2026-12-19', 'equal', $4)`,
+			id, groupID, description, userID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO expense_payers (expense_id, user_id, amount_minor) VALUES ($1, $2, 1000)`, id, userID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO expense_splits (expense_id, user_id, amount_minor) VALUES ($1, $2, 1000)`, id, userID)
+		return err
+	}
+
+	tx1, err := pool.Begin(baseCtx)
+	if err != nil {
+		t.Fatalf("begin tx1: %v", err)
+	}
+	defer func() { _ = tx1.Rollback(context.Background()) }()
+	expense1 := idgen.NewUUIDv7()
+	if err := insertExpense(baseCtx, tx1, expense1, "First concurrent expense"); err != nil {
+		t.Fatalf("tx1 multi-statement write: %v", err)
+	}
+	seq1, err := AppendChange(baseCtx, store.New(tx1), ChangeParam{
+		GroupID:       groupID,
+		EntityType:    "expense",
+		EntityID:      expense1,
+		Op:            "upsert",
+		EntityVersion: 1,
+		ActorID:       userID,
+	})
+	if err != nil {
+		t.Fatalf("AppendChange tx1: %v", err)
+	}
+
+	type tx2Result struct {
+		seq int64
+		err error
+	}
+	aboutToAppend := make(chan struct{})
+	allocated := make(chan tx2Result, 1)
+	commitDone := make(chan error, 1)
+	allowCommit := make(chan struct{})
+	go func() {
+		tx2, err := pool.Begin(baseCtx)
+		if err != nil {
+			commitDone <- err
+			return
+		}
+		defer func() { _ = tx2.Rollback(context.Background()) }()
+		expense2 := idgen.NewUUIDv7()
+		if err := insertExpense(baseCtx, tx2, expense2, "Second concurrent expense"); err != nil {
+			commitDone <- err
+			return
+		}
+		close(aboutToAppend)
+		seq2, err := AppendChange(baseCtx, store.New(tx2), ChangeParam{
+			GroupID:       groupID,
+			EntityType:    "expense",
+			EntityID:      expense2,
+			Op:            "upsert",
+			EntityVersion: 1,
+			ActorID:       userID,
+		})
+		if err != nil {
+			commitDone <- err
+			return
+		}
+		allocated <- tx2Result{seq: seq2}
+		select {
+		case <-allowCommit:
+		case <-baseCtx.Done():
+			commitDone <- baseCtx.Err()
+			return
+		}
+		commitDone <- tx2.Commit(baseCtx)
+	}()
+
+	select {
+	case <-aboutToAppend:
+	case <-time.After(5 * time.Second):
+		t.Fatal("tx2 did not reach AppendChange")
+	}
+	select {
+	case got := <-allocated:
+		t.Fatalf("tx2 allocated change_log seq %d before tx1 committed (err=%v)", got.seq, got.err)
+	case <-time.After(250 * time.Millisecond):
+	}
+
+	// No pull can observe uncommitted rows while tx1 holds the lock.
+	visibleBeforeCommit, err := store.New(pool).GetChangeLogVisible(baseCtx, store.GetChangeLogVisibleParams{
+		Cursor: 0, UserID: userID, RowLimit: 100,
+	})
+	if err != nil {
+		t.Fatalf("pull while tx1 open: %v", err)
+	}
+	if len(visibleBeforeCommit) != 0 {
+		t.Fatalf("visible rows before commit = %d, want 0", len(visibleBeforeCommit))
+	}
+
+	if err := tx1.Commit(baseCtx); err != nil {
+		t.Fatalf("commit tx1: %v", err)
+	}
+
+	var seq2 int64
+	select {
+	case got := <-allocated:
+		if got.err != nil {
+			t.Fatalf("AppendChange tx2: %v", got.err)
+		}
+		seq2 = got.seq
+	case <-time.After(5 * time.Second):
+		t.Fatal("tx2 did not allocate seq after tx1 committed")
+	}
+	if seq2 <= seq1 {
+		t.Fatalf("seq2 = %d, want > seq1 = %d", seq2, seq1)
+	}
+
+	// Pull after tx1 commits but before tx2 commits: only seq1 is visible,
+	// and the cursor advances to seq1 (not seq2).
+	firstPull, err := store.New(pool).GetChangeLogVisible(baseCtx, store.GetChangeLogVisibleParams{
+		Cursor: 0, UserID: userID, RowLimit: 100,
+	})
+	if err != nil {
+		t.Fatalf("pull after tx1 commit: %v", err)
+	}
+	if len(firstPull) != 1 || firstPull[0].Seq != seq1 {
+		t.Fatalf("pull after tx1 commit = %+v, want only seq %d", firstPull, seq1)
+	}
+	cursor := firstPull[0].Seq
+
+	close(allowCommit)
+	select {
+	case err := <-commitDone:
+		if err != nil {
+			t.Fatalf("tx2 commit: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("tx2 did not commit")
+	}
+
+	// The next pull from the first cursor receives the later-allocated tx2 row;
+	// the earlier-committing row was never skipped.
+	secondPull, err := store.New(pool).GetChangeLogVisible(baseCtx, store.GetChangeLogVisibleParams{
+		Cursor: cursor, UserID: userID, RowLimit: 100,
+	})
+	if err != nil {
+		t.Fatalf("pull from cursor after tx2 commit: %v", err)
+	}
+	if len(secondPull) != 1 || secondPull[0].Seq != seq2 {
+		t.Fatalf("second pull = %+v, want only seq %d", secondPull, seq2)
+	}
+	allPull, err := store.New(pool).GetChangeLogVisible(baseCtx, store.GetChangeLogVisibleParams{
+		Cursor: 0, UserID: userID, RowLimit: 100,
+	})
+	if err != nil {
+		t.Fatalf("pull all rows: %v", err)
+	}
+	if len(allPull) != 2 || allPull[0].Seq != seq1 || allPull[1].Seq != seq2 {
+		t.Fatalf("all pull = %+v, want seq %d then %d", allPull, seq1, seq2)
+	}
+}
