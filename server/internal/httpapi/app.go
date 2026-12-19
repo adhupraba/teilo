@@ -641,13 +641,26 @@ func (t *sanitizingTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, 
 	return t.Tracer.TraceQueryStart(ctx, conn, data)
 }
 
-func (t *sanitizingTracer) TraceQueryEnd(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryEndData) {
-	t.Tracer.TraceQueryEnd(ctx, conn, data)
-	if data.Err != nil {
-		if span := trace.SpanFromContext(ctx); span.IsRecording() {
-			span.SetStatus(codes.Error, "")
-		}
+func markDBSpanError(ctx context.Context, err error) {
+	if err == nil {
+		return
 	}
+	if span := trace.SpanFromContext(ctx); span.IsRecording() {
+		// Empty description: error text can contain row values, so it must
+		// never be recorded on the span or as an exception event.
+		span.SetStatus(codes.Error, "")
+	}
+}
+
+func (t *sanitizingTracer) TraceQueryEnd(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryEndData) {
+	// The inner tracer ends the span, so mark failure before delegating.
+	markDBSpanError(ctx, data.Err)
+	t.Tracer.TraceQueryEnd(ctx, conn, data)
+}
+
+func (t *sanitizingTracer) TraceBatchEnd(ctx context.Context, conn *pgx.Conn, data pgx.TraceBatchEndData) {
+	markDBSpanError(ctx, data.Err)
+	t.Tracer.TraceBatchEnd(ctx, conn, data)
 }
 
 func (t *sanitizingTracer) TraceBatchQuery(ctx context.Context, conn *pgx.Conn, data pgx.TraceBatchQueryData) {
@@ -659,4 +672,14 @@ func (t *sanitizingTracer) TraceBatchQuery(ctx context.Context, conn *pgx.Conn, 
 func (t *sanitizingTracer) TracePrepareStart(ctx context.Context, conn *pgx.Conn, data pgx.TracePrepareStartData) context.Context {
 	data.SQL = sanitizeSQL(data.SQL)
 	return t.Tracer.TracePrepareStart(ctx, conn, data)
+}
+
+func (t *sanitizingTracer) TracePrepareEnd(ctx context.Context, conn *pgx.Conn, data pgx.TracePrepareEndData) {
+	markDBSpanError(ctx, data.Err)
+	t.Tracer.TracePrepareEnd(ctx, conn, data)
+}
+
+func (t *sanitizingTracer) TraceCopyFromEnd(ctx context.Context, conn *pgx.Conn, data pgx.TraceCopyFromEndData) {
+	markDBSpanError(ctx, data.Err)
+	t.Tracer.TraceCopyFromEnd(ctx, conn, data)
 }

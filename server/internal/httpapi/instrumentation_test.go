@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	logglobal "go.opentelemetry.io/otel/log/global"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -199,6 +200,21 @@ func TestSanitizeSQLEdgeCases(t *testing.T) {
 			sql:  "SELECT\n\t  id\nFROM profiles",
 			want: "SELECT id FROM profiles",
 		},
+		{
+			name: "unterminated single quote",
+			sql:  "SELECT 'unterminated SecretDinnerDescription",
+			want: "SELECT '?'",
+		},
+		{
+			name: "unterminated dollar quote",
+			sql:  "SELECT $$unterminated SecretDinnerDescription",
+			want: "SELECT '?'",
+		},
+		{
+			name: "unterminated tagged dollar quote",
+			sql:  "SELECT $tag$unterminated SecretDinnerDescription",
+			want: "SELECT '?'",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -209,13 +225,28 @@ func TestSanitizeSQLEdgeCases(t *testing.T) {
 		})
 	}
 
-	long := "SELECT '" + strings.Repeat("é", 700) + "'"
-	got := sanitizeSQL(long)
+	plain := "SELECT " + strings.Repeat("a", 2000)
+	got := sanitizeSQL(plain)
+	if len(got) != 1024 {
+		t.Fatalf("sanitized plain length = %d, want exact 1024 bound", len(got))
+	}
+	if got != plain[:1024] {
+		t.Fatalf("sanitized plain = %q, want first 1024 bytes", got)
+	}
+
+	multibyte := "SELECT " + strings.Repeat("é", 600)
+	got = sanitizeSQL(multibyte)
 	if len(got) > 1024 {
-		t.Fatalf("sanitized SQL length = %d, want <= 1024", len(got))
+		t.Fatalf("sanitized multibyte length = %d, want <= 1024", len(got))
 	}
 	if !utf8.ValidString(got) {
-		t.Fatalf("sanitized SQL is not valid UTF-8: %q", got)
+		t.Fatalf("sanitized SQL is not valid UTF-8")
+	}
+	if len(got) != 1023 || !strings.HasPrefix(got, "SELECT ") {
+		t.Fatalf("sanitized multibyte len/prefix = %d/%q, want 1023 bytes with SELECT prefix", len(got), got[:min(len(got), 16)])
+	}
+	if strings.Count(got, "é") != 508 {
+		t.Fatalf("sanitized multibyte rune count = %d, want 508 whole runes", strings.Count(got, "é"))
 	}
 }
 
@@ -271,15 +302,25 @@ func TestDBSpansSanitizeStatementsAndErrorsWithoutSecrets(t *testing.T) {
 		uuid.New(), userID, pushToken); err == nil {
 		t.Fatal("duplicate push token insert succeeded, want unique violation")
 	}
-
+	if conn, err := pool.Acquire(ctx); err == nil {
+		_, _ = conn.Exec(ctx, `SELECT * FROM table_that_does_not_exist WHERE note = $1`, note)
+		if _, err := conn.Exec(ctx, `SELECT $1::text -- tag`, note); err != nil {
+			t.Logf("unexpected simple query error: %v", err)
+		}
+		conn.Release()
+	} else {
+		t.Fatalf("acquire conn: %v", err)
+	}
 	spans := exporter.GetSpans()
 	if len(spans) == 0 {
 		t.Fatal("expected DB spans")
 	}
 	foundSanitizedQuery := false
+	foundErrorSpan := false
 	allText := strings.Builder{}
 	for _, span := range spans {
 		text := span.Name
+		isDeviceInsert := false
 		for _, attr := range span.Attributes {
 			key := string(attr.Key)
 			value := attr.Value.Emit()
@@ -292,6 +333,18 @@ func TestDBSpansSanitizeStatementsAndErrorsWithoutSecrets(t *testing.T) {
 				if !strings.Contains(value, "'?'") {
 					t.Errorf("DB query text missing placeholder: %q", value)
 				}
+			}
+			if key == "db.query.text" && strings.Contains(value, "INSERT INTO devices") {
+				isDeviceInsert = true
+			}
+		}
+		if isDeviceInsert && span.Status.Code == codes.Error {
+			foundErrorSpan = true
+			if span.Status.Description != "" {
+				t.Errorf("DB error span status description = %q, want empty", span.Status.Description)
+			}
+			if len(span.Events) != 0 {
+				t.Errorf("DB error span recorded exception events: %+v", span.Events)
 			}
 		}
 		for _, ev := range span.Events {
@@ -308,6 +361,9 @@ func TestDBSpansSanitizeStatementsAndErrorsWithoutSecrets(t *testing.T) {
 	}
 	if !foundSanitizedQuery {
 		t.Fatalf("DB span missing sanitized query text: %s", allText.String())
+	}
+	if !foundErrorSpan {
+		t.Fatalf("duplicate-key DB span missing Error status: %s", allText.String())
 	}
 	rendered := allText.String()
 	for _, secret := range secrets {
