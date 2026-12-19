@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-teilo}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-teilo-local-dev-only}"
+      POSTGRES_DB: "${POSTGRES_DB:-teilo}"
+    volumes:
+      - teilo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-teilo} -d ${POSTGRES_DB:-teilo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # One-shot migration runner: teilo migrate up.
+  migrate:
+    build:
+      context: ../server
+    command: ["teilo", "migrate", "up"]
+    environment:
+      TEILO_DATABASE_URL: "${TEILO_DATABASE_URL:-postgres://teilo:teilo-local-dev-only@postgres:5432/teilo?sslmode=disable}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ../server
+    command: ["teilo", "serve"]
+    ports:
+      - "8080:8080"
+    environment:
+      TEILO_ADDR: "${TEILO_ADDR:-:8080}"
+      TEILO_DATABASE_URL: "${TEILO_DATABASE_URL:-postgres://teilo:teilo-local-dev-only@postgres:5432/teilo?sslmode=disable}"
+      TEILO_PUBLIC_URL: "${TEILO_PUBLIC_URL:-https://teilo.example.com}"
+      TEILO_AUTH_ISSUER: "${TEILO_AUTH_ISSUER:-https://auth.example.com/auth/v1}"
+      TEILO_AUTH_JWKS_URL: "${TEILO_AUTH_JWKS_URL:-https://auth.example.com/auth/v1/.well-known/jwks.json}"
+      TEILO_AUTH_AUDIENCE: "${TEILO_AUTH_AUDIENCE:-authenticated}"
+      TEILO_SUPABASE_URL: "${TEILO_SUPABASE_URL:-https://auth.example.com}"
+      TEILO_SUPABASE_PUBLISHABLE_KEY: "${TEILO_SUPABASE_PUBLISHABLE_KEY:-replace-with-supabase-publishable-key}"
+      TEILO_SUPABASE_SECRET_KEY: "${TEILO_SUPABASE_SECRET_KEY:-replace-with-supabase-secret-key}"
+      TEILO_FCM_CREDENTIALS_FILE: "${TEILO_FCM_CREDENTIALS_FILE:-}"
+      TEILO_WORKER_ENABLED: "${TEILO_WORKER_ENABLED:-true}"
+      TEILO_LOG_LEVEL: "${TEILO_LOG_LEVEL:-info}"
+      TEILO_LOG_FORMAT: "${TEILO_LOG_FORMAT:-json}"
+      TEILO_ADMIN_ADDR: "${TEILO_ADMIN_ADDR:-}"
+      TEILO_RATE_LIMIT_DEFAULT: "${TEILO_RATE_LIMIT_DEFAULT:-120}"
+      TEILO_RATE_LIMIT_MUTATIONS: "${TEILO_RATE_LIMIT_MUTATIONS:-30}"
+      TEILO_RATE_LIMIT_INVITE_ACCEPT: "${TEILO_RATE_LIMIT_INVITE_ACCEPT:-10}"
+      TEILO_RATE_LIMIT_CONFIG: "${TEILO_RATE_LIMIT_CONFIG:-60}"
+      TEILO_CHANGE_LOG_RETENTION_DAYS: "${TEILO_CHANGE_LOG_RETENTION_DAYS:-365}"
+      TEILO_TRUSTED_PROXY_HEADERS: "${TEILO_TRUSTED_PROXY_HEADERS:-}"
+      TEILO_OTEL_OTLP_ENDPOINT: "${TEILO_OTEL_OTLP_ENDPOINT:-}"
+      TEILO_ANDROID_PACKAGE_NAME: "${TEILO_ANDROID_PACKAGE_NAME:-app.teilo.example}"
+      TEILO_ANDROID_SHA256_CERT_FINGERPRINT: "${TEILO_ANDROID_SHA256_CERT_FINGERPRINT:-replace-with-android-cert-sha256-fingerprint}"
+      TEILO_IOS_BUNDLE_ID: "${TEILO_IOS_BUNDLE_ID:-app.teilo.example}"
+      TEILO_IOS_TEAM_ID: "${TEILO_IOS_TEAM_ID:-replace-with-apple-team-id}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  teilo_pgdata:

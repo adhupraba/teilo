@@ -1,0 +1,194 @@
+import pathlib
+import re
+import subprocess
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+MAKEFILE = ROOT / "Makefile"
+COMPOSE = ROOT / "deploy" / "docker-compose.yml"
+ENV_EXAMPLE = ROOT / "deploy" / ".env.example"
+
+REQUIRED_ENV_NAMES = [
+    "TEILO_ADDR",
+    "TEILO_DATABASE_URL",
+    "TEILO_PUBLIC_URL",
+    "TEILO_AUTH_ISSUER",
+    "TEILO_AUTH_JWKS_URL",
+    "TEILO_AUTH_AUDIENCE",
+    "TEILO_SUPABASE_URL",
+    "TEILO_SUPABASE_PUBLISHABLE_KEY",
+    "TEILO_SUPABASE_SECRET_KEY",
+    "TEILO_FCM_CREDENTIALS_FILE",
+    "TEILO_WORKER_ENABLED",
+    "TEILO_LOG_LEVEL",
+    "TEILO_LOG_FORMAT",
+    "TEILO_ADMIN_ADDR",
+    "TEILO_RATE_LIMIT_DEFAULT",
+    "TEILO_RATE_LIMIT_MUTATIONS",
+    "TEILO_RATE_LIMIT_INVITE_ACCEPT",
+    "TEILO_RATE_LIMIT_CONFIG",
+    "TEILO_CHANGE_LOG_RETENTION_DAYS",
+    "TEILO_TRUSTED_PROXY_HEADERS",
+    "TEILO_OTEL_OTLP_ENDPOINT",
+    "TEILO_ANDROID_PACKAGE_NAME",
+    "TEILO_ANDROID_SHA256_CERT_FINGERPRINT",
+    "TEILO_IOS_BUNDLE_ID",
+    "TEILO_IOS_TEAM_ID",
+]
+
+REQUIRED_MAKE_TARGETS = [
+    "help",
+    "check",
+    "api-lint",
+    "tool-test",
+    "docs-check",
+    "pii-check",
+    "sync-fixtures",
+    "sync-fixtures-check",
+    "server-dev",
+    "server-test",
+    "server-lint",
+    "app-run",
+    "app-test",
+    "app-analyze",
+    "e2e",
+]
+
+
+def recipe_lines(text, target):
+    lines = text.splitlines()
+    prefix = f"{target}:"
+    for index, line in enumerate(lines):
+        if line.startswith(prefix):
+            body = []
+            for recipe_line in lines[index + 1:]:
+                if not recipe_line.startswith("\t"):
+                    break
+                body.append(recipe_line.strip())
+            return body
+    return None
+
+
+class DeployTest(unittest.TestCase):
+    def test_env_example_lists_exact_teilo_names(self):
+        text = ENV_EXAMPLE.read_text(encoding="utf-8")
+        assignments = {}
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            match = re.match(r"^(TEILO_[A-Z0-9_]+)=(.*)$", line)
+            self.assertIsNotNone(match, f"not a TEILO_* assignment: {line}")
+            name, value = match.groups()
+            self.assertNotIn(name, assignments, f"duplicate env var: {name}")
+            assignments[name] = value
+        self.assertEqual(set(assignments), set(REQUIRED_ENV_NAMES))
+        self.assertEqual(assignments["TEILO_WORKER_ENABLED"], "true")
+        self.assertEqual(assignments["TEILO_FCM_CREDENTIALS_FILE"], "")
+        for secret in (
+            "TEILO_SUPABASE_PUBLISHABLE_KEY",
+            "TEILO_SUPABASE_SECRET_KEY",
+        ):
+            self.assertIn("replace", assignments[secret].lower())
+
+    def test_env_example_not_ignored(self):
+        result = subprocess.run(
+            ["git", "check-ignore", "-q", "deploy/.env.example"],
+            cwd=ROOT,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0, "deploy/.env.example must not be ignored")
+
+    def test_compose_skeleton(self):
+        text = COMPOSE.read_text(encoding="utf-8")
+        self.assertIn("postgres:19", text)
+        self.assertIn("../server", text)
+        self.assertIn("pg_isready", text)
+        self.assertIn("healthcheck:", text)
+        self.assertIn("8080:8080", text)
+        for service in ("postgres", "migrate", "api"):
+            self.assertRegex(text, rf"(?m)^  {service}:\s*$")
+        self.assertRegex(text, r"(?m)^volumes:\s*$")
+        self.assertRegex(text, r"(?m)^  [a-zA-Z0-9_-]+:\s*$")
+        self.assertIn("service_healthy", text)
+        self.assertIn("service_completed_successfully", text)
+        self.assertIn("migrate up", text)
+        self.assertIn("TEILO_DATABASE_URL", text)
+        self.assertIn("TEILO_WORKER_ENABLED", text)
+        self.assertNotIn("signoz", text.lower())
+
+    def test_makefile_variables_and_phony_targets(self):
+        text = MAKEFILE.read_text(encoding="utf-8")
+        self.assertIn("PYTHON ?= python3", text)
+        self.assertIn("GO ?= go", text)
+        self.assertIn("FLUTTER ?= flutter", text)
+        self.assertRegex(text, r"(?m)^\.PHONY:")
+        phony_tokens = []
+        lines = text.splitlines()
+        for index, line in enumerate(lines):
+            if not line.startswith(".PHONY:"):
+                continue
+            chunk = line[len(".PHONY:"):].replace("\\", " ").split()
+            phony_tokens.extend(chunk)
+            for continuation in lines[index + 1:]:
+                if not continuation.startswith("\t"):
+                    break
+                phony_tokens.extend(continuation.replace("\\", " ").split())
+        for target in REQUIRED_MAKE_TARGETS:
+            self.assertIn(target, phony_tokens, f"missing .PHONY target {target}")
+            self.assertRegex(
+                text,
+                rf"(?m)^{re.escape(target)}:(?:\s|$)",
+                f"missing Make target {target}",
+            )
+
+    def test_tool_test_recipe_is_direct(self):
+        recipe = "\n".join(recipe_lines(MAKEFILE.read_text(encoding="utf-8"), "tool-test"))
+        self.assertIn("python3 -m unittest discover -s tools/tests", recipe)
+        self.assertNotIn("make tool-test", recipe)
+
+    def test_check_prerequisites_and_key_recipes(self):
+        text = MAKEFILE.read_text(encoding="utf-8")
+        check = recipe_lines(text, "check")
+        self.assertIsNotNone(check)
+        check_header = re.search(r"(?m)^check:(.*)$", text).group(1).split()
+        if check_header:
+            for target in (
+                "tool-test",
+                "api-lint",
+                "sync-fixtures-check",
+                "docs-check",
+                "pii-check",
+            ):
+                self.assertIn(target, check_header)
+        else:
+            combined = "\n".join(check)
+            self.assertIn("python3 -m unittest discover -s tools/tests", combined)
+            self.assertIn("vacuum@v0.43.2 lint api/openapi.yaml", combined)
+            self.assertIn("tools/sync_fixtures.py --check", combined)
+            self.assertIn("tools/check_docs.py", combined)
+            self.assertIn("tools/check_pii.py", combined)
+        api_lint = "\n".join(recipe_lines(text, "api-lint"))
+        self.assertIn("go run github.com/daveshanley/vacuum@v0.43.2 lint api/openapi.yaml", api_lint)
+        sync_check = "\n".join(recipe_lines(text, "sync-fixtures-check"))
+        self.assertIn("python3 tools/sync_fixtures.py --check", sync_check)
+        pii = "\n".join(recipe_lines(text, "pii-check"))
+        self.assertIn("tools/check_pii.py", pii)
+        self.assertIn("git ls-files", pii)
+
+    def test_placeholder_targets_fail_clearly(self):
+        for target in (
+            "server-dev",
+            "server-test",
+            "server-lint",
+            "app-run",
+            "app-test",
+            "app-analyze",
+            "e2e",
+        ):
+            recipe = "\n".join(recipe_lines(MAKEFILE.read_text(encoding="utf-8"), target))
+            self.assertIn("exit 1", recipe, target)
+
+
+if __name__ == "__main__":
+    unittest.main()
