@@ -19,6 +19,7 @@ import (
 	nooplog "go.opentelemetry.io/otel/log/noop"
 	"go.opentelemetry.io/otel/metric"
 	noopmetric "go.opentelemetry.io/otel/metric/noop"
+	"go.opentelemetry.io/otel/propagation"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -42,6 +43,7 @@ type providerSet struct {
 	loggerProvider otellog.LoggerProvider
 	shutdown       func(context.Context) error
 	enabled        bool
+	exporters      int
 }
 
 // setupOTel configures the OpenTelemetry providers. With no endpoint it
@@ -50,6 +52,10 @@ type providerSet struct {
 // OTLP/HTTP exporters for traces, metrics and logs with bounded async
 // batches; exports never sit on the request path.
 func setupOTel(cfg config.Config, version string) (providerSet, error) {
+	// W3C trace context is propagated in and out even when exporters are
+	// disabled. Baggage is deliberately not propagated: it is caller-supplied
+	// free-form data and could carry PII to logs, spans or outbound calls.
+	otel.SetTextMapPropagator(propagation.TraceContext{})
 	endpoint := strings.TrimSpace(cfg.OTelOTLPEndpoint)
 	if endpoint == "" {
 		return noopProviders(), nil
@@ -171,6 +177,7 @@ func setupOTel(cfg config.Config, version string) (providerSet, error) {
 		loggerProvider: loggerProvider,
 		shutdown:       shutdown,
 		enabled:        true,
+		exporters:      3,
 	}, nil
 }
 
@@ -188,6 +195,7 @@ func noopProviders() providerSet {
 		shutdown: func(context.Context) error {
 			return nil
 		},
-		enabled: false,
+		enabled:   false,
+		exporters: 0,
 	}
 }

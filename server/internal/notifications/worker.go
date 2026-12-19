@@ -26,6 +26,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -269,10 +272,11 @@ func (w *Worker) drain(ctx context.Context) {
 	}
 }
 
-func (w *Worker) drainOutboxBatch(ctx context.Context) (int, error) {
+func (w *Worker) drainOutboxBatch(ctx context.Context) (claimed int, err error) {
+	ctx, finish := startWorkerSpan(ctx, workerJobOutbox)
+	defer func() { finish(err) }()
 	now := w.nowTime()
-	var claimed int
-	err := store.WithTx(ctx, w.pool, func(tx pgx.Tx, q *store.Queries) error {
+	err = store.WithTx(ctx, w.pool, func(tx pgx.Tx, q *store.Queries) error {
 		rows, err := q.ClaimNotificationOutbox(ctx, store.ClaimNotificationOutboxParams{
 			Now:       timestamptz(now),
 			BatchSize: outboxBatchSize,
@@ -296,6 +300,50 @@ func (w *Worker) drainOutboxBatch(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	return claimed, nil
+}
+
+func startWorkerSpan(ctx context.Context, job string) (context.Context, func(error)) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	start := time.Now()
+	tracer := otel.Tracer("github.com/adhupraba/teilo/server/internal/notifications")
+	ctx, span := tracer.Start(ctx, "worker "+job, trace.WithSpanKind(trace.SpanKindConsumer))
+	setWorkerSpanAttr(span, "worker_job", job)
+	finish := func(err error) {
+		if err != nil {
+			span.SetStatus(codes.Error, "")
+		}
+		setWorkerSpanAttr(span, "duration_ms", strconv.FormatInt(time.Since(start).Milliseconds(), 10))
+		span.End()
+	}
+	return ctx, finish
+}
+
+func setWorkerSpanAttr(span trace.Span, key, value string) {
+	if attr, ok := obs.SpanAttr(key, value); ok {
+		span.SetAttributes(attr)
+	}
+}
+
+func sendTraced(ctx context.Context, sender PushSender, attempt int, token string, msg Message) (PushResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	tracer := otel.Tracer("github.com/adhupraba/teilo/server/internal/notifications")
+	ctx, span := tracer.Start(ctx, "fcm.send", trace.WithSpanKind(trace.SpanKindClient))
+	defer span.End()
+	setWorkerSpanAttr(span, "provider", "fcm")
+	setWorkerSpanAttr(span, "worker_job", workerJobOutbox)
+	if attempt < 0 {
+		attempt = 0
+	}
+	setWorkerSpanAttr(span, "attempt", strconv.Itoa(attempt))
+	result, err := sender.Send(ctx, token, msg)
+	if err != nil {
+		span.SetStatus(codes.Error, "")
+	}
+	return result, err
 }
 
 func (w *Worker) observeOutboxAge(now time.Time, rows []store.NotificationOutbox) {
@@ -418,7 +466,7 @@ func (w *Worker) deliverOutboxRow(ctx context.Context, q *store.Queries, row sto
 		if err != nil {
 			return rowOutcome{code: lastErrorInvalidPayload}
 		}
-		result, sendErr := w.sender.Send(ctx, rec.PushToken, msg)
+		result, sendErr := sendTraced(ctx, w.sender, int(row.Attempts)+1, rec.PushToken, msg)
 		if result.Unregistered {
 			if err := q.DeleteDeviceByID(ctx, rec.DeviceID); err != nil {
 				return rowOutcome{err: err}
@@ -435,10 +483,11 @@ func (w *Worker) deliverOutboxRow(ctx context.Context, q *store.Queries, row sto
 	return rowOutcome{success: true}
 }
 
-func (w *Worker) drainDeletionBatch(ctx context.Context) (int, error) {
+func (w *Worker) drainDeletionBatch(ctx context.Context) (claimed int, err error) {
+	ctx, finish := startWorkerSpan(ctx, workerJobDeletion)
+	defer func() { finish(err) }()
 	now := w.nowTime()
-	var claimed int
-	err := store.WithTx(ctx, w.pool, func(tx pgx.Tx, q *store.Queries) error {
+	err = store.WithTx(ctx, w.pool, func(tx pgx.Tx, q *store.Queries) error {
 		jobs, err := q.ClaimDeletionJobs(ctx, store.ClaimDeletionJobsParams{
 			Now:       timestamptz(now),
 			BatchSize: deletionBatchSize,

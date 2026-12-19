@@ -5,10 +5,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/adhupraba/teilo/server/internal/obs"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const defaultAdminHTTPTimeout = 10 * time.Second
@@ -53,20 +59,40 @@ func (c *AdminClient) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	tracer := otel.Tracer("github.com/adhupraba/teilo/server/internal/auth")
+	ctx, span := tracer.Start(ctx, "admin.delete_user", trace.WithSpanKind(trace.SpanKindClient))
+	defer span.End()
+	setAttr := func(key, value string) {
+		if attr, ok := obs.SpanAttr(key, value); ok {
+			span.SetAttributes(attr)
+		}
+	}
+	setAttr("provider", "admin")
+	setAttr("method", http.MethodDelete)
+	setAttr("user_id", userID.String())
+
 	endpoint := c.supabaseURL + "/auth/v1/admin/users/" + userID.String()
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, nil)
 	if err != nil {
+		span.SetStatus(codes.Error, "")
+		setAttr("error_code", "internal_error")
 		return c.safeError("build supabase admin delete request", err)
 	}
 	req.Header.Set("apikey", c.secretKey)
 	req.Header.Set("Authorization", "Bearer "+c.secretKey)
+	// Propagate W3C trace context to the Supabase Admin API without recording
+	// the secret key, URL or response body on the span.
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 
 	resp, err := c.client.Do(req)
 	if err != nil {
+		span.SetStatus(codes.Error, "")
+		setAttr("error_code", "internal_error")
 		return c.safeError("supabase admin delete user", err)
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	setAttr("status", strconv.Itoa(resp.StatusCode))
 
 	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
 		return nil
@@ -74,6 +100,7 @@ func (c *AdminClient) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	if resp.StatusCode == http.StatusNotFound {
 		return nil
 	}
+	span.SetStatus(codes.Error, "")
 	return &AdminHTTPError{Status: resp.StatusCode}
 }
 

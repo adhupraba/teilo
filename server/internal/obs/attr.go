@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"go.opentelemetry.io/otel/attribute"
 )
 
 // attrValidators is the allowlist of structured-log and span attribute keys.
@@ -95,6 +97,20 @@ func Attr(key, value string) slog.Attr {
 		return slog.String(key, "redacted")
 	}
 	return slog.String(key, value)
+}
+
+// SpanAttr validates key and value through the same allowlist as log
+// attributes and returns an OpenTelemetry attribute. The boolean is false when
+// the key or value is rejected, so callers never emit unvalidated span data.
+func SpanAttr(key, value string) (attribute.KeyValue, bool) {
+	attr := Attr(key, value)
+	if attr.Key != key || attr.Value.Kind() != slog.KindString {
+		return attribute.KeyValue{}, false
+	}
+	if attr.Value.String() == "redacted" {
+		return attribute.KeyValue{}, false
+	}
+	return attribute.String(key, attr.Value.String()), true
 }
 
 func validAttrValue(value string) bool {

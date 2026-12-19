@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/adhupraba/teilo/server/internal/auth"
 	"github.com/adhupraba/teilo/server/internal/config"
@@ -23,8 +24,8 @@ import (
 	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -138,10 +139,6 @@ func newApp(cfg config.Config, version string, opts serveOptions) (*App, error) 
 		return nil, fmt.Errorf("configure telemetry: %w", err)
 	}
 	app.telemetry = tel
-	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
-		propagation.TraceContext{},
-		propagation.Baggage{},
-	))
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
@@ -154,9 +151,7 @@ func newApp(cfg config.Config, version string, opts serveOptions) (*App, error) 
 	poolCfg.MaxConnLifetime = poolMaxConnLifetime
 	poolCfg.MaxConnIdleTime = poolMaxConnIdleTime
 	poolCfg.HealthCheckPeriod = poolHealthCheckPeriod
-	poolCfg.ConnConfig.Tracer = newSanitizingTracer(otelpgx.NewTracer(
-		otelpgx.WithDisableConnectionDetailsInAttributes(),
-	))
+	poolCfg.ConnConfig.Tracer = newSanitizingTracer(newOTelPGXTracer())
 
 	startupCtx, cancelStartup := context.WithTimeout(context.Background(), poolConnectTimeout+poolPingTimeout)
 	pool, err := pgxpool.NewWithConfig(startupCtx, poolCfg)
@@ -528,22 +523,108 @@ func (a *App) closeResources() {
 	})
 }
 
-var (
-	sqlStringLiteralRe = regexp.MustCompile(`'(?:''|[^'])*'`)
-	sqlWhitespaceRe    = regexp.MustCompile(`\s+`)
-)
+var sqlWhitespaceRe = regexp.MustCompile(`\s+`)
 
-// sanitizeSQL normalises query text for telemetry: string literals are
+// sanitizeSQL normalises query text for telemetry: PostgreSQL string literals
+// (standard, E'...' escape strings and $tag$...$tag$ dollar-quoted strings) are
 // replaced with a placeholder, whitespace is collapsed and the result is
-// bounded. Bind arguments are never included.
+// bounded without splitting UTF-8. Bind arguments are never included.
 func sanitizeSQL(sql string) string {
-	clean := sqlStringLiteralRe.ReplaceAllString(sql, "'?'")
-	clean = sqlWhitespaceRe.ReplaceAllString(strings.TrimSpace(clean), " ")
+	var b strings.Builder
+	b.Grow(len(sql))
+	for i := 0; i < len(sql); {
+		c := sql[i]
+		if c == '$' {
+			if tag, ok := dollarQuoteTag(sql[i:]); ok {
+				rest := sql[i+len(tag):]
+				if end := strings.Index(rest, tag); end >= 0 {
+					b.WriteString("'?'")
+					i += len(tag) + end + len(tag)
+					continue
+				}
+				// Unterminated dollar quote: redact the remainder.
+				b.WriteString("'?'")
+				break
+			}
+		}
+		if c == '\'' || ((c == 'E' || c == 'e') && i+1 < len(sql) && sql[i+1] == '\'' && (i == 0 || !isSQLWordChar(sql[i-1]))) {
+			escaped := c != '\''
+			if escaped {
+				i++
+			}
+			i++ // opening quote
+			for i < len(sql) {
+				if escaped && sql[i] == '\\' {
+					i += 2
+					continue
+				}
+				if sql[i] == '\'' {
+					if i+1 < len(sql) && sql[i+1] == '\'' {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+			b.WriteString("'?'")
+			continue
+		}
+		b.WriteByte(c)
+		i++
+	}
+	clean := sqlWhitespaceRe.ReplaceAllString(strings.TrimSpace(b.String()), " ")
 	const maxLen = 1024
 	if len(clean) > maxLen {
 		clean = clean[:maxLen]
+		for len(clean) > 0 && !utf8.ValidString(clean) {
+			clean = clean[:len(clean)-1]
+		}
 	}
 	return clean
+}
+
+func dollarQuoteTag(s string) (string, bool) {
+	if len(s) < 2 || s[0] != '$' {
+		return "", false
+	}
+	if s[1] == '$' {
+		return "$$", true
+	}
+	if !isSQLTagStartChar(s[1]) {
+		return "", false
+	}
+	i := 2
+	for i < len(s) && isSQLTagChar(s[i]) {
+		i++
+	}
+	if i < len(s) && s[i] == '$' {
+		return s[:i+1], true
+	}
+	return "", false
+}
+
+func isSQLWordChar(c byte) bool {
+	return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+}
+
+func isSQLTagStartChar(c byte) bool {
+	return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+func isSQLTagChar(c byte) bool {
+	return isSQLTagStartChar(c) || (c >= '0' && c <= '9')
+}
+
+func newOTelPGXTracer() *otelpgx.Tracer {
+	return otelpgx.NewTracer(
+		otelpgx.WithDisableConnectionDetailsInAttributes(),
+		// Query errors can embed row values (for example duplicate-key
+		// details). Never record raw error text on DB spans; the sanitizing
+		// tracer marks failures with an empty status description instead.
+		otelpgx.WithSpanErrorFilter(func(error) bool { return false }),
+	)
 }
 
 type sanitizingTracer struct {
@@ -558,6 +639,15 @@ func (t *sanitizingTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, 
 	data.SQL = sanitizeSQL(data.SQL)
 	data.Args = nil
 	return t.Tracer.TraceQueryStart(ctx, conn, data)
+}
+
+func (t *sanitizingTracer) TraceQueryEnd(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryEndData) {
+	t.Tracer.TraceQueryEnd(ctx, conn, data)
+	if data.Err != nil {
+		if span := trace.SpanFromContext(ctx); span.IsRecording() {
+			span.SetStatus(codes.Error, "")
+		}
+	}
 }
 
 func (t *sanitizingTracer) TraceBatchQuery(ctx context.Context, conn *pgx.Conn, data pgx.TraceBatchQueryData) {

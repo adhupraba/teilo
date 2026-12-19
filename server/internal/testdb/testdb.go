@@ -27,6 +27,14 @@ const defaultImage = "postgres:19"
 // is started for this test and torn down by t.Cleanup.
 func NewPool(t testing.TB) *pgxpool.Pool {
 	t.Helper()
+	return NewPoolWithTracer(t, nil)
+}
+
+// NewPoolWithTracer is NewPool with a pgx query tracer installed on the
+// connection config before the pool is created. It is used by instrumentation
+// tests to capture DB spans without duplicating schema setup.
+func NewPoolWithTracer(t testing.TB, tracer pgx.QueryTracer) *pgxpool.Pool {
+	t.Helper()
 
 	setupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -39,6 +47,9 @@ func NewPool(t testing.TB) *pgxpool.Pool {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		t.Fatalf("testdb: parse DSN: invalid connection string")
+	}
+	if tracer != nil {
+		cfg.ConnConfig.Tracer = tracer
 	}
 	schema := uniqueSchemaName(t)
 

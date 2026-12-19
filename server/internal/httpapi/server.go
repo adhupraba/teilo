@@ -128,19 +128,20 @@ func New(cfg config.Config, pool *pgxpool.Pool, deps Dependencies) *Server {
 }
 
 func newDefaultTelemetry(cfg config.Config) *obs.Telemetry {
-	logLevel := cfg.LogLevel
-	if logLevel == "" {
-		logLevel = "info"
+	telemetryCfg := cfg
+	if telemetryCfg.LogLevel == "" {
+		telemetryCfg.LogLevel = "info"
 	}
-	logFormat := cfg.LogFormat
-	if logFormat == "" {
-		logFormat = "json"
+	if telemetryCfg.LogFormat == "" {
+		telemetryCfg.LogFormat = "json"
 	}
-	tel, err := obs.New(config.Config{LogLevel: logLevel, LogFormat: logFormat}, "0.1.0")
+	tel, err := obs.New(telemetryCfg, "0.1.0")
 	if err == nil && tel != nil {
 		return tel
 	}
-	tel, err = obs.New(config.Config{LogLevel: "info", LogFormat: "json"}, "0.1.0")
+	telemetryCfg.LogLevel = "info"
+	telemetryCfg.LogFormat = "json"
+	tel, err = obs.New(telemetryCfg, "0.1.0")
 	if err == nil && tel != nil {
 		return tel
 	}
