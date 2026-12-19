@@ -139,7 +139,85 @@ func newLogger(format string, level slog.Level, version string, w io.Writer, bri
 		)
 		handler = fanoutHandler{handlers: []slog.Handler{base, otelHandler}}
 	}
+	handler = sanitisingHandler{inner: handler}
 	return slog.New(handler).With("service", "teilo", "version", version), nil
+}
+
+// sanitisingHandler enforces the attribute allowlist on every slog record and
+// pre-bound attribute, including raw key/value arguments that bypass obs.Attr.
+// Internal service/version metadata is permitted with bounded values.
+type sanitisingHandler struct {
+	inner slog.Handler
+}
+
+func (h sanitisingHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	return h.inner.Enabled(ctx, level)
+}
+
+func (h sanitisingHandler) Handle(ctx context.Context, record slog.Record) error {
+	sanitised := slog.NewRecord(record.Time, record.Level, record.Message, record.PC)
+	record.Attrs(func(attr slog.Attr) bool {
+		sanitised.AddAttrs(sanitiseAttr(attr))
+		return true
+	})
+	return h.inner.Handle(ctx, sanitised)
+}
+
+func (h sanitisingHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	safe := make([]slog.Attr, len(attrs))
+	for i, attr := range attrs {
+		safe[i] = sanitiseAttr(attr)
+	}
+	return sanitisingHandler{inner: h.inner.WithAttrs(safe)}
+}
+
+func (h sanitisingHandler) WithGroup(name string) slog.Handler {
+	if name == "" {
+		return h
+	}
+	if !safeGroupName(name) {
+		name = "redacted"
+	}
+	return sanitisingHandler{inner: h.inner.WithGroup(name)}
+}
+
+func sanitiseAttr(attr slog.Attr) slog.Attr {
+	attr.Value = attr.Value.Resolve()
+	if attr.Value.Kind() == slog.KindGroup {
+		if !safeGroupName(attr.Key) {
+			return slog.String("redacted", "redacted")
+		}
+		children := attr.Value.Group()
+		safe := make([]slog.Attr, len(children))
+		for i, child := range children {
+			safe[i] = sanitiseAttr(child)
+		}
+		return slog.Attr{Key: attr.Key, Value: slog.GroupValue(safe...)}
+	}
+	value := attr.Value.String()
+	switch attr.Key {
+	case "service", "version":
+		if !validAttrValue(value) {
+			return slog.String("redacted", "redacted")
+		}
+		return slog.String(attr.Key, value)
+	default:
+		return Attr(attr.Key, value)
+	}
+}
+
+func safeGroupName(name string) bool {
+	if name == "" || len(name) > 64 {
+		return false
+	}
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_', r == '.', r == '-':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // fanoutHandler writes a record to each configured handler; exporter-side

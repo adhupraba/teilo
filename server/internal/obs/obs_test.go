@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"sort"
@@ -78,6 +79,7 @@ func TestAttrAllowlist(t *testing.T) {
 		{"group_id", testGroupID},
 		{"entity_id", testEntity},
 		{"entity_type", "expense"},
+		{"entity_type", "group_member"},
 		{"error_code", "validation_error"},
 		{"provider", "fcm"},
 		{"attempt", "3"},
@@ -249,6 +251,68 @@ func TestLogsContainNoFixtureSecrets(t *testing.T) {
 	} {
 		if !strings.Contains(output, expected) {
 			t.Errorf("log output missing allowed field %s: %s", expected, output)
+		}
+	}
+}
+
+func TestRawSlogAttrsAreSanitized(t *testing.T) {
+	var buf bytes.Buffer
+	previousOutput := logOutput
+	logOutput = &buf
+	t.Cleanup(func() { logOutput = previousOutput })
+
+	tel, err := New(config.Config{LogLevel: "info", LogFormat: "json"}, "1.2.3")
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	t.Cleanup(func() { _ = tel.Shutdown(context.Background()) })
+
+	secrets := []string{
+		"alice@example.com",
+		"Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSJ9.signature",
+		"€45.00",
+		"Dinner at Time Out Market",
+		"/join/super-secret-invite-token",
+	}
+	// Raw slog key/value args bypass obs.Attr; the handler itself must enforce
+	// the allowlist.
+	tel.Logger.Error("raw request failed",
+		"email", secrets[0],
+		"token", secrets[1],
+		"amount", secrets[2],
+		"description", secrets[3],
+		"route", secrets[4],
+		"error_code", "internal_error",
+		"status", 500,
+		"user_id", testUserID,
+		"method", "POST",
+		slog.String("provider", secrets[1]),
+		slog.Int("seq", 42),
+	)
+	child := tel.Logger.With("email", secrets[0], "description", secrets[3])
+	child.Error("child logger failed", "token", secrets[1], "route", "/v1/groups/{id}")
+
+	output := buf.String()
+	for _, secret := range secrets {
+		if strings.Contains(output, secret) {
+			t.Errorf("raw slog output leaked fixture secret %q: %s", secret, output)
+		}
+	}
+	if strings.Contains(output, `"email"`) || strings.Contains(output, `"token"`) || strings.Contains(output, `"description"`) || strings.Contains(output, `"amount"`) {
+		t.Errorf("raw slog output retained disallowed attribute keys: %s", output)
+	}
+	for _, expected := range []string{
+		`"error_code":"internal_error"`,
+		`"status":"500"`,
+		`"user_id":"` + testUserID + `"`,
+		`"method":"POST"`,
+		`"seq":"42"`,
+		`"route":"/v1/groups/{id}"`,
+		`"service":"teilo"`,
+		`"version":"1.2.3"`,
+	} {
+		if !strings.Contains(output, expected) {
+			t.Errorf("raw slog output missing allowed field %s: %s", expected, output)
 		}
 	}
 }

@@ -41,8 +41,9 @@ var (
 	methods = enumSet("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
 
 	entityTypes = enumSet(
-		"group", "expense", "settlement", "comment", "member", "invite",
-		"profile", "device", "activity", "user", "notification", "change",
+		"group", "group_member", "expense", "settlement", "comment", "member",
+		"invite", "profile", "device", "activity", "user", "notification",
+		"change",
 	)
 
 	errorCodes = enumSet(
