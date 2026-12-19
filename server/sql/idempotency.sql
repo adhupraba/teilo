@@ -1,0 +1,22 @@
+-- name: GetIdempotencyKeyForUpdate :one
+SELECT *
+FROM idempotency_keys
+WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key)
+FOR UPDATE;
+
+-- name: InsertIdempotencyKey :exec
+INSERT INTO idempotency_keys (user_id, key, method, path, expires_at)
+VALUES (
+    sqlc.arg(user_id),
+    sqlc.arg(key),
+    sqlc.arg(method),
+    sqlc.arg(path),
+    sqlc.arg(expires_at)
+);
+
+-- name: FinishIdempotencyKey :exec
+UPDATE idempotency_keys
+SET status = sqlc.arg(status),
+    body = sqlc.arg(body),
+    expires_at = sqlc.arg(expires_at)
+WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key);
