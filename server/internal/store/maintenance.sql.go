@@ -7,14 +7,16 @@ package store
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const deleteExpiredIdempotencyKeys = `-- name: DeleteExpiredIdempotencyKeys :execrows
-DELETE FROM idempotency_keys WHERE expires_at < now()
+DELETE FROM idempotency_keys WHERE expires_at < $1::timestamptz
 `
 
-func (q *Queries) DeleteExpiredIdempotencyKeys(ctx context.Context) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredIdempotencyKeys)
+func (q *Queries) DeleteExpiredIdempotencyKeys(ctx context.Context, now pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredIdempotencyKeys, now)
 	if err != nil {
 		return 0, err
 	}
@@ -23,12 +25,12 @@ func (q *Queries) DeleteExpiredIdempotencyKeys(ctx context.Context) (int64, erro
 
 const deleteExpiredInvites = `-- name: DeleteExpiredInvites :execrows
 DELETE FROM group_invites
-WHERE expires_at < now() - interval '24 hours'
-   OR revoked_at < now() - interval '24 hours'
+WHERE expires_at < $1::timestamptz - interval '24 hours'
+   OR revoked_at < $1::timestamptz - interval '24 hours'
 `
 
-func (q *Queries) DeleteExpiredInvites(ctx context.Context) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredInvites)
+func (q *Queries) DeleteExpiredInvites(ctx context.Context, now pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredInvites, now)
 	if err != nil {
 		return 0, err
 	}
@@ -39,12 +41,12 @@ const hasDueDeletionJobs = `-- name: HasDueDeletionJobs :one
 SELECT EXISTS (
     SELECT 1
     FROM account_deletion_jobs
-    WHERE completed_at IS NULL AND available_at <= now()
+    WHERE completed_at IS NULL AND available_at <= $1::timestamptz
 ) AS has_due
 `
 
-func (q *Queries) HasDueDeletionJobs(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, hasDueDeletionJobs)
+func (q *Queries) HasDueDeletionJobs(ctx context.Context, now pgtype.Timestamptz) (bool, error) {
+	row := q.db.QueryRow(ctx, hasDueDeletionJobs, now)
 	var has_due bool
 	err := row.Scan(&has_due)
 	return has_due, err

@@ -619,7 +619,7 @@ func TestBaselineQueriesSmoke(t *testing.T) {
 	check(q.InsertIdempotencyKey(ctx, store.InsertIdempotencyKeyParams{
 		UserID: p1, Key: "key-expired", Method: "POST", Path: "/v1/groups", ExpiresAt: ts(-time.Hour),
 	}), "InsertIdempotencyKey expired")
-	deletedKeys, err := q.DeleteExpiredIdempotencyKeys(ctx)
+	deletedKeys, err := q.DeleteExpiredIdempotencyKeys(ctx, ts(0))
 	check(err, "DeleteExpiredIdempotencyKeys")
 	if deletedKeys != 1 {
 		t.Fatalf("DeleteExpiredIdempotencyKeys = %d, want 1", deletedKeys)
@@ -628,7 +628,7 @@ func TestBaselineQueriesSmoke(t *testing.T) {
 		ID: uuid.New(), GroupID: groupID, TokenHash: []byte{8, 8, 8, 8}, CreatedBy: p1, ExpiresAt: ts(-48 * time.Hour), MaxUses: 1,
 	})
 	check(err, "CreateInvite expired")
-	deletedInvites, err := q.DeleteExpiredInvites(ctx)
+	deletedInvites, err := q.DeleteExpiredInvites(ctx, ts(0))
 	check(err, "DeleteExpiredInvites")
 	if deletedInvites != 1 {
 		t.Fatalf("DeleteExpiredInvites = %d, want 1", deletedInvites)
@@ -636,7 +636,7 @@ func TestBaselineQueriesSmoke(t *testing.T) {
 
 	_, err = q.InsertAccountDeletionJob(ctx, p2)
 	check(err, "InsertAccountDeletionJob")
-	due, err := q.HasDueDeletionJobs(ctx)
+	due, err := q.HasDueDeletionJobs(ctx, ts(time.Minute))
 	check(err, "HasDueDeletionJobs")
 	if !due {
 		t.Fatal("HasDueDeletionJobs = false, want true")
@@ -648,7 +648,7 @@ func TestBaselineQueriesSmoke(t *testing.T) {
 	}
 	check(q.FailDeletionJob(ctx, store.FailDeletionJobParams{UserID: p2, LastError: str("retry"), AvailableAt: ts(0)}), "FailDeletionJob")
 	check(q.CompleteDeletionJob(ctx, store.CompleteDeletionJobParams{CompletedAt: ts(0), UserID: p2}), "CompleteDeletionJob")
-	due, err = q.HasDueDeletionJobs(ctx)
+	due, err = q.HasDueDeletionJobs(ctx, ts(time.Minute))
 	check(err, "HasDueDeletionJobs after complete")
 	if due {
 		t.Fatal("HasDueDeletionJobs after complete = true, want false")
