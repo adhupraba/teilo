@@ -628,7 +628,7 @@ func TestAuthAndIdempotencyHeaders(t *testing.T) {
 		assertNoSecrets(t, "unauthorized body", rec.Body.String(), testBearer, testAuthSecret)
 	}
 	// Valid bearer reaches an authenticated stub.
-	rec := doRequest(t, handler, http.MethodGet, "/v1/sync/bootstrap", "", authHeaders(""))
+	rec := doRequest(t, handler, http.MethodGet, "/v1/sync/watch", "", authHeaders(""))
 	assertProblem(t, rec, http.StatusNotImplemented, "not_implemented")
 
 	spec, err := GetSpec()

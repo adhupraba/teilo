@@ -247,14 +247,6 @@ func (s *Server) GetDocs(ctx context.Context, request GetDocsRequestObject) (Get
 
 // --- Stubs for operations implemented in later tasks. ---
 
-func (s *Server) GetGroupSnapshot(ctx context.Context, request GetGroupSnapshotRequestObject) (GetGroupSnapshotResponseObject, error) {
-	return GetGroupSnapshot501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) BootstrapSync(ctx context.Context, request BootstrapSyncRequestObject) (BootstrapSyncResponseObject, error) {
-	return BootstrapSync501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
 func (s *Server) WatchSync(ctx context.Context, request WatchSyncRequestObject) (WatchSyncResponseObject, error) {
 	return WatchSync501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }

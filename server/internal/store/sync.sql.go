@@ -236,6 +236,461 @@ func (q *Queries) InsertChangeLog(ctx context.Context, arg InsertChangeLogParams
 	return seq, err
 }
 
+const listSyncActivity = `-- name: ListSyncActivity :many
+SELECT a.id,
+       a.group_id,
+       a.type,
+       a.actor_id,
+       a.expense_id,
+       a.settlement_id,
+       a.comment_id,
+       a.payload,
+       a.created_at
+FROM activity a
+JOIN group_members me
+  ON me.group_id = a.group_id
+ AND me.user_id = $1::uuid
+ AND me.left_at IS NULL
+JOIN groups g
+  ON g.id = a.group_id
+ AND g.deleted_at IS NULL
+WHERE a.group_id = COALESCE($2::uuid, a.group_id)
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT 500
+`
+
+type ListSyncActivityParams struct {
+	CallerID uuid.UUID
+	GroupID  *uuid.UUID
+}
+
+// ListSyncActivity returns the latest 500 activity rows across visible live
+// groups (optionally one group), newest first with id DESC tie-break.
+func (q *Queries) ListSyncActivity(ctx context.Context, arg ListSyncActivityParams) ([]Activity, error) {
+	rows, err := q.db.Query(ctx, listSyncActivity, arg.CallerID, arg.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Activity{}
+	for rows.Next() {
+		var i Activity
+		if err := rows.Scan(
+			&i.ID,
+			&i.GroupID,
+			&i.Type,
+			&i.ActorID,
+			&i.ExpenseID,
+			&i.SettlementID,
+			&i.CommentID,
+			&i.Payload,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSyncComments = `-- name: ListSyncComments :many
+SELECT c.id,
+       c.group_id,
+       c.expense_id,
+       c.author_id,
+       c.body,
+       c.version,
+       c.created_at,
+       c.updated_at
+FROM comments c
+WHERE c.deleted_at IS NULL
+  AND c.group_id = COALESCE($1::uuid, c.group_id)
+  AND EXISTS (
+      SELECT 1
+      FROM group_members me
+      JOIN groups g ON g.id = me.group_id
+      WHERE me.group_id = c.group_id
+        AND me.user_id = $2::uuid
+        AND me.left_at IS NULL
+        AND g.deleted_at IS NULL
+  )
+ORDER BY c.id
+`
+
+type ListSyncCommentsParams struct {
+	GroupID  *uuid.UUID
+	CallerID uuid.UUID
+}
+
+type ListSyncCommentsRow struct {
+	ID        uuid.UUID
+	GroupID   uuid.UUID
+	ExpenseID uuid.UUID
+	AuthorID  uuid.UUID
+	Body      string
+	Version   int32
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
+// ListSyncComments returns non-deleted comments in visible live groups
+// (optionally one group).
+func (q *Queries) ListSyncComments(ctx context.Context, arg ListSyncCommentsParams) ([]ListSyncCommentsRow, error) {
+	rows, err := q.db.Query(ctx, listSyncComments, arg.GroupID, arg.CallerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSyncCommentsRow{}
+	for rows.Next() {
+		var i ListSyncCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.GroupID,
+			&i.ExpenseID,
+			&i.AuthorID,
+			&i.Body,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSyncExpenses = `-- name: ListSyncExpenses :many
+SELECT e.id,
+       e.group_id,
+       e.description,
+       e.amount_minor,
+       e.currency,
+       e.category,
+       e.expense_date,
+       e.notes,
+       e.split_mode,
+       e.created_by,
+       e.version,
+       e.created_at,
+       e.updated_at,
+       COALESCE((
+           SELECT jsonb_agg(jsonb_build_object(
+               'user_id', p.user_id,
+               'amount_minor', p.amount_minor
+           ) ORDER BY p.user_id)
+           FROM expense_payers p
+           WHERE p.expense_id = e.id
+       ), '[]'::jsonb)::jsonb AS payers,
+       COALESCE((
+           SELECT jsonb_agg(jsonb_build_object(
+               'user_id', s.user_id,
+               'amount_minor', s.amount_minor,
+               'input_value', s.input_value
+           ) ORDER BY s.user_id)
+           FROM expense_splits s
+           WHERE s.expense_id = e.id
+       ), '[]'::jsonb)::jsonb AS splits
+FROM expenses e
+WHERE e.deleted_at IS NULL
+  AND e.group_id = COALESCE($1::uuid, e.group_id)
+  AND EXISTS (
+      SELECT 1
+      FROM group_members me
+      JOIN groups g ON g.id = me.group_id
+      WHERE me.group_id = e.group_id
+        AND me.user_id = $2::uuid
+        AND me.left_at IS NULL
+        AND g.deleted_at IS NULL
+  )
+ORDER BY e.id
+`
+
+type ListSyncExpensesParams struct {
+	GroupID  *uuid.UUID
+	CallerID uuid.UUID
+}
+
+type ListSyncExpensesRow struct {
+	ID          uuid.UUID
+	GroupID     uuid.UUID
+	Description string
+	AmountMinor int64
+	Currency    string
+	Category    string
+	ExpenseDate pgtype.Date
+	Notes       *string
+	SplitMode   string
+	CreatedBy   uuid.UUID
+	Version     int32
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	Payers      []byte
+	Splits      []byte
+}
+
+// ListSyncExpenses returns non-deleted expenses in visible live groups
+// (optionally one group) with payers and splits aggregated as JSON.
+func (q *Queries) ListSyncExpenses(ctx context.Context, arg ListSyncExpensesParams) ([]ListSyncExpensesRow, error) {
+	rows, err := q.db.Query(ctx, listSyncExpenses, arg.GroupID, arg.CallerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSyncExpensesRow{}
+	for rows.Next() {
+		var i ListSyncExpensesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.GroupID,
+			&i.Description,
+			&i.AmountMinor,
+			&i.Currency,
+			&i.Category,
+			&i.ExpenseDate,
+			&i.Notes,
+			&i.SplitMode,
+			&i.CreatedBy,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Payers,
+			&i.Splits,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSyncMemberships = `-- name: ListSyncMemberships :many
+SELECT gm.group_id,
+       gm.user_id,
+       gm.role,
+       gm.muted,
+       gm.joined_at,
+       gm.left_at,
+       gm.version,
+       gm.updated_at
+FROM group_members gm
+JOIN groups g ON g.id = gm.group_id
+WHERE g.deleted_at IS NULL
+  AND gm.group_id = COALESCE($1::uuid, gm.group_id)
+  AND EXISTS (
+      SELECT 1
+      FROM group_members me
+      WHERE me.group_id = gm.group_id
+        AND me.user_id = $2::uuid
+        AND me.left_at IS NULL
+  )
+ORDER BY gm.group_id, gm.user_id
+`
+
+type ListSyncMembershipsParams struct {
+	GroupID  *uuid.UUID
+	CallerID uuid.UUID
+}
+
+// ListSyncMemberships returns every membership row (including left members
+// for history) in live groups where caller_id is an active member. When
+// group_id is provided, results are limited to that group.
+func (q *Queries) ListSyncMemberships(ctx context.Context, arg ListSyncMembershipsParams) ([]GroupMember, error) {
+	rows, err := q.db.Query(ctx, listSyncMemberships, arg.GroupID, arg.CallerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GroupMember{}
+	for rows.Next() {
+		var i GroupMember
+		if err := rows.Scan(
+			&i.GroupID,
+			&i.UserID,
+			&i.Role,
+			&i.Muted,
+			&i.JoinedAt,
+			&i.LeftAt,
+			&i.Version,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSyncProfiles = `-- name: ListSyncProfiles :many
+SELECT p.id,
+       p.display_name,
+       p.avatar_color,
+       p.locale,
+       p.version,
+       p.created_at,
+       p.updated_at
+FROM profiles p
+WHERE p.id = $1::uuid
+   OR EXISTS (
+       SELECT 1
+       FROM group_members gm
+       JOIN groups g ON g.id = gm.group_id
+       WHERE gm.user_id = p.id
+         AND g.deleted_at IS NULL
+         AND gm.group_id = COALESCE($2::uuid, gm.group_id)
+         AND EXISTS (
+             SELECT 1
+             FROM group_members me
+             WHERE me.group_id = gm.group_id
+               AND me.user_id = $1::uuid
+               AND me.left_at IS NULL
+         )
+   )
+ORDER BY p.id
+`
+
+type ListSyncProfilesParams struct {
+	CallerID uuid.UUID
+	GroupID  *uuid.UUID
+}
+
+type ListSyncProfilesRow struct {
+	ID          uuid.UUID
+	DisplayName string
+	AvatarColor int16
+	Locale      string
+	Version     int32
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+// ListSyncProfiles returns public profile projections for the caller and for
+// every user with any membership row in visible live groups (optionally one
+// group). It never selects email or notification preferences.
+func (q *Queries) ListSyncProfiles(ctx context.Context, arg ListSyncProfilesParams) ([]ListSyncProfilesRow, error) {
+	rows, err := q.db.Query(ctx, listSyncProfiles, arg.CallerID, arg.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSyncProfilesRow{}
+	for rows.Next() {
+		var i ListSyncProfilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.AvatarColor,
+			&i.Locale,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSyncSettlements = `-- name: ListSyncSettlements :many
+SELECT s.id,
+       s.group_id,
+       s.from_user_id,
+       s.to_user_id,
+       s.amount_minor,
+       s.currency,
+       s.settlement_date,
+       s.note,
+       s.created_by,
+       s.version,
+       s.created_at,
+       s.updated_at
+FROM settlements s
+WHERE s.deleted_at IS NULL
+  AND s.group_id = COALESCE($1::uuid, s.group_id)
+  AND EXISTS (
+      SELECT 1
+      FROM group_members me
+      JOIN groups g ON g.id = me.group_id
+      WHERE me.group_id = s.group_id
+        AND me.user_id = $2::uuid
+        AND me.left_at IS NULL
+        AND g.deleted_at IS NULL
+  )
+ORDER BY s.id
+`
+
+type ListSyncSettlementsParams struct {
+	GroupID  *uuid.UUID
+	CallerID uuid.UUID
+}
+
+type ListSyncSettlementsRow struct {
+	ID             uuid.UUID
+	GroupID        uuid.UUID
+	FromUserID     uuid.UUID
+	ToUserID       uuid.UUID
+	AmountMinor    int64
+	Currency       string
+	SettlementDate pgtype.Date
+	Note           *string
+	CreatedBy      uuid.UUID
+	Version        int32
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
+// ListSyncSettlements returns non-deleted settlements in visible live groups
+// (optionally one group).
+func (q *Queries) ListSyncSettlements(ctx context.Context, arg ListSyncSettlementsParams) ([]ListSyncSettlementsRow, error) {
+	rows, err := q.db.Query(ctx, listSyncSettlements, arg.GroupID, arg.CallerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSyncSettlementsRow{}
+	for rows.Next() {
+		var i ListSyncSettlementsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.GroupID,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.AmountMinor,
+			&i.Currency,
+			&i.SettlementDate,
+			&i.Note,
+			&i.CreatedBy,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVisibleChanges = `-- name: ListVisibleChanges :many
 WITH visible AS (
     SELECT cl.seq,
