@@ -23,7 +23,7 @@ owner, a verification window and a status; update the status in the same change 
 | Final font binaries, sizes and third-party licence notices for Archivo, Inter Tight and JetBrains Mono (OFL 1.1) in About | UI spec §11; theme tokens §9; spec §10.3 | App / Owner | Phase 3 assets and About screen | Planned |
 | Reverse-DNS app id — placeholder `app.teilo` (release-time decision) | Spec §10.3 | Owner / Release | Before store release (Phase 5) | Planned |
 | Hosted API domain and default `API_BASE_URL` (release-time decision) | Spec §10.3 | Owner / Ops | Before store release (Phase 5) | Planned |
-| Repository URL / Go module path — placeholder `github.com/OWNER/teilo/server` (release-time decision) | Spec §6.1, §10.3 | Owner / Repo | When the remote exists / before release | Planned |
+| Repository URL / Go module path — module path `github.com/adhupraba/teilo/server` (remote URL at release) | Spec §6.1, §10.3 | Owner / Repo | When the remote exists / before release | Decided |
 | Final fonts — chosen in the design source (Archivo, Inter Tight, JetBrains Mono); confirm final binaries/notices and keep About third-party notices in sync | Spec §10.3; UI spec §11 | Owner / App | Phase 3 | Planned |
 
 ## Related docs

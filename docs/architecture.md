@@ -22,8 +22,8 @@ teilo/
 └── .editorconfig  .gitattributes  .gitignore
 ```
 
-Go module path is the repository URL + `/server` (placeholder `github.com/OWNER/teilo/server`
-until the remote exists; tracked in the [verify register](verify-register.md)).
+Go module path is `github.com/adhupraba/teilo/server` (tracked in the
+[verify register](verify-register.md)).
 
 ## Flutter app layers (`app/`)
 

@@ -49,10 +49,11 @@ server-dev:
 	@echo "error: server-dev is not available yet; server/ arrives in Phase 2" >&2; exit 1
 
 server-test:
-	@echo "error: server-test is not available yet; server/ arrives in Phase 2" >&2; exit 1
+	cd server && $(GO) test ./...
 
 server-lint:
-	@echo "error: server-lint is not available yet; server/ arrives in Phase 2" >&2; exit 1
+	@cd server && unformatted=$$(gofmt -l .); if [ -n "$$unformatted" ]; then echo "gofmt needed for:" >&2; echo "$$unformatted" >&2; exit 1; fi
+	cd server && $(GO) vet ./...
 
 app-run:
 	@echo "error: app-run is not available yet; app/ implementation arrives in Phase 3" >&2; exit 1

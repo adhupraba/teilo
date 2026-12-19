@@ -246,8 +246,6 @@ class DeployTest(unittest.TestCase):
     def test_placeholder_targets_fail_clearly(self):
         for target in (
             "server-dev",
-            "server-test",
-            "server-lint",
             "app-run",
             "app-test",
             "app-analyze",
