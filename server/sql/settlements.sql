@@ -36,3 +36,12 @@ SET deleted_at = now(),
     updated_at = now()
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL
 RETURNING *;
+
+-- name: ListGroupNonDeletedSettlements :many
+SELECT from_user_id,
+       to_user_id,
+       amount_minor
+FROM settlements
+WHERE group_id = sqlc.arg(group_id)
+  AND deleted_at IS NULL
+ORDER BY id;

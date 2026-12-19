@@ -74,6 +74,42 @@ func (q *Queries) InsertSettlement(ctx context.Context, arg InsertSettlementPara
 	return i, err
 }
 
+const listGroupNonDeletedSettlements = `-- name: ListGroupNonDeletedSettlements :many
+SELECT from_user_id,
+       to_user_id,
+       amount_minor
+FROM settlements
+WHERE group_id = $1
+  AND deleted_at IS NULL
+ORDER BY id
+`
+
+type ListGroupNonDeletedSettlementsRow struct {
+	FromUserID  uuid.UUID
+	ToUserID    uuid.UUID
+	AmountMinor int64
+}
+
+func (q *Queries) ListGroupNonDeletedSettlements(ctx context.Context, groupID uuid.UUID) ([]ListGroupNonDeletedSettlementsRow, error) {
+	rows, err := q.db.Query(ctx, listGroupNonDeletedSettlements, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGroupNonDeletedSettlementsRow{}
+	for rows.Next() {
+		var i ListGroupNonDeletedSettlementsRow
+		if err := rows.Scan(&i.FromUserID, &i.ToUserID, &i.AmountMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const softDeleteSettlement = `-- name: SoftDeleteSettlement :one
 UPDATE settlements
 SET deleted_at = now(),

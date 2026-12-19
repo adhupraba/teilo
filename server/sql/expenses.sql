@@ -113,3 +113,26 @@ SELECT e.id,
        ), '[]'::jsonb)::jsonb AS splits
 FROM expenses e
 WHERE e.id = sqlc.arg(id);
+
+-- ListGroupExpensePayers and ListGroupExpenseSplits return the payer and split
+-- allocations of non-deleted expenses for the canonical pairwise balance
+-- calculation. Soft-deleted expenses are excluded here.
+-- name: ListGroupExpensePayers :many
+SELECT ep.expense_id,
+       ep.user_id,
+       ep.amount_minor
+FROM expense_payers ep
+JOIN expenses e ON e.id = ep.expense_id
+WHERE e.group_id = sqlc.arg(group_id)
+  AND e.deleted_at IS NULL
+ORDER BY ep.expense_id, ep.user_id;
+
+-- name: ListGroupExpenseSplits :many
+SELECT es.expense_id,
+       es.user_id,
+       es.amount_minor
+FROM expense_splits es
+JOIN expenses e ON e.id = es.expense_id
+WHERE e.group_id = sqlc.arg(group_id)
+  AND e.deleted_at IS NULL
+ORDER BY es.expense_id, es.user_id;

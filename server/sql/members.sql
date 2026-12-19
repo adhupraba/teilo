@@ -67,3 +67,55 @@ WHERE gm.group_id = sqlc.arg(group_id)
 SELECT count(*)::bigint
 FROM group_members
 WHERE group_id = sqlc.arg(group_id) AND left_at IS NULL;
+
+-- name: ShareActiveGroupWithMember :one
+SELECT EXISTS (
+    SELECT 1
+    FROM group_members actor_member
+    JOIN group_members target_member ON target_member.group_id = actor_member.group_id
+    JOIN groups g ON g.id = actor_member.group_id
+    WHERE actor_member.user_id = sqlc.arg(actor_id)
+      AND target_member.user_id = sqlc.arg(target_id)
+      AND actor_member.left_at IS NULL
+      AND target_member.left_at IS NULL
+      AND g.deleted_at IS NULL
+);
+
+-- name: ReactivateGroupMember :one
+UPDATE group_members
+SET left_at = NULL,
+    role = 'member',
+    muted = false,
+    version = version + 1,
+    updated_at = now()
+WHERE group_id = sqlc.arg(group_id)
+  AND user_id = sqlc.arg(user_id)
+  AND left_at IS NOT NULL
+RETURNING *;
+
+-- name: SetGroupMemberMuted :one
+UPDATE group_members
+SET muted = sqlc.arg(muted),
+    version = version + 1,
+    updated_at = now()
+WHERE group_id = sqlc.arg(group_id)
+  AND user_id = sqlc.arg(user_id)
+  AND left_at IS NULL
+RETURNING *;
+
+-- name: PromoteEarliestActiveMember :one
+UPDATE group_members AS target
+SET role = 'owner',
+    version = target.version + 1,
+    updated_at = now()
+WHERE target.group_id = sqlc.arg(group_id)
+  AND target.user_id = (
+      SELECT gm.user_id
+      FROM group_members gm
+      WHERE gm.group_id = sqlc.arg(group_id)
+        AND gm.left_at IS NULL
+      ORDER BY gm.joined_at ASC, gm.user_id ASC
+      LIMIT 1
+  )
+  AND target.left_at IS NULL
+RETURNING target.*;

@@ -155,6 +155,74 @@ func (q *Queries) ListActiveMemberIDs(ctx context.Context, groupID uuid.UUID) ([
 	return items, nil
 }
 
+const promoteEarliestActiveMember = `-- name: PromoteEarliestActiveMember :one
+UPDATE group_members AS target
+SET role = 'owner',
+    version = target.version + 1,
+    updated_at = now()
+WHERE target.group_id = $1
+  AND target.user_id = (
+      SELECT gm.user_id
+      FROM group_members gm
+      WHERE gm.group_id = $1
+        AND gm.left_at IS NULL
+      ORDER BY gm.joined_at ASC, gm.user_id ASC
+      LIMIT 1
+  )
+  AND target.left_at IS NULL
+RETURNING target.group_id, target.user_id, target.role, target.muted, target.joined_at, target.left_at, target.version, target.updated_at
+`
+
+func (q *Queries) PromoteEarliestActiveMember(ctx context.Context, groupID uuid.UUID) (GroupMember, error) {
+	row := q.db.QueryRow(ctx, promoteEarliestActiveMember, groupID)
+	var i GroupMember
+	err := row.Scan(
+		&i.GroupID,
+		&i.UserID,
+		&i.Role,
+		&i.Muted,
+		&i.JoinedAt,
+		&i.LeftAt,
+		&i.Version,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const reactivateGroupMember = `-- name: ReactivateGroupMember :one
+UPDATE group_members
+SET left_at = NULL,
+    role = 'member',
+    muted = false,
+    version = version + 1,
+    updated_at = now()
+WHERE group_id = $1
+  AND user_id = $2
+  AND left_at IS NOT NULL
+RETURNING group_id, user_id, role, muted, joined_at, left_at, version, updated_at
+`
+
+type ReactivateGroupMemberParams struct {
+	GroupID uuid.UUID
+	UserID  uuid.UUID
+}
+
+func (q *Queries) ReactivateGroupMember(ctx context.Context, arg ReactivateGroupMemberParams) (GroupMember, error) {
+	row := q.db.QueryRow(ctx, reactivateGroupMember, arg.GroupID, arg.UserID)
+	var i GroupMember
+	err := row.Scan(
+		&i.GroupID,
+		&i.UserID,
+		&i.Role,
+		&i.Muted,
+		&i.JoinedAt,
+		&i.LeftAt,
+		&i.Version,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const setActiveGroupMembersLeftAt = `-- name: SetActiveGroupMembersLeftAt :many
 UPDATE group_members
 SET left_at = now(),
@@ -224,6 +292,65 @@ func (q *Queries) SetGroupMemberLeftAt(ctx context.Context, arg SetGroupMemberLe
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const setGroupMemberMuted = `-- name: SetGroupMemberMuted :one
+UPDATE group_members
+SET muted = $1,
+    version = version + 1,
+    updated_at = now()
+WHERE group_id = $2
+  AND user_id = $3
+  AND left_at IS NULL
+RETURNING group_id, user_id, role, muted, joined_at, left_at, version, updated_at
+`
+
+type SetGroupMemberMutedParams struct {
+	Muted   bool
+	GroupID uuid.UUID
+	UserID  uuid.UUID
+}
+
+func (q *Queries) SetGroupMemberMuted(ctx context.Context, arg SetGroupMemberMutedParams) (GroupMember, error) {
+	row := q.db.QueryRow(ctx, setGroupMemberMuted, arg.Muted, arg.GroupID, arg.UserID)
+	var i GroupMember
+	err := row.Scan(
+		&i.GroupID,
+		&i.UserID,
+		&i.Role,
+		&i.Muted,
+		&i.JoinedAt,
+		&i.LeftAt,
+		&i.Version,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const shareActiveGroupWithMember = `-- name: ShareActiveGroupWithMember :one
+SELECT EXISTS (
+    SELECT 1
+    FROM group_members actor_member
+    JOIN group_members target_member ON target_member.group_id = actor_member.group_id
+    JOIN groups g ON g.id = actor_member.group_id
+    WHERE actor_member.user_id = $1
+      AND target_member.user_id = $2
+      AND actor_member.left_at IS NULL
+      AND target_member.left_at IS NULL
+      AND g.deleted_at IS NULL
+)
+`
+
+type ShareActiveGroupWithMemberParams struct {
+	ActorID  uuid.UUID
+	TargetID uuid.UUID
+}
+
+func (q *Queries) ShareActiveGroupWithMember(ctx context.Context, arg ShareActiveGroupWithMemberParams) (bool, error) {
+	row := q.db.QueryRow(ctx, shareActiveGroupWithMember, arg.ActorID, arg.TargetID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const updateGroupMember = `-- name: UpdateGroupMember :one

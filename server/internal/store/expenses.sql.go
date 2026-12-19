@@ -157,6 +157,77 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) (E
 	return i, err
 }
 
+const listGroupExpensePayers = `-- name: ListGroupExpensePayers :many
+SELECT ep.expense_id,
+       ep.user_id,
+       ep.amount_minor
+FROM expense_payers ep
+JOIN expenses e ON e.id = ep.expense_id
+WHERE e.group_id = $1
+  AND e.deleted_at IS NULL
+ORDER BY ep.expense_id, ep.user_id
+`
+
+// ListGroupExpensePayers and ListGroupExpenseSplits return the payer and split
+// allocations of non-deleted expenses for the canonical pairwise balance
+// calculation. Soft-deleted expenses are excluded here.
+func (q *Queries) ListGroupExpensePayers(ctx context.Context, groupID uuid.UUID) ([]ExpensePayer, error) {
+	rows, err := q.db.Query(ctx, listGroupExpensePayers, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExpensePayer{}
+	for rows.Next() {
+		var i ExpensePayer
+		if err := rows.Scan(&i.ExpenseID, &i.UserID, &i.AmountMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGroupExpenseSplits = `-- name: ListGroupExpenseSplits :many
+SELECT es.expense_id,
+       es.user_id,
+       es.amount_minor
+FROM expense_splits es
+JOIN expenses e ON e.id = es.expense_id
+WHERE e.group_id = $1
+  AND e.deleted_at IS NULL
+ORDER BY es.expense_id, es.user_id
+`
+
+type ListGroupExpenseSplitsRow struct {
+	ExpenseID   uuid.UUID
+	UserID      uuid.UUID
+	AmountMinor int64
+}
+
+func (q *Queries) ListGroupExpenseSplits(ctx context.Context, groupID uuid.UUID) ([]ListGroupExpenseSplitsRow, error) {
+	rows, err := q.db.Query(ctx, listGroupExpenseSplits, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGroupExpenseSplitsRow{}
+	for rows.Next() {
+		var i ListGroupExpenseSplitsRow
+		if err := rows.Scan(&i.ExpenseID, &i.UserID, &i.AmountMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const replaceExpensePayers = `-- name: ReplaceExpensePayers :exec
 WITH removed AS (
     DELETE FROM expense_payers WHERE expense_id = $1
