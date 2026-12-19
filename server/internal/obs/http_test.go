@@ -201,8 +201,10 @@ func TestHTTPMiddlewareSanitizesRawFormatterAndDefaultFallback(t *testing.T) {
 		}
 	}
 
-	// Default fallback maps secret-bearing paths to their templates.
+	// Default fallback maps secret-bearing paths to their templates and only
+	// allows an explicit whitelist of static routes; everything else is unknown.
 	defaultHandler := tel.HTTPMiddleware(next, nil)
+	longToken := strings.Repeat("tokensegment", 2)
 	for _, tc := range []struct {
 		path string
 		want string
@@ -210,7 +212,11 @@ func TestHTTPMiddlewareSanitizesRawFormatterAndDefaultFallback(t *testing.T) {
 		{"/join/" + secret, "GET /join/{token}"},
 		{"/v1/invites/" + secret, "GET /v1/invites/{token}"},
 		{"/v1/invites/" + secret + "/accept", "GET /v1/invites/{token}/accept"},
+		{"/healthz", "GET /healthz"},
 		{"/v1/groups/123456", "GET /unknown"},
+		{"/v1/expenses/secret-value", "GET /unknown"},
+		{"/anything/mytoken", "GET /unknown"},
+		{"/v1/expenses/" + longToken, "GET /unknown"},
 	} {
 		before := len(exporter.GetSpans())
 		req := httptest.NewRequest(http.MethodGet, "http://example.com"+tc.path+"?q="+secret, nil)
@@ -224,8 +230,11 @@ func TestHTTPMiddlewareSanitizesRawFormatterAndDefaultFallback(t *testing.T) {
 			t.Fatalf("fallback span name for %s = %q, want %q", tc.path, got, tc.want)
 		}
 	}
-	if strings.Contains(logBuf.String(), secret) {
-		t.Fatalf("fallback access log leaked raw path/query secret: %s", logBuf.String())
+	fallbackLogs := logBuf.String()
+	for _, leaked := range []string{secret, "secret-value", "mytoken", longToken, "/v1/expenses/", "/anything/"} {
+		if strings.Contains(fallbackLogs, leaked) {
+			t.Fatalf("fallback access log leaked raw path segment %q: %s", leaked, fallbackLogs)
+		}
 	}
 }
 
@@ -235,7 +244,7 @@ func TestHTTPMiddlewareLogsPanicAs500WithoutPanicValue(t *testing.T) {
 	secret := "panic-secret-alice@example.com"
 	panicHandler := tel.HTTPMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		panic("boom " + secret)
-	}), func(r *http.Request) string { return "/boom" })
+	}), func(r *http.Request) string { return "/healthz" })
 
 	outer := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -257,8 +266,8 @@ func TestHTTPMiddlewareLogsPanicAs500WithoutPanicValue(t *testing.T) {
 		t.Fatalf("panic log did not record status 500: %s", logBuf.String())
 	}
 	spans := exporter.GetSpans()
-	if len(spans) != 1 || spans[0].Name != "GET /boom" {
-		t.Fatalf("panic spans = %+v, want GET /boom", spans)
+	if len(spans) != 1 || spans[0].Name != "GET /healthz" {
+		t.Fatalf("panic spans = %+v, want GET /healthz", spans)
 	}
 	statusVal := ""
 	for _, attr := range spans[0].Attributes {

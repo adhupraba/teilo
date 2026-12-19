@@ -180,6 +180,25 @@ func (s *statusRecorder) Unwrap() http.ResponseWriter {
 	return s.ResponseWriter
 }
 
+var staticRouteWhitelist = map[string]struct{}{
+	"/healthz":          {},
+	"/readyz":           {},
+	"/metrics":          {},
+	"/v1/config":        {},
+	"/docs":             {},
+	"/api/openapi.yaml": {},
+	"/.well-known/apple-app-site-association": {},
+	"/.well-known/assetlinks.json":            {},
+	"/v1/me":                                  {},
+	"/v1/groups":                              {},
+	"/v1/expenses":                            {},
+	"/v1/settlements":                         {},
+	"/v1/sync":                                {},
+	"/v1/sync/bootstrap":                      {},
+	"/v1/sync/watch":                          {},
+	"/v1/activity":                            {},
+}
+
 func safeRoute(route string) string {
 	route = strings.TrimSpace(route)
 	if idx := strings.IndexByte(route, ' '); idx > 0 {
@@ -188,12 +207,21 @@ func safeRoute(route string) string {
 	if route == "" {
 		return "/unknown"
 	}
-	return RouteLabel(route)
+	// Accept validated templated routes (for example /v1/groups/{id}) and the
+	// explicit static-route whitelist only. Concrete raw paths are rejected.
+	if strings.Contains(route, "{") {
+		return RouteLabel(route)
+	}
+	if _, ok := staticRouteWhitelist[route]; ok && RouteLabel(route) == route {
+		return route
+	}
+	return "/unknown"
 }
 
 // routeFromPattern converts a concrete URL path into a bounded safe fallback
-// route template. Secret-bearing paths become their templates and every unknown
-// path collapses to /unknown so raw paths never leak into telemetry.
+// route template. Secret-bearing paths become their templates, explicit static
+// routes keep their name, and every unknown path collapses to /unknown so raw
+// paths or segments never leak into telemetry.
 func routeFromPattern(path string) string {
 	switch {
 	case strings.HasPrefix(path, "/join/") && len(strings.Split(path, "/")) == 3:
@@ -207,13 +235,10 @@ func routeFromPattern(path string) string {
 		case len(parts) == 2 && parts[0] != "" && parts[1] == "accept":
 			return "/v1/invites/{token}/accept"
 		}
+		return "/unknown"
 	}
-	if RouteLabel(path) == path {
-		// A concrete path is not a route template; only return it when it is
-		// already a safe static route with no parameters.
-		if !strings.Contains(path, "/{") {
-			return path
-		}
+	if _, ok := staticRouteWhitelist[path]; ok {
+		return safeRoute(path)
 	}
 	return "/unknown"
 }

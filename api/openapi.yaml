@@ -1893,17 +1893,67 @@ components:
           type: string
           format: date-time
     GroupWithMemberships:
-      allOf:
-        - $ref: '#/components/schemas/Group'
-        - type: object
-          additionalProperties: false
-          required:
-            - memberships
-          properties:
-            memberships:
-              type: array
-              items:
-                $ref: '#/components/schemas/GroupMember'
+      type: object
+      additionalProperties: false
+      description: A group together with all of its membership rows, including left members for history.
+      required:
+        - id
+        - name
+        - currency
+        - icon
+        - color
+        - simplify_debts
+        - created_by
+        - version
+        - created_at
+        - updated_at
+        - memberships
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: EUR
+        icon:
+          type: string
+          enum:
+            - ''
+            - plane
+            - home
+            - food
+            - gift
+            - mountain
+            - briefcase
+            - heart
+            - sparkles
+        color:
+          type: integer
+          minimum: 0
+          maximum: 4
+        simplify_debts:
+          type: boolean
+        created_by:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupMember'
     ExpensePayer:
       type: object
       additionalProperties: false

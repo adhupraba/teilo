@@ -303,6 +303,162 @@ func TestOpenAPIContract(t *testing.T) {
 	}
 }
 
+func TestResponseSchemaInstancesValidate(t *testing.T) {
+	spec, err := GetSpec()
+	if err != nil {
+		t.Fatalf("GetSpec() error = %v", err)
+	}
+	const ts = "2026-12-19T12:00:00Z"
+	prefs := map[string]any{
+		"expense_added": true, "expense_updated": true, "expense_deleted": true,
+		"settlement_recorded": true, "comment_added": true, "member_joined": true,
+	}
+	publicProfile := map[string]any{
+		"id": testUUIDv7Alt, "display_name": "Bob", "avatar_color": 1, "locale": "en",
+		"version": 1, "created_at": ts, "updated_at": ts,
+	}
+	profile := map[string]any{
+		"id": testUUIDv7, "email": "alice@example.com", "display_name": "Alice",
+		"avatar_color": 0, "locale": "en", "notification_prefs": prefs,
+		"version": 1, "created_at": ts, "updated_at": ts,
+	}
+	membership := map[string]any{
+		"group_id": testUUIDv7Alt, "user_id": testUUIDv7, "role": "owner", "muted": false,
+		"joined_at": ts, "left_at": nil, "version": 1, "updated_at": ts,
+	}
+	group := map[string]any{
+		"id": testUUIDv7Alt, "name": "Trip", "currency": "EUR", "icon": "",
+		"color": 2, "simplify_debts": true, "created_by": testUUIDv7,
+		"version": 1, "created_at": ts, "updated_at": ts,
+	}
+	groupWithMemberships := make(map[string]any, len(group)+1)
+	for k, v := range group {
+		groupWithMemberships[k] = v
+	}
+	groupWithMemberships["memberships"] = []any{membership}
+	payer := map[string]any{"user_id": testUUIDv7, "amount_minor": 4500}
+	split := map[string]any{"user_id": testUUIDv7, "amount_minor": 4500, "input_value": nil}
+	expense := map[string]any{
+		"id": testUUIDv7, "group_id": testUUIDv7Alt, "description": "Dinner",
+		"amount_minor": 4500, "currency": "EUR", "category": "food_drink",
+		"expense_date": "2026-12-19", "notes": nil, "split_mode": "equal",
+		"created_by": testUUIDv7, "version": 1, "created_at": ts, "updated_at": ts,
+		"payers": []any{payer}, "splits": []any{split},
+	}
+	settlement := map[string]any{
+		"id": testUUIDv7, "group_id": testUUIDv7Alt, "from_user_id": testUUIDv7Alt,
+		"to_user_id": testUUIDv7, "amount_minor": 1200, "currency": "EUR",
+		"settlement_date": "2026-12-19", "note": nil, "created_by": testUUIDv7Alt,
+		"version": 1, "created_at": ts, "updated_at": ts,
+	}
+	comment := map[string]any{
+		"id": testUUIDv7, "group_id": testUUIDv7Alt, "expense_id": testUUIDv7,
+		"author_id": testUUIDv7Alt, "body": "Thanks", "version": 1,
+		"created_at": ts, "updated_at": ts,
+	}
+	activity := map[string]any{
+		"id": testUUIDv7, "group_id": testUUIDv7Alt, "type": "expense_added",
+		"actor_id": testUUIDv7, "expense_id": testUUIDv7, "settlement_id": nil,
+		"comment_id": nil, "payload": map[string]any{"description": "Dinner"},
+		"created_at": ts,
+	}
+	inviteItem := map[string]any{
+		"id": testUUIDv7, "expires_at": ts, "max_uses": 10, "uses": 0, "created_at": ts,
+	}
+	change := map[string]any{
+		"seq": 1, "type": "expense", "id": testUUIDv7, "group_id": testUUIDv7Alt,
+		"op": "upsert", "version": 1, "data": map[string]any{"id": testUUIDv7},
+	}
+	config := map[string]any{
+		"api_version": "v1",
+		"auth": map[string]any{
+			"provider": "supabase", "url": "https://auth.example.com",
+			"publishable_key": "sb_publishable_placeholder",
+		},
+		"limits": map[string]any{
+			"max_group_members": 64, "max_name_length": 80, "max_description_length": 200,
+			"max_notes_length": 2000, "max_comment_length": 2000,
+			"max_settlement_note_length": 200, "max_expense_amount_minor": 999999999999,
+			"invite_default_expiry_days": 7, "invite_max_uses": 10,
+		},
+	}
+	cases := []struct {
+		name     string
+		instance any
+	}{
+		{"HealthStatus", map[string]any{"status": "ok"}},
+		{"ReadyStatus", map[string]any{"status": "ready"}},
+		{"Problem", map[string]any{"type": "https://teilo.app/problems/validation_error", "title": "Bad Request", "status": 400, "code": "validation_error"}},
+		{"Config", config},
+		{"NotificationPrefs", prefs},
+		{"Profile", profile},
+		{"PublicProfile", publicProfile},
+		{"Group", group},
+		{"GroupMember", membership},
+		{"GroupWithMemberships", groupWithMemberships},
+		{"ExpensePayer", payer},
+		{"ExpenseSplit", split},
+		{"Expense", expense},
+		{"Settlement", settlement},
+		{"Comment", comment},
+		{"Activity", activity},
+		{"Device", map[string]any{
+			"id": testUUIDv7, "user_id": testUUIDv7, "platform": "android",
+			"push_token": "push-token", "created_at": ts, "updated_at": ts,
+		}},
+		{"DeletedEntity", map[string]any{"id": testUUIDv7, "deleted": true, "version": 2}},
+		{"InvitePreview", map[string]any{
+			"group_id": testUUIDv7Alt, "group_name": "Trip", "inviter": publicProfile,
+			"members": []any{publicProfile}, "member_count": 2, "currency": "EUR",
+		}},
+		{"InviteListResponse", map[string]any{"invites": []any{inviteItem}}},
+		{"InviteCreateResponse", map[string]any{
+			"id": testUUIDv7, "token": "token-value", "url": "https://teilo.example.com/join/token-value",
+			"expires_at": ts, "max_uses": 10, "uses": 0,
+		}},
+		{"InviteAcceptResponse", map[string]any{"group_id": testUUIDv7Alt, "membership": membership}},
+		{"SyncChange", change},
+		{"SyncPullResponse", map[string]any{"cursor": 1, "has_more": false, "changes": []any{change}}},
+		{"BootstrapResponse", map[string]any{
+			"cursor": 1, "me": profile, "groups": []any{groupWithMemberships},
+			"profiles": []any{publicProfile}, "expenses": []any{expense},
+			"settlements": []any{settlement}, "comments": []any{comment},
+			"activity": []any{activity},
+		}},
+		{"SnapshotResponse", map[string]any{
+			"cursor": 1, "group": groupWithMemberships, "profiles": []any{publicProfile},
+			"expenses": []any{expense}, "settlements": []any{settlement},
+			"comments": []any{comment}, "activity": []any{activity},
+		}},
+		{"ActivityListResponse", map[string]any{"items": []any{activity}, "next_before": nil}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ref := spec.Components.Schemas[tc.name]
+			if ref == nil || ref.Value == nil {
+				t.Fatalf("missing schema %s", tc.name)
+			}
+			if err := ref.Value.VisitJSON(tc.instance, openapi3.EnableJSONSchema2020()); err != nil {
+				t.Fatalf("%s instance failed schema validation: %v", tc.name, err)
+			}
+		})
+	}
+
+	// GroupWithMemberships must still reject unknown fields and missing memberships.
+	ref := spec.Components.Schemas["GroupWithMemberships"]
+	if err := ref.Value.VisitJSON(map[string]any{"id": testUUIDv7Alt}, openapi3.EnableJSONSchema2020()); err == nil {
+		t.Fatal("GroupWithMemberships accepted missing required fields")
+	}
+	badGroup := make(map[string]any, len(groupWithMemberships)+1)
+	for k, v := range groupWithMemberships {
+		badGroup[k] = v
+	}
+	badGroup["unexpected"] = true
+	if err := ref.Value.VisitJSON(badGroup, openapi3.EnableJSONSchema2020()); err == nil {
+		t.Fatal("GroupWithMemberships accepted an unknown field")
+	}
+}
+
 func TestPublicEndpointsDocsAndAssociationFiles(t *testing.T) {
 	cfg := testConfig()
 	api := newTestAPI(t, cfg, nil, Hooks{})
