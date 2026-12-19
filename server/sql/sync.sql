@@ -1,3 +1,9 @@
+-- AcquireChangeLogLock serializes change-producing transactions so
+-- change_log.seq allocation order matches commit order. The argument is
+-- 0x7465696c6f ("teilo" in hex).
+-- name: AcquireChangeLogLock :exec
+SELECT pg_advisory_xact_lock(499917614191);
+
 -- name: InsertChangeLog :one
 INSERT INTO change_log (
     group_id, entity_type, entity_id, op, entity_version, actor_id

@@ -3,11 +3,15 @@ info:
   title: Teilo API
   version: 1.0.0
   description: |
-    Teilo v0 API contract. This initial version covers the public health and
-    client-configuration endpoints. The full endpoint surface is expanded in Phase 2.
+    Teilo `/v1` API contract. All requests and responses are UTF-8 JSON unless a
+    different media type is declared. Timestamps are RFC 3339 UTC, dates use
+    `YYYY-MM-DD`, ids are UUIDv7 strings and money amounts are integer minor
+    units in `amount_minor`. Every mutation requires an `Idempotency-Key` UUIDv7
+    header. Errors use RFC 9457 `application/problem+json` with a stable `code`
+    and never contain resource fields or other private data.
 servers:
-  - url: http://localhost:8080
-    description: Local development server
+  - url: /
+    description: Current server origin
 security:
   - bearerAuth: []
 tags:
@@ -15,6 +19,24 @@ tags:
     description: Liveness and readiness probes.
   - name: Config
     description: Public client configuration.
+  - name: Docs
+    description: OpenAPI contract and static documentation.
+  - name: Public
+    description: Public association files and invite fallback.
+  - name: Accounts
+    description: Profile and device management.
+  - name: Groups
+    description: Groups, memberships and invites.
+  - name: Expenses
+    description: Expenses, payers and splits.
+  - name: Settlements
+    description: Recorded payments between members.
+  - name: Comments
+    description: Expense comments.
+  - name: Sync
+    description: Cursor sync, bootstrap, snapshots and SSE wake-ups.
+  - name: Activity
+    description: Older activity history.
 paths:
   /healthz:
     get:
@@ -30,15 +52,9 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - status
-                properties:
-                  status:
-                    type: string
-                    const: ok
-              example:
-                status: ok
+                $ref: '#/components/schemas/HealthStatus'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /readyz:
     get:
       operationId: getReadyz
@@ -53,33 +69,31 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - status
-                properties:
-                  status:
-                    type: string
-                    const: ready
-              example:
-                status: ready
+                $ref: '#/components/schemas/ReadyStatus'
         '503':
-          description: Server is not ready (for example, the database ping failed).
+          $ref: '#/components/responses/ServiceUnavailable'
+  /metrics:
+    get:
+      operationId: getMetrics
+      summary: Prometheus metrics
+      description: Exposes always-on in-process Prometheus metrics. No telemetry leaves the process unless optional OTLP export is configured.
+      tags:
+        - Health
+      security: []
+      responses:
+        '200':
+          description: Prometheus text exposition format.
           content:
-            application/problem+json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                type: about:blank
-                title: Service Unavailable
-                status: 503
-                code: service_unavailable
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/config:
     get:
       operationId: getConfig
       summary: Public client configuration
-      description: |
-        Returns client-safe configuration and server limits. Used by the app to
-        discover the Supabase project and defaults for a self-hosted server.
+      description: Returns client-safe configuration and server limits. Used by the app to discover the Supabase project and defaults for a self-hosted server.
       tags:
         - Config
       security: []
@@ -91,16 +105,1290 @@ paths:
               schema:
                 $ref: '#/components/schemas/Config'
         '429':
-          description: Rate limit exceeded.
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /.well-known/apple-app-site-association:
+    get:
+      operationId: getAppleAppSiteAssociation
+      summary: Apple App Site Association
+      description: Universal Link association file when iOS association values are configured; otherwise 404.
+      tags:
+        - Public
+      security: []
+      responses:
+        '200':
+          description: Apple App Site Association JSON document.
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                type: about:blank
-                title: Too Many Requests
-                status: 429
-                code: rate_limited
+                type: object
+                additionalProperties: true
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /.well-known/assetlinks.json:
+    get:
+      operationId: getAssetLinks
+      summary: Android Digital Asset Links
+      description: Android App Links association file when Android association values are configured; otherwise 404.
+      tags:
+        - Public
+      security: []
+      responses:
+        '200':
+          description: Android Digital Asset Links JSON array.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /join/{token}:
+    get:
+      operationId: getJoinFallback
+      summary: Invite link fallback page
+      description: Static, generic HTML page asking the visitor to open the invite in the Teilo app. It never reflects the token or any group data.
+      tags:
+        - Public
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: Invite token. Never reflected in the response or logged.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+      responses:
+        '200':
+          description: Generic fallback HTML page.
+          content:
+            text/html:
+              schema:
+                type: string
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/openapi.yaml:
+    get:
+      operationId: getOpenAPISpec
+      summary: OpenAPI contract
+      description: Serves the embedded OpenAPI 3.1 contract.
+      tags:
+        - Docs
+      security: []
+      responses:
+        '200':
+          description: Embedded OpenAPI specification as YAML.
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /docs:
+    get:
+      operationId: getDocs
+      summary: Static API documentation
+      description: Static HTML page listing the API endpoints. It has no external assets or scripts.
+      tags:
+        - Docs
+      security: []
+      responses:
+        '200':
+          description: Static API documentation HTML page.
+          content:
+            text/html:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: Get own profile
+      description: Returns the caller's own profile including email and notification preferences.
+      tags:
+        - Accounts
+      responses:
+        '200':
+          description: Caller's profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    patch:
+      operationId: updateMe
+      summary: Update own profile
+      description: Full replacement of editable profile fields with a version check.
+      tags:
+        - Accounts
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMeRequest'
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    delete:
+      operationId: deleteMe
+      summary: Delete own account
+      description: Anonymises the profile, removes devices and schedules Supabase identity deletion.
+      tags:
+        - Accounts
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Account deletion accepted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/devices/{installationId}:
+    put:
+      operationId: putDevice
+      summary: Register a device
+      description: Registers or reassigns a device installation for push notifications.
+      tags:
+        - Accounts
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          description: Device installation id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDeviceRequest'
+      responses:
+        '200':
+          description: Registered device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    delete:
+      operationId: deleteDevice
+      summary: Unregister a device
+      description: Removes a device owned by the caller. Absent devices are a no-op.
+      tags:
+        - Accounts
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          description: Device installation id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Device removed or absent.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/groups:
+    post:
+      operationId: createGroup
+      summary: Create a group
+      description: Creates a group with the caller as owner.
+      tags:
+        - Groups
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGroupRequest'
+      responses:
+        '201':
+          description: Created group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/groups/{id}:
+    patch:
+      operationId: updateGroup
+      summary: Update group settings
+      description: Full replacement of editable group settings with a version check.
+      tags:
+        - Groups
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGroupRequest'
+      responses:
+        '200':
+          description: Updated group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    delete:
+      operationId: deleteGroup
+      summary: Delete an empty group
+      description: Owner-only soft delete of a group that has no expense or settlement rows.
+      tags:
+        - Groups
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+        - name: base_version
+          in: query
+          required: true
+          description: Expected current version.
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Deleted group tombstone.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedEntity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/groups/{id}/members:
+    post:
+      operationId: addGroupMember
+      summary: Add a known connection to a group
+      description: Adds someone who already shares another active group with the caller.
+      tags:
+        - Groups
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddGroupMemberRequest'
+      responses:
+        '201':
+          description: Added or reactivated membership.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/groups/{id}/members/{userId}:
+    delete:
+      operationId: removeGroupMember
+      summary: Remove a member or leave a group
+      description: Leaves or removes a zero-balance member. Removing another member requires the owner role.
+      tags:
+        - Groups
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          description: Member user id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Deleted membership tombstone.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedEntity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/groups/{id}/members/me:
+    patch:
+      operationId: updateMyMembership
+      summary: Update own mute flag
+      description: Sets whether the caller mutes notifications for the group.
+      tags:
+        - Groups
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMyMembershipRequest'
+      responses:
+        '200':
+          description: Updated membership.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/groups/{id}/invites:
+    get:
+      operationId: listInvites
+      summary: List group invite metadata
+      description: Lists non-revoked invite metadata for an active member. Never returns tokens, hashes or URLs.
+      tags:
+        - Groups
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Invite metadata list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    post:
+      operationId: createInvite
+      summary: Create an invite link
+      description: Creates a multi-use invite link. The plaintext token and URL are returned only once.
+      tags:
+        - Groups
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteCreateRequest'
+      responses:
+        '201':
+          description: Created invite including one-time token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteCreateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/groups/{id}/invites/{inviteId}:
+    delete:
+      operationId: revokeInvite
+      summary: Revoke an invite link
+      description: Revokes an invite owned by the group. Revoking twice is a no-op.
+      tags:
+        - Groups
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+        - name: inviteId
+          in: path
+          required: true
+          description: Invite id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Invite revoked.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/invites/{token}:
+    get:
+      operationId: previewInvite
+      summary: Preview an invite
+      description: Returns public group and member preview data for an invite. The invite token is never logged or reflected in errors.
+      tags:
+        - Groups
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: Invite token. Never logged.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+      responses:
+        '200':
+          description: Invite preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitePreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/invites/{token}/accept:
+    post:
+      operationId: acceptInvite
+      summary: Accept an invite
+      description: Joins the caller to the invite's group if the invite is valid and the group is below its member limit.
+      tags:
+        - Groups
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: Invite token. Never logged.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Accepted invite membership.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteAcceptResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/expenses:
+    post:
+      operationId: createExpense
+      summary: Create an expense
+      description: Creates an expense with payers and splits. The server validates the canonical split allocation.
+      tags:
+        - Expenses
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExpenseRequest'
+      responses:
+        '201':
+          description: Created expense.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/expenses/{id}:
+    patch:
+      operationId: updateExpense
+      summary: Update an expense
+      description: Full replacement of an expense with a version check. Payers and splits are replaced together.
+      tags:
+        - Expenses
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExpenseRequest'
+      responses:
+        '200':
+          description: Updated expense.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    delete:
+      operationId: deleteExpense
+      summary: Delete an expense
+      description: Soft deletes an expense with a version check.
+      tags:
+        - Expenses
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense id.
+          schema:
+            type: string
+            format: uuid
+        - name: base_version
+          in: query
+          required: true
+          description: Expected current version.
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Deleted expense tombstone.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedEntity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/settlements:
+    post:
+      operationId: createSettlement
+      summary: Record a settlement
+      description: Records a payment from one active group member to another.
+      tags:
+        - Settlements
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSettlementRequest'
+      responses:
+        '201':
+          description: Created settlement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/settlements/{id}:
+    patch:
+      operationId: updateSettlement
+      summary: Update a settlement
+      description: Full replacement of a settlement with a version check.
+      tags:
+        - Settlements
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Settlement id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSettlementRequest'
+      responses:
+        '200':
+          description: Updated settlement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    delete:
+      operationId: deleteSettlement
+      summary: Delete a settlement
+      description: Soft deletes a settlement with a version check.
+      tags:
+        - Settlements
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Settlement id.
+          schema:
+            type: string
+            format: uuid
+        - name: base_version
+          in: query
+          required: true
+          description: Expected current version.
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Deleted settlement tombstone.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedEntity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/expenses/{id}/comments:
+    post:
+      operationId: createComment
+      summary: Comment on an expense
+      description: Adds a plain-text comment to a non-deleted expense in a group where the caller is an active member.
+      tags:
+        - Comments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommentRequest'
+      responses:
+        '201':
+          description: Created comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/comments/{id}:
+    patch:
+      operationId: updateComment
+      summary: Edit own comment
+      description: Author-only full replacement of a comment body with a version check.
+      tags:
+        - Comments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Comment id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCommentRequest'
+      responses:
+        '200':
+          description: Updated comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    delete:
+      operationId: deleteComment
+      summary: Delete own comment
+      description: Author-only soft delete of a comment with a version check.
+      tags:
+        - Comments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Comment id.
+          schema:
+            type: string
+            format: uuid
+        - name: base_version
+          in: query
+          required: true
+          description: Expected current version.
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Deleted comment tombstone.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedEntity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/sync:
+    get:
+      operationId: pullSync
+      summary: Pull changes since a cursor
+      description: Returns coalesced visible change-log rows after the cursor, ordered by sequence.
+      tags:
+        - Sync
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Highest applied change-log sequence; defaults to 0.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of coalesced changes to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 500
+      responses:
+        '200':
+          description: Change batch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncPullResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/sync/bootstrap:
+    get:
+      operationId: bootstrapSync
+      summary: Full bootstrap snapshot
+      description: Returns a consistent snapshot of the caller's groups and synced entities at one cursor.
+      tags:
+        - Sync
+      responses:
+        '200':
+          description: Bootstrap snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BootstrapResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/groups/{id}/snapshot:
+    get:
+      operationId: getGroupSnapshot
+      summary: One-group snapshot
+      description: Returns a consistent snapshot limited to one group the caller actively belongs to.
+      tags:
+        - Sync
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Group id.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Group snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapshotResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/activity:
+    get:
+      operationId: listActivity
+      summary: List older activity history
+      description: Paginated read-through activity history across active groups or filtered to a group or expense.
+      tags:
+        - Activity
+      parameters:
+        - name: group_id
+          in: query
+          required: false
+          description: Restrict to one group.
+          schema:
+            type: string
+            format: uuid
+        - name: expense_id
+          in: query
+          required: false
+          description: Restrict to one expense.
+          schema:
+            type: string
+            format: uuid
+        - name: before
+          in: query
+          required: false
+          description: Activity id cursor for older items.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of activity items to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: Activity page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/sync/watch:
+    get:
+      operationId: watchSync
+      summary: SSE cursor wake-up stream
+      description: Authenticated Server-Sent Events stream emitting cursor-only events with heartbeat comments.
+      tags:
+        - Sync
+      responses:
+        '200':
+          description: Server-Sent Events stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
 components:
   securitySchemes:
     bearerAuth:
@@ -108,21 +1396,126 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: "Supabase access token sent as `Authorization: Bearer <token>`."
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUIDv7 idempotency key for every mutation. Only committed 2xx responses are stored and replayed for 24 hours.
+      schema:
+        $ref: '#/components/schemas/UUIDv7'
+  responses:
+    BadRequest:
+      description: Invalid request or missing/invalid Idempotency-Key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid bearer token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The caller lacks permission for this action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource not found or not visible to the caller.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Version, uniqueness, membership or invite conflict.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Gone:
+      description: Invite expired/exhausted or sync cursor expired.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PayloadTooLarge:
+      description: Request body exceeds the 1 MiB limit.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnprocessableEntity:
+      description: Semantic validation failure such as currency lock or allocation mismatch.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RateLimited:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          description: Seconds until the next request may be attempted.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: Internal server error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotImplemented:
+      description: Operation not implemented yet by this server build.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: Server is not ready to accept traffic.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
+    UUIDv7:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+      description: Canonical UUID version 7 string.
+      example: 0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e1f
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          const: ok
+    ReadyStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          const: ready
     Problem:
       type: object
+      additionalProperties: false
       description: |
         RFC 9457 problem details returned as `application/problem+json`.
-        Optional fields carry conflict context; entity payloads are never
-        included in error responses.
-      example:
-        type: about:blank
-        title: Conflict
-        status: 409
-        code: conflict_version
-        detail: The entity was changed by another request.
-        current_version: 3
-        current_deleted: false
+        It carries only generic type/title/status/code/detail fields and optional
+        conflict metadata. Resource fields, entity payloads, display names,
+        descriptions and amounts are never included.
       required:
         - type
         - title
@@ -131,9 +1524,9 @@ components:
       properties:
         type:
           type: string
-          format: uri-reference
-          description: Problem type URI; defaults to about:blank.
-          example: about:blank
+          format: uri
+          description: Problem type URI derived from the stable code.
+          example: https://teilo.app/problems/conflict_version
         title:
           type: string
           description: Short human-readable summary of the problem.
@@ -146,33 +1539,44 @@ components:
           example: 409
         detail:
           type: string
-          description: Human-readable explanation specific to this occurrence.
+          description: Generic human-readable explanation specific to this occurrence; never contains private data.
           example: The entity was changed by another request.
         code:
           type: string
-          description: Stable machine-readable Teilo error code (for example conflict_version).
+          description: Stable machine-readable Teilo error code.
+          enum:
+            - validation_error
+            - unauthorized
+            - forbidden
+            - not_found
+            - not_member
+            - conflict_version
+            - group_currency_locked
+            - group_not_empty
+            - balance_not_zero
+            - member_limit_reached
+            - allocation_mismatch
+            - already_exists
+            - invite_expired
+            - invite_exhausted
+            - idempotency_key_reused
+            - cursor_expired
+            - rate_limited
+            - payload_too_large
+            - internal_error
+            - not_implemented
+            - service_unavailable
           example: conflict_version
         errors:
           type: array
-          description: Field-level validation messages.
-          example:
-            - field: name
-              message: must not be empty
+          description: Generic field-level validation messages; field names and messages never contain request values.
           items:
-            type: object
-            required:
-              - field
-              - message
-            properties:
-              field:
-                type: string
-              message:
-                type: string
+            $ref: '#/components/schemas/ErrorField'
         actor_id:
           type: string
           format: uuid
-          description: UUIDv7 of the actor associated with a conflict, when relevant.
-          example: 00000000-0000-7000-8000-000000000001
+          description: Pseudonymous UUIDv7 of the actor associated with a conflict, when relevant.
+          example: 0190f5e0-7a3b-7c4d-8e5f-6a7b8c9d0e2f
         current_version:
           type: integer
           minimum: 1
@@ -182,8 +1586,20 @@ components:
           type: boolean
           description: Whether the entity is currently soft-deleted for a version conflict.
           example: false
+    ErrorField:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
     Config:
       type: object
+      additionalProperties: false
       description: Public client configuration returned by GET /v1/config.
       required:
         - api_version
@@ -200,6 +1616,7 @@ components:
           $ref: '#/components/schemas/Limits'
     AuthConfig:
       type: object
+      additionalProperties: false
       description: Client-safe Supabase Auth configuration.
       required:
         - provider
@@ -219,7 +1636,18 @@ components:
           example: sb_publishable_placeholder
     Limits:
       type: object
+      additionalProperties: false
       description: Server-enforced limits shared with the client for validation.
+      required:
+        - max_group_members
+        - max_name_length
+        - max_description_length
+        - max_notes_length
+        - max_comment_length
+        - max_settlement_note_length
+        - max_expense_amount_minor
+        - invite_default_expiry_days
+        - invite_max_uses
       properties:
         max_group_members:
           type: integer
@@ -258,3 +1686,1219 @@ components:
           type: integer
           const: 10
           example: 10
+    NotificationPrefs:
+      type: object
+      additionalProperties: false
+      required:
+        - expense_added
+        - expense_updated
+        - expense_deleted
+        - settlement_recorded
+        - comment_added
+        - member_joined
+      properties:
+        expense_added:
+          type: boolean
+          default: true
+        expense_updated:
+          type: boolean
+          default: true
+        expense_deleted:
+          type: boolean
+          default: true
+        settlement_recorded:
+          type: boolean
+          default: true
+        comment_added:
+          type: boolean
+          default: true
+        member_joined:
+          type: boolean
+          default: true
+    Profile:
+      type: object
+      additionalProperties: false
+      description: Caller's own profile; never returned for other users.
+      required:
+        - id
+        - email
+        - display_name
+        - avatar_color
+        - locale
+        - notification_prefs
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        avatar_color:
+          type: integer
+          minimum: 0
+          maximum: 4
+        locale:
+          type: string
+          minLength: 2
+          maxLength: 16
+        notification_prefs:
+          $ref: '#/components/schemas/NotificationPrefs'
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+          description: RFC 3339 UTC timestamp.
+        updated_at:
+          type: string
+          format: date-time
+          description: RFC 3339 UTC timestamp.
+    PublicProfile:
+      type: object
+      additionalProperties: false
+      description: Co-member profile safe to share with other users; never includes email or notification preferences.
+      required:
+        - id
+        - display_name
+        - avatar_color
+        - locale
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        avatar_color:
+          type: integer
+          minimum: 0
+          maximum: 4
+        locale:
+          type: string
+          minLength: 2
+          maxLength: 16
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Group:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - currency
+        - icon
+        - color
+        - simplify_debts
+        - created_by
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: EUR
+        icon:
+          type: string
+          enum:
+            - ''
+            - plane
+            - home
+            - food
+            - gift
+            - mountain
+            - briefcase
+            - heart
+            - sparkles
+        color:
+          type: integer
+          minimum: 0
+          maximum: 4
+        simplify_debts:
+          type: boolean
+        created_by:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    GroupMember:
+      type: object
+      additionalProperties: false
+      required:
+        - group_id
+        - user_id
+        - role
+        - muted
+        - joined_at
+        - left_at
+        - version
+        - updated_at
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - owner
+            - member
+        muted:
+          type: boolean
+        joined_at:
+          type: string
+          format: date-time
+        left_at:
+          type: [string, 'null']
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+        updated_at:
+          type: string
+          format: date-time
+    GroupWithMemberships:
+      allOf:
+        - $ref: '#/components/schemas/Group'
+        - type: object
+          additionalProperties: false
+          required:
+            - memberships
+          properties:
+            memberships:
+              type: array
+              items:
+                $ref: '#/components/schemas/GroupMember'
+    ExpensePayer:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - amount_minor
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 999999999999
+    ExpensePayerInput:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - amount_minor
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 999999999999
+    ExpenseSplit:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - amount_minor
+        - input_value
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 999999999999
+        input_value:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          maximum: 1000000
+    ExpenseSplitInput:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - amount_minor
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 999999999999
+        input_value:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          maximum: 1000000
+    Expense:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - group_id
+        - description
+        - amount_minor
+        - currency
+        - category
+        - expense_date
+        - notes
+        - split_mode
+        - created_by
+        - version
+        - created_at
+        - updated_at
+        - payers
+        - splits
+      properties:
+        id:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 999999999999
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        category:
+          type: string
+          enum:
+            - general
+            - food_drink
+            - groceries
+            - transport
+            - lodging
+            - entertainment
+            - shopping
+            - utilities
+            - health
+            - travel
+            - fees
+            - other
+        expense_date:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Plain calendar date with no timezone.
+        notes:
+          type: [string, 'null']
+          maxLength: 2000
+        split_mode:
+          type: string
+          enum:
+            - equal
+            - exact
+            - percent
+            - shares
+        created_by:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        payers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpensePayer'
+        splits:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseSplit'
+    Settlement:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - group_id
+        - from_user_id
+        - to_user_id
+        - amount_minor
+        - currency
+        - settlement_date
+        - note
+        - created_by
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        from_user_id:
+          type: string
+          format: uuid
+        to_user_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 999999999999
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        settlement_date:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Plain calendar date with no timezone.
+        note:
+          type: [string, 'null']
+          maxLength: 200
+        created_by:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Comment:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - group_id
+        - expense_id
+        - author_id
+        - body
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        expense_id:
+          type: string
+          format: uuid
+        author_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Activity:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - group_id
+        - type
+        - actor_id
+        - expense_id
+        - settlement_id
+        - comment_id
+        - payload
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - group_created
+            - member_joined
+            - member_left
+            - expense_added
+            - expense_updated
+            - expense_deleted
+            - settlement_recorded
+            - comment_added
+            - group_settings_changed
+        actor_id:
+          type: string
+          format: uuid
+        expense_id:
+          type: [string, 'null']
+          format: uuid
+        settlement_id:
+          type: [string, 'null']
+          format: uuid
+        comment_id:
+          type: [string, 'null']
+          format: uuid
+        payload:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+    Device:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - user_id
+        - platform
+        - push_token
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum:
+            - android
+            - ios
+        push_token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    DeletedEntity:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - deleted
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          const: true
+        version:
+          type: integer
+          minimum: 1
+    InvitePreview:
+      type: object
+      additionalProperties: false
+      required:
+        - group_id
+        - group_name
+        - inviter
+        - members
+        - member_count
+        - currency
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        group_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        inviter:
+          $ref: '#/components/schemas/PublicProfile'
+        members:
+          type: array
+          maxItems: 8
+          description: Up to 8 active member public profiles, ordered by join time.
+          items:
+            $ref: '#/components/schemas/PublicProfile'
+        member_count:
+          type: integer
+          minimum: 0
+          description: Current active member count.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+    InviteListItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - expires_at
+        - max_uses
+        - uses
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        max_uses:
+          type: integer
+          minimum: 1
+        uses:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+    InviteListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - invites
+      properties:
+        invites:
+          type: array
+          description: Invite metadata only; never includes tokens, hashes or URLs.
+          items:
+            $ref: '#/components/schemas/InviteListItem'
+    InviteCreateResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - token
+        - url
+        - expires_at
+        - max_uses
+        - uses
+      properties:
+        id:
+          type: string
+          format: uuid
+        token:
+          type: string
+          description: Plaintext invite token, returned only once at creation.
+        url:
+          type: string
+          format: uri
+        expires_at:
+          type: string
+          format: date-time
+        max_uses:
+          type: integer
+          minimum: 1
+        uses:
+          type: integer
+          minimum: 0
+    InviteAcceptResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - group_id
+        - membership
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        membership:
+          $ref: '#/components/schemas/GroupMember'
+    UpdateMeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - display_name
+        - avatar_color
+        - locale
+        - notification_prefs
+        - base_version
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        avatar_color:
+          type: integer
+          minimum: 0
+          maximum: 4
+        locale:
+          type: string
+          minLength: 2
+          maxLength: 16
+        notification_prefs:
+          $ref: '#/components/schemas/NotificationPrefs'
+        base_version:
+          type: integer
+          minimum: 1
+    CreateGroupRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - currency
+        - icon
+        - color
+        - simplify_debts
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv7'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        icon:
+          type: string
+          enum:
+            - ''
+            - plane
+            - home
+            - food
+            - gift
+            - mountain
+            - briefcase
+            - heart
+            - sparkles
+        color:
+          type: integer
+          minimum: 0
+          maximum: 4
+        simplify_debts:
+          type: boolean
+    UpdateGroupRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - currency
+        - icon
+        - color
+        - simplify_debts
+        - base_version
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        icon:
+          type: string
+          enum:
+            - ''
+            - plane
+            - home
+            - food
+            - gift
+            - mountain
+            - briefcase
+            - heart
+            - sparkles
+        color:
+          type: integer
+          minimum: 0
+          maximum: 4
+        simplify_debts:
+          type: boolean
+        base_version:
+          type: integer
+          minimum: 1
+    CreateExpenseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - group_id
+        - description
+        - amount_minor
+        - category
+        - expense_date
+        - split_mode
+        - payers
+        - splits
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv7'
+        group_id:
+          type: string
+          format: uuid
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 999999999999
+        category:
+          type: string
+          enum:
+            - general
+            - food_drink
+            - groceries
+            - transport
+            - lodging
+            - entertainment
+            - shopping
+            - utilities
+            - health
+            - travel
+            - fees
+            - other
+        expense_date:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        notes:
+          type: [string, 'null']
+          maxLength: 2000
+        split_mode:
+          type: string
+          enum:
+            - equal
+            - exact
+            - percent
+            - shares
+        payers:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ExpensePayerInput'
+        splits:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ExpenseSplitInput'
+    UpdateExpenseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - group_id
+        - description
+        - amount_minor
+        - category
+        - expense_date
+        - split_mode
+        - payers
+        - splits
+        - base_version
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 999999999999
+        category:
+          type: string
+          enum:
+            - general
+            - food_drink
+            - groceries
+            - transport
+            - lodging
+            - entertainment
+            - shopping
+            - utilities
+            - health
+            - travel
+            - fees
+            - other
+        expense_date:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        notes:
+          type: [string, 'null']
+          maxLength: 2000
+        split_mode:
+          type: string
+          enum:
+            - equal
+            - exact
+            - percent
+            - shares
+        payers:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ExpensePayerInput'
+        splits:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ExpenseSplitInput'
+        base_version:
+          type: integer
+          minimum: 1
+    CreateSettlementRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - group_id
+        - from_user_id
+        - to_user_id
+        - amount_minor
+        - settlement_date
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv7'
+        group_id:
+          type: string
+          format: uuid
+        from_user_id:
+          type: string
+          format: uuid
+        to_user_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 999999999999
+        settlement_date:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        note:
+          type: [string, 'null']
+          maxLength: 200
+    UpdateSettlementRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - group_id
+        - from_user_id
+        - to_user_id
+        - amount_minor
+        - settlement_date
+        - base_version
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        from_user_id:
+          type: string
+          format: uuid
+        to_user_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 999999999999
+        settlement_date:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        note:
+          type: [string, 'null']
+          maxLength: 200
+        base_version:
+          type: integer
+          minimum: 1
+    CreateCommentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - body
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv7'
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    UpdateCommentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+        - base_version
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        base_version:
+          type: integer
+          minimum: 1
+    AddGroupMemberRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+      properties:
+        user_id:
+          type: string
+          format: uuid
+    UpdateMyMembershipRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - muted
+      properties:
+        muted:
+          type: boolean
+    RegisterDeviceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - platform
+        - push_token
+      properties:
+        platform:
+          type: string
+          enum:
+            - android
+            - ios
+        push_token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+    InviteCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expires_in_days:
+          type: integer
+          minimum: 1
+          maximum: 30
+        max_uses:
+          type: integer
+          minimum: 1
+          maximum: 100
+    SyncChange:
+      type: object
+      additionalProperties: false
+      required:
+        - seq
+        - type
+        - id
+        - group_id
+        - op
+        - version
+      properties:
+        seq:
+          type: integer
+          format: int64
+          minimum: 0
+        type:
+          type: string
+          enum:
+            - profile
+            - group
+            - group_member
+            - expense
+            - settlement
+            - comment
+            - activity
+        id:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        op:
+          type: string
+          enum:
+            - upsert
+            - delete
+        version:
+          type: integer
+          minimum: 1
+        data:
+          type: [object, 'null']
+          additionalProperties: true
+    SyncPullResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - cursor
+        - has_more
+        - changes
+      properties:
+        cursor:
+          type: integer
+          format: int64
+          minimum: 0
+        has_more:
+          type: boolean
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncChange'
+    BootstrapResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - cursor
+        - me
+        - groups
+        - profiles
+        - expenses
+        - settlements
+        - comments
+        - activity
+      properties:
+        cursor:
+          type: integer
+          format: int64
+          minimum: 0
+        me:
+          $ref: '#/components/schemas/Profile'
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupWithMemberships'
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicProfile'
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Expense'
+        settlements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Settlement'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        activity:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+    SnapshotResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - cursor
+        - group
+        - profiles
+        - expenses
+        - settlements
+        - comments
+        - activity
+      properties:
+        cursor:
+          type: integer
+          format: int64
+          minimum: 0
+        group:
+          $ref: '#/components/schemas/GroupWithMemberships'
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicProfile'
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Expense'
+        settlements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Settlement'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        activity:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+    ActivityListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - next_before
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+        next_before:
+          type: [string, 'null']
+          format: uuid

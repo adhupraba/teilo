@@ -505,7 +505,7 @@ remote exists **[Verify]**).
 | `PUT /v1/devices/{installationId}`, `DELETE /v1/devices/{installationId}` | ✓ | Register / unregister push token |
 | `POST /v1/groups`, `PATCH /v1/groups/{id}`, `DELETE /v1/groups/{id}` | ✓ | Create, update settings, delete empty group |
 | `POST /v1/groups/{id}/members`, `DELETE /v1/groups/{id}/members/{userId}`, `PATCH /v1/groups/{id}/members/me` | ✓ | Add a known connection; leave / remove zero-balance member; set own mute flag |
-| `POST /v1/groups/{id}/invites`, `DELETE /v1/groups/{id}/invites/{inviteId}` | ✓ | Create / revoke invite links |
+| `GET /v1/groups/{id}/invites`, `POST /v1/groups/{id}/invites`, `DELETE /v1/groups/{id}/invites/{inviteId}` | ✓ | List invite metadata (no token), create / revoke invite links |
 | `GET /v1/invites/{token}`, `POST /v1/invites/{token}/accept` | ✓ | Preview and accept an invite |
 | `POST /v1/expenses`, `PATCH /v1/expenses/{id}`, `DELETE /v1/expenses/{id}?base_version=` | ✓ | Expense create / full update / soft delete |
 | `POST /v1/settlements`, `PATCH /v1/settlements/{id}`, `DELETE /v1/settlements/{id}?base_version=` | ✓ | Settlement create / update / delete |
@@ -594,7 +594,9 @@ other timestamps are UTC. `change_log` pruning removes rows past the retention w
   one point in time; applying it is idempotent.
 - **Mutations.** REST per resource (§6.3). Create returns version 1. Update is full replacement: body is the
   new state plus `base_version`. Delete is `DELETE …?base_version=`. Mismatch → 409 `conflict_version`
-  with the current entity. All mutations require `Idempotency-Key`; only committed 2xx responses are stored
+  carrying only generic conflict metadata (`actor_id`, `current_version`, `current_deleted`) — never the
+  entity; the client drops its outbox row and pulls sync/snapshot to apply the current server state. All
+  mutations require `Idempotency-Key`; only committed 2xx responses are stored
   and replayed (24 h, §6.3) — rejections are never cached, and a rejected edit retries under a fresh key.
   Accepted mutations bump `version`, write the entity, activity, `change_log` and `notification_outbox` in
   one transaction; command endpoints (API table, §6.3) are the non-versioned exceptions validated by live

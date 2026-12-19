@@ -9,35 +9,77 @@ must never be edited directly.
 
 Canonical path: `api/openapi.yaml` (OpenAPI 3.1.0).
 
-The v0 contract covers the public health and client-configuration endpoints
-(`GET /healthz`, `GET /readyz`, `GET /v1/config`), the `Problem`, `Config`,
-`AuthConfig` and `Limits` components, and the `bearerAuth` HTTP bearer JWT
-security scheme. The full endpoint expansion happens in Phase 2.
+The contract covers the full `/v1` surface: public health/readiness/metrics,
+client configuration, well-known association files, invite fallback, embedded
+contract and static docs endpoints; authenticated profiles, devices, groups,
+members, invites (including the metadata-only invite list), expenses,
+settlements, comments, sync pull/bootstrap/snapshot/SSE watch and activity
+history. Every operation documents its request/response schemas and
+`application/problem+json` error responses; every mutation documents the
+required `Idempotency-Key: <uuidv7>` header.
+
+Generated Go strict server and models live in
+`server/internal/httpapi/openapi.gen.go` and are committed; never edit that file.
+
+```bash
+make api-generate   # pinned oapi-codegen v2.9.0 from api/oapi-codegen.yaml
+```
+
+The server serves the embedded contract at `GET /api/openapi.yaml` and a static
+HTML endpoint listing at `GET /docs` (no external assets). Requests are validated
+with `kin-openapi` before reaching the generated strict handler, including
+unknown-field rejection (`additionalProperties: false` on request schemas),
+required fields, enums and numeric bounds.
 
 Validate the contract with Vacuum:
 
 ```bash
-go run github.com/daveshanley/vacuum@v0.43.2 lint api/openapi.yaml
+make api-lint
+# equivalent: go run github.com/daveshanley/vacuum@v0.43.2 lint api/openapi.yaml
+```
+
+Drift check:
+
+```bash
+make api-generate && git diff --exit-code
 ```
 
 Vacuum's `camel-case-properties` rule warns about the snake_case JSON field names
-(`actor_id`, `api_version`, `publishable_key` and the `max_*`/`invite_*` limits).
-Those warnings are expected and accepted: the wire contract uses snake_case, so the
-schema names are intentional and must not be renamed.
+(`actor_id`, `api_version`, `publishable_key`, the `max_*`/`invite_*` limits and
+the other wire fields). Those warnings are expected and accepted: the wire
+contract uses snake_case, so the schema names are intentional and must not be
+renamed. The remaining Vacuum warnings are style-only and also accepted:
+`oas3-missing-example` (examples live on the most useful schemas rather than
+every property), `component-description` and `operation-description` on helper
+schemas/operations whose summary is sufficient, and `description-duplication`
+where repeated limit/error descriptions match by design.
+
+### Error responses
+
+Errors use RFC 9457 `application/problem+json` with stable `code` values. Every
+Problem carries `type` (`https://teilo.app/problems/{code}`), `title`, `status`
+and `code`, optional generic `detail`/`errors`, and optional conflict metadata
+`actor_id`, `current_version`, `current_deleted`. Problem bodies never include
+entity payloads, `current` objects, emails, display names, tokens, invite tokens,
+descriptions, notes, comments, amounts or other resource fields. Inaccessible
+group-scoped resources return 404 `not_member`.
 
 ### Idempotency-Key
 
 Every mutation request requires an `Idempotency-Key` header carrying a UUIDv7.
-The key is scoped to `(user_id, key)` and bound to the request method and route
-template; reuse on a different route returns 422 `idempotency_key_reused`.
+Missing, malformed or non-v7 keys are rejected before validation with 400
+`validation_error`. The key is scoped to `(user_id, key)` and bound to the request
+method and route template; reuse on a different route returns 422
+`idempotency_key_reused`.
 
 - Only committed 2xx responses are stored (status and body) and replayed for
   24 hours; failed transactions store nothing, so rejections are never cached
   and a retry uses a fresh key.
 - State-replacement mutations (profile, group settings and delete, expense,
   settlement, comment) carry `base_version` and answer 409 `conflict_version`
-  on mismatch.
-- Errors use RFC 9457 `application/problem+json` with stable `code` values.
+  on mismatch with only generic conflict metadata, never the entity.
+- Request bodies over 1 MiB are rejected with 413 `payload_too_large` before
+  parsing; request/response bodies and query strings are never logged.
 
 ## Currency fixture
 

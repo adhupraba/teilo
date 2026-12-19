@@ -23,8 +23,8 @@ how it is designed, how it is tested and how to self-host it.
   data model, sync protocol and API surface.
 - [API contract and fixtures](../api/README.md) — API contract overview, canonical fixture schemas,
   CLDR source/licence note and fixture sync workflow.
-- [OpenAPI contract](../api/openapi.yaml) — machine-readable v0 API contract (OpenAPI 3.1.0; full
-  endpoint expansion in Phase 2).
+- [OpenAPI contract](../api/openapi.yaml) — machine-readable `/v1` API contract (OpenAPI 3.1.0),
+  generated strict Go server, and served contract/docs endpoints.
 - [Testing strategy](testing/strategy.md) — testing layers, CI gates and shared fixtures.
 - [Performance testing](testing/performance.md) — reference devices, budgets and measurement plan.
 - [Observability](observability.md) — logs, metrics, optional OpenTelemetry/SigNoz and PII rules.

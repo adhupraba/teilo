@@ -26,6 +26,7 @@ var attrValidators = map[string]func(string) bool{
 	"attempt":     validAttempt,
 	"worker_job":  validWorkerJob,
 	"seq":         validSeq,
+	"duration_ms": validDurationMS,
 }
 
 var (
@@ -153,6 +154,14 @@ func validAttempt(value string) bool {
 
 func validSeq(value string) bool {
 	if len(value) > 19 || !digitsRe.MatchString(value) {
+		return false
+	}
+	_, err := strconv.ParseInt(value, 10, 64)
+	return err == nil
+}
+
+func validDurationMS(value string) bool {
+	if len(value) > 12 || !digitsRe.MatchString(value) {
 		return false
 	}
 	_, err := strconv.ParseInt(value, 10, 64)

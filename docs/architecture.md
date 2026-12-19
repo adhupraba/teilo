@@ -138,9 +138,11 @@ soft deletes (`deleted_at`) so tombstones sync.
 - **Snapshot:** `GET /v1/groups/{id}/snapshot` returns the same shape for one group; applying is
   idempotent. Used when a change references a missing group.
 - **Mutations:** contract-first REST; create returns version 1, update is full replacement with
-  `base_version`, delete is `DELETE …?base_version=`; mismatch → 409 `conflict_version`. Every
-  mutation requires `Idempotency-Key`; accepted mutations bump version and write entity,
-  activity, change_log and outbox in one transaction.
+  `base_version`, delete is `DELETE …?base_version=`; mismatch → 409 `conflict_version`. Conflict
+  `Problem` bodies carry only `actor_id`, `current_version` and `current_deleted`; entity state is
+  fetched over sync/snapshot and never embedded in errors. Every mutation requires
+  `Idempotency-Key`; accepted mutations bump version and write entity, activity, change_log and
+  outbox in one transaction.
 - **Client outbox:** one row per changed entity with latest full payload, `base_version`,
   `op_id`, `local_seq`, attempts/backoff; edits coalesce in place; in-flight ops keep their
   `op_id`; deletes replace pending upserts.
@@ -164,7 +166,7 @@ soft deletes (`deleted_at`) so tombstones sync.
 | `PUT /v1/devices/{installationId}`, `DELETE /v1/devices/{installationId}` | ✓ | Register / unregister push token |
 | `POST /v1/groups`, `PATCH /v1/groups/{id}`, `DELETE /v1/groups/{id}` | ✓ | Create, update settings, delete empty group |
 | `POST /v1/groups/{id}/members`, `DELETE /v1/groups/{id}/members/{userId}`, `PATCH /v1/groups/{id}/members/me` | ✓ | Add known connection; leave / remove zero-balance member; set own mute flag |
-| `POST /v1/groups/{id}/invites`, `DELETE /v1/groups/{id}/invites/{inviteId}` | ✓ | Create / revoke invite links |
+| `GET /v1/groups/{id}/invites`, `POST /v1/groups/{id}/invites`, `DELETE /v1/groups/{id}/invites/{inviteId}` | ✓ | List invite metadata (no token), create / revoke invite links |
 | `GET /v1/invites/{token}`, `POST /v1/invites/{token}/accept` | ✓ | Preview and accept an invite |
 | `POST /v1/expenses`, `PATCH /v1/expenses/{id}`, `DELETE /v1/expenses/{id}?base_version=` | ✓ | Expense create / full update / soft delete |
 | `POST /v1/settlements`, `PATCH /v1/settlements/{id}`, `DELETE /v1/settlements/{id}?base_version=` | ✓ | Settlement create / update / delete |

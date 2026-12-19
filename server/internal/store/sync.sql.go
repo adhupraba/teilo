@@ -12,6 +12,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acquireChangeLogLock = `-- name: AcquireChangeLogLock :exec
+SELECT pg_advisory_xact_lock(499917614191)
+`
+
+// AcquireChangeLogLock serializes change-producing transactions so
+// change_log.seq allocation order matches commit order. The argument is
+// 0x7465696c6f ("teilo" in hex).
+func (q *Queries) AcquireChangeLogLock(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, acquireChangeLogLock)
+	return err
+}
+
 const getBootstrapRows = `-- name: GetBootstrapRows :many
 SELECT g.id, g.name, g.currency, g.icon, g.color, g.simplify_debts, g.created_by, g.version, g.created_at, g.updated_at, g.deleted_at
 FROM groups g

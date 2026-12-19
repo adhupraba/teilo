@@ -4,7 +4,7 @@ FLUTTER ?= flutter
 
 .DEFAULT_GOAL := help
 
-.PHONY: help check api-lint tool-test docs-check pii-check sync-fixtures \
+.PHONY: help check api-lint api-generate tool-test docs-check pii-check sync-fixtures \
 	sync-fixtures-check server-dev server-test server-lint app-run app-test \
 	app-analyze e2e
 
@@ -13,6 +13,7 @@ help:
 	@echo "  make check              Run tool tests, API lint, fixture sync check, docs and PII checks"
 	@echo "  make tool-test          Run Python tool unit tests"
 	@echo "  make api-lint           Lint api/openapi.yaml with Vacuum"
+	@echo "  make api-generate       Generate the Go strict server from api/openapi.yaml"
 	@echo "  make docs-check         Check required docs and Markdown links"
 	@echo "  make pii-check          Scan git-tracked files for personal data"
 	@echo "  make sync-fixtures      Copy canonical fixtures to server and app"
@@ -30,6 +31,9 @@ tool-test:
 
 api-lint:
 	go run github.com/daveshanley/vacuum@v0.43.2 lint api/openapi.yaml
+
+api-generate:
+	go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -config api/oapi-codegen.yaml api/openapi.yaml
 
 docs-check:
 	$(PYTHON) tools/check_docs.py
