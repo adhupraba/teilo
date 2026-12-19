@@ -202,8 +202,8 @@ func TestHooksInvokedAndNilSafe(t *testing.T) {
 			OnRequestWake: func(context.Context) { wake++ },
 			OnSweep:       func(context.Context) { sweep++ },
 		})
-		rec := doRequest(t, api.srv.Handler(), http.MethodGet, "/v1/sync/watch", "", authHeaders(""))
-		assertProblem(t, rec, http.StatusNotImplemented, "not_implemented")
+		rec := doRequest(t, api.srv.Handler(), http.MethodGet, "/v1/me", "", authHeaders(""))
+		assertProblem(t, rec, http.StatusInternalServerError, "internal_error")
 		if pre != 1 || post != 1 || wake != 1 || sweep != 1 {
 			t.Fatalf("hook counts = pre:%d post:%d wake:%d sweep:%d, want all 1", pre, post, wake, sweep)
 		}

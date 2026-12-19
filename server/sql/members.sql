@@ -4,6 +4,13 @@ FROM group_members
 WHERE group_id = sqlc.arg(group_id) AND left_at IS NULL
 ORDER BY user_id;
 
+-- name: ListActiveMemberIDsForGroups :many
+SELECT DISTINCT user_id
+FROM group_members
+WHERE group_id = ANY(sqlc.arg(group_ids)::uuid[])
+  AND left_at IS NULL
+ORDER BY user_id;
+
 -- name: InsertGroupMember :one
 INSERT INTO group_members (group_id, user_id, role, muted)
 VALUES (

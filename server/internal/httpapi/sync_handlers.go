@@ -332,6 +332,23 @@ func (s *Server) BootstrapSync(ctx context.Context, request BootstrapSyncRequest
 	return BootstrapSync200JSONResponse(response), nil
 }
 
+// WatchSync implements GET /v1/sync/watch.
+func (s *Server) WatchSync(ctx context.Context, request WatchSyncRequestObject) (WatchSyncResponseObject, error) {
+	userID, err := requireUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	w, r, ok := responseContextFromContext(ctx)
+	if !ok {
+		return nil, apperr.Internal()
+	}
+	if s.deps.Hub == nil {
+		return nil, apperr.Internal()
+	}
+	s.deps.Hub.ServeHTTP(w, r.WithContext(ctx), userID)
+	return nil, nil
+}
+
 // GetGroupSnapshot implements GET /v1/groups/{id}/snapshot.
 func (s *Server) GetGroupSnapshot(ctx context.Context, request GetGroupSnapshotRequestObject) (GetGroupSnapshotResponseObject, error) {
 	userID, err := requireUserID(ctx)

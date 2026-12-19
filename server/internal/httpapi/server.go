@@ -13,6 +13,7 @@ import (
 	"github.com/adhupraba/teilo/server/internal/auth"
 	"github.com/adhupraba/teilo/server/internal/config"
 	"github.com/adhupraba/teilo/server/internal/obs"
+	syncpkg "github.com/adhupraba/teilo/server/internal/sync"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/gorillamux"
@@ -55,6 +56,7 @@ type Dependencies struct {
 	Verifier  auth.Verifier
 	Admin     *auth.AdminClient
 	Hooks     Hooks
+	Hub       *syncpkg.Hub
 }
 
 // Server implements the generated StrictServerInterface and owns the HTTP
@@ -136,10 +138,6 @@ func newDefaultTelemetry(cfg config.Config) *obs.Telemetry {
 		Attr:     obs.Attr,
 		Shutdown: func(context.Context) error { return nil },
 	}
-}
-
-func notImplementedProblem() Problem {
-	return ProblemFromError(apperr.NotImplemented())
 }
 
 // GetHealthz implements GET /healthz.
@@ -243,10 +241,4 @@ func (r docsResponse) VisitGetDocsResponse(w http.ResponseWriter) error {
 // GetDocs implements GET /docs.
 func (s *Server) GetDocs(ctx context.Context, request GetDocsRequestObject) (GetDocsResponseObject, error) {
 	return docsResponse{body: s.docsHTML}, nil
-}
-
-// --- Stubs for operations implemented in later tasks. ---
-
-func (s *Server) WatchSync(ctx context.Context, request WatchSyncRequestObject) (WatchSyncResponseObject, error) {
-	return WatchSync501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }

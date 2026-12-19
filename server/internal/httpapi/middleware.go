@@ -22,6 +22,35 @@ const maxBodyBytes int64 = 1 << 20
 
 type principalKey struct{}
 
+type responseContextKey struct{}
+
+type responseContext struct {
+	w http.ResponseWriter
+	r *http.Request
+}
+
+// responseContextMiddleware exposes the active ResponseWriter and request to
+// strict-server handlers that stream responses (SSE). The generated strict
+// interface only passes ctx, so the streaming watch handler retrieves these.
+func (s *Server) responseContextMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rc := responseContext{w: w, r: r}
+		ctx := context.WithValue(r.Context(), responseContextKey{}, rc)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func responseContextFromContext(ctx context.Context) (http.ResponseWriter, *http.Request, bool) {
+	if ctx == nil {
+		return nil, nil, false
+	}
+	rc, ok := ctx.Value(responseContextKey{}).(responseContext)
+	if !ok || rc.w == nil || rc.r == nil {
+		return nil, nil, false
+	}
+	return rc.w, rc.r, true
+}
+
 // WithPrincipal attaches the authenticated principal to ctx.
 func WithPrincipal(ctx context.Context, principal auth.Principal) context.Context {
 	if ctx == nil {
@@ -72,6 +101,7 @@ func (s *Server) handlerWithRoutes() http.Handler {
 // strict handler.
 func (s *Server) Handler() http.Handler {
 	var h http.Handler = s.handlerWithRoutes()
+	h = s.responseContextMiddleware(h)
 	h = s.hooksTailMiddleware(h)
 	h = s.validationMiddleware(h)
 	h = s.idempotencyMiddleware(h)
@@ -356,7 +386,23 @@ func (s *Server) hooksTailMiddleware(next http.Handler) http.Handler {
 }
 
 func (s *Server) notifyCommit(ctx context.Context, events []CommitEvent) {
-	if s.deps.Hooks.OnCommit != nil && len(events) > 0 {
+	if len(events) == 0 {
+		return
+	}
+	if hub := s.deps.Hub; hub != nil {
+		order := make([]int64, 0, len(events))
+		groupsBySeq := make(map[int64][]uuid.UUID, len(events))
+		for _, ev := range events {
+			if _, ok := groupsBySeq[ev.Seq]; !ok {
+				order = append(order, ev.Seq)
+			}
+			groupsBySeq[ev.Seq] = append(groupsBySeq[ev.Seq], ev.GroupID)
+		}
+		for _, seq := range order {
+			hub.PublishLocal(seq, groupsBySeq[seq])
+		}
+	}
+	if s.deps.Hooks.OnCommit != nil {
 		s.deps.Hooks.OnCommit(ctx, events)
 	}
 }

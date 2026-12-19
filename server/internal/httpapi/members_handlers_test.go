@@ -371,9 +371,9 @@ func TestMembersEndpointsErrorsPrivacyAndRejectedKeys(t *testing.T) {
 		map[string]string{"Content-Type": "application/json", "Idempotency-Key": idgen.NewUUIDv7().String()})
 	assertProblem(t, rec, http.StatusUnauthorized, "unauthorized")
 
-	// Unrelated stubs remain 501.
-	rec = doRequest(t, handler, http.MethodGet, "/v1/sync/watch", "", authHeaders(""))
-	assertProblem(t, rec, http.StatusNotImplemented, "not_implemented")
+	// The watch stream requires authentication.
+	rec = doRequest(t, handler, http.MethodGet, "/v1/sync/watch", "", nil)
+	assertProblem(t, rec, http.StatusUnauthorized, "unauthorized")
 
 	assertNoSecrets(t, "members error logs", api.logs.String(),
 		"Main Members Secret Group", "Hidden Bob Secret Group", "Limit Secret Group", "Owner Bob Secret Group",

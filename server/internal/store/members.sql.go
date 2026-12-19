@@ -155,6 +155,34 @@ func (q *Queries) ListActiveMemberIDs(ctx context.Context, groupID uuid.UUID) ([
 	return items, nil
 }
 
+const listActiveMemberIDsForGroups = `-- name: ListActiveMemberIDsForGroups :many
+SELECT DISTINCT user_id
+FROM group_members
+WHERE group_id = ANY($1::uuid[])
+  AND left_at IS NULL
+ORDER BY user_id
+`
+
+func (q *Queries) ListActiveMemberIDsForGroups(ctx context.Context, groupIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActiveMemberIDsForGroups, groupIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const promoteEarliestActiveMember = `-- name: PromoteEarliestActiveMember :one
 UPDATE group_members AS target
 SET role = 'owner',
