@@ -14,6 +14,14 @@ RETURNING *;
 -- name: GetGroup :one
 SELECT * FROM groups WHERE id = sqlc.arg(id);
 
+-- name: GetGroupForUpdate :one
+SELECT * FROM groups WHERE id = sqlc.arg(id) FOR UPDATE;
+
+-- name: CountGroupExpensesAndSettlements :one
+SELECT
+    (SELECT count(*) FROM expenses e WHERE e.group_id = sqlc.arg(target_group_id))::bigint AS expense_count,
+    (SELECT count(*) FROM settlements s WHERE s.group_id = sqlc.arg(target_group_id))::bigint AS settlement_count;
+
 -- name: UpdateGroup :one
 UPDATE groups
 SET name = sqlc.arg(name),

@@ -24,6 +24,44 @@ func (q *Queries) CountActiveGroupMembers(ctx context.Context, groupID uuid.UUID
 	return column_1, err
 }
 
+const getActiveGroupMembership = `-- name: GetActiveGroupMembership :one
+SELECT gm.group_id,
+       gm.user_id,
+       gm.role,
+       gm.muted,
+       gm.joined_at,
+       gm.left_at,
+       gm.version,
+       gm.updated_at
+FROM group_members gm
+JOIN groups g ON g.id = gm.group_id
+WHERE gm.group_id = $1
+  AND gm.user_id = $2
+  AND gm.left_at IS NULL
+  AND g.deleted_at IS NULL
+`
+
+type GetActiveGroupMembershipParams struct {
+	GroupID uuid.UUID
+	UserID  uuid.UUID
+}
+
+func (q *Queries) GetActiveGroupMembership(ctx context.Context, arg GetActiveGroupMembershipParams) (GroupMember, error) {
+	row := q.db.QueryRow(ctx, getActiveGroupMembership, arg.GroupID, arg.UserID)
+	var i GroupMember
+	err := row.Scan(
+		&i.GroupID,
+		&i.UserID,
+		&i.Role,
+		&i.Muted,
+		&i.JoinedAt,
+		&i.LeftAt,
+		&i.Version,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getGroupMembership = `-- name: GetGroupMembership :one
 SELECT group_id, user_id, role, muted, joined_at, left_at, version, updated_at
 FROM group_members
@@ -110,6 +148,45 @@ func (q *Queries) ListActiveMemberIDs(ctx context.Context, groupID uuid.UUID) ([
 			return nil, err
 		}
 		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setActiveGroupMembersLeftAt = `-- name: SetActiveGroupMembersLeftAt :many
+UPDATE group_members
+SET left_at = now(),
+    version = version + 1,
+    updated_at = now()
+WHERE group_id = $1
+  AND left_at IS NULL
+RETURNING group_id, user_id, role, muted, joined_at, left_at, version, updated_at
+`
+
+func (q *Queries) SetActiveGroupMembersLeftAt(ctx context.Context, groupID uuid.UUID) ([]GroupMember, error) {
+	rows, err := q.db.Query(ctx, setActiveGroupMembersLeftAt, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GroupMember{}
+	for rows.Next() {
+		var i GroupMember
+		if err := rows.Scan(
+			&i.GroupID,
+			&i.UserID,
+			&i.Role,
+			&i.Muted,
+			&i.JoinedAt,
+			&i.LeftAt,
+			&i.Version,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

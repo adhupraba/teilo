@@ -11,6 +11,24 @@ import (
 	"github.com/google/uuid"
 )
 
+const countGroupExpensesAndSettlements = `-- name: CountGroupExpensesAndSettlements :one
+SELECT
+    (SELECT count(*) FROM expenses e WHERE e.group_id = $1)::bigint AS expense_count,
+    (SELECT count(*) FROM settlements s WHERE s.group_id = $1)::bigint AS settlement_count
+`
+
+type CountGroupExpensesAndSettlementsRow struct {
+	ExpenseCount    int64
+	SettlementCount int64
+}
+
+func (q *Queries) CountGroupExpensesAndSettlements(ctx context.Context, targetGroupID uuid.UUID) (CountGroupExpensesAndSettlementsRow, error) {
+	row := q.db.QueryRow(ctx, countGroupExpensesAndSettlements, targetGroupID)
+	var i CountGroupExpensesAndSettlementsRow
+	err := row.Scan(&i.ExpenseCount, &i.SettlementCount)
+	return i, err
+}
+
 const createGroup = `-- name: CreateGroup :one
 INSERT INTO groups (id, name, currency, icon, color, simplify_debts, created_by)
 VALUES (
@@ -68,6 +86,29 @@ SELECT id, name, currency, icon, color, simplify_debts, created_by, version, cre
 
 func (q *Queries) GetGroup(ctx context.Context, id uuid.UUID) (Group, error) {
 	row := q.db.QueryRow(ctx, getGroup, id)
+	var i Group
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Currency,
+		&i.Icon,
+		&i.Color,
+		&i.SimplifyDebts,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getGroupForUpdate = `-- name: GetGroupForUpdate :one
+SELECT id, name, currency, icon, color, simplify_debts, created_by, version, created_at, updated_at, deleted_at FROM groups WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetGroupForUpdate(ctx context.Context, id uuid.UUID) (Group, error) {
+	row := q.db.QueryRow(ctx, getGroupForUpdate, id)
 	var i Group
 	err := row.Scan(
 		&i.ID,

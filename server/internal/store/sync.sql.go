@@ -149,6 +149,21 @@ func (q *Queries) GetCurrentSeq(ctx context.Context) (int64, error) {
 	return seq, err
 }
 
+const getLatestGroupChangeActor = `-- name: GetLatestGroupChangeActor :one
+SELECT actor_id
+FROM change_log
+WHERE group_id = $1
+ORDER BY seq DESC
+LIMIT 1
+`
+
+func (q *Queries) GetLatestGroupChangeActor(ctx context.Context, groupID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getLatestGroupChangeActor, groupID)
+	var actor_id uuid.UUID
+	err := row.Scan(&actor_id)
+	return actor_id, err
+}
+
 const getSnapshotRows = `-- name: GetSnapshotRows :one
 SELECT id, name, currency, icon, color, simplify_debts, created_by, version, created_at, updated_at, deleted_at FROM groups WHERE id = $1 AND deleted_at IS NULL
 `

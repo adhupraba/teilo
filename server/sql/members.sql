@@ -33,10 +33,35 @@ WHERE group_id = sqlc.arg(group_id)
   AND left_at IS NULL
 RETURNING *;
 
+-- name: SetActiveGroupMembersLeftAt :many
+UPDATE group_members
+SET left_at = now(),
+    version = version + 1,
+    updated_at = now()
+WHERE group_id = sqlc.arg(group_id)
+  AND left_at IS NULL
+RETURNING *;
+
 -- name: GetGroupMembership :one
 SELECT *
 FROM group_members
 WHERE group_id = sqlc.arg(group_id) AND user_id = sqlc.arg(user_id);
+
+-- name: GetActiveGroupMembership :one
+SELECT gm.group_id,
+       gm.user_id,
+       gm.role,
+       gm.muted,
+       gm.joined_at,
+       gm.left_at,
+       gm.version,
+       gm.updated_at
+FROM group_members gm
+JOIN groups g ON g.id = gm.group_id
+WHERE gm.group_id = sqlc.arg(group_id)
+  AND gm.user_id = sqlc.arg(user_id)
+  AND gm.left_at IS NULL
+  AND g.deleted_at IS NULL;
 
 -- name: CountActiveGroupMembers :one
 SELECT count(*)::bigint

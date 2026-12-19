@@ -30,6 +30,13 @@ SELECT COALESCE(MAX(seq), 0)::bigint AS seq FROM change_log;
 -- name: GetSyncMeta :one
 SELECT * FROM sync_meta WHERE id = true;
 
+-- name: GetLatestGroupChangeActor :one
+SELECT actor_id
+FROM change_log
+WHERE group_id = sqlc.arg(group_id)
+ORDER BY seq DESC
+LIMIT 1;
+
 -- name: PruneChangeLog :one
 WITH removed AS (
     DELETE FROM change_log
