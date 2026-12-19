@@ -84,6 +84,27 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) (Gro
 	return i, err
 }
 
+const getInviteByTokenHash = `-- name: GetInviteByTokenHash :one
+SELECT id, group_id, token_hash, created_by, expires_at, max_uses, uses, revoked_at, created_at FROM group_invites WHERE token_hash = $1
+`
+
+func (q *Queries) GetInviteByTokenHash(ctx context.Context, tokenHash []byte) (GroupInvite, error) {
+	row := q.db.QueryRow(ctx, getInviteByTokenHash, tokenHash)
+	var i GroupInvite
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.TokenHash,
+		&i.CreatedBy,
+		&i.ExpiresAt,
+		&i.MaxUses,
+		&i.Uses,
+		&i.RevokedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getInviteByTokenHashForUpdate = `-- name: GetInviteByTokenHashForUpdate :one
 SELECT id, group_id, token_hash, created_by, expires_at, max_uses, uses, revoked_at, created_at FROM group_invites WHERE token_hash = $1 FOR UPDATE
 `
@@ -103,6 +124,134 @@ func (q *Queries) GetInviteByTokenHashForUpdate(ctx context.Context, tokenHash [
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const getInviteCreatorProfile = `-- name: GetInviteCreatorProfile :one
+SELECT id, display_name, avatar_color, locale, version, created_at, updated_at, deleted_at
+FROM profiles
+WHERE id = $1
+`
+
+type GetInviteCreatorProfileRow struct {
+	ID          uuid.UUID
+	DisplayName string
+	AvatarColor int16
+	Locale      string
+	Version     int32
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	DeletedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) GetInviteCreatorProfile(ctx context.Context, id uuid.UUID) (GetInviteCreatorProfileRow, error) {
+	row := q.db.QueryRow(ctx, getInviteCreatorProfile, id)
+	var i GetInviteCreatorProfileRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.AvatarColor,
+		&i.Locale,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const listActiveInvitesByGroup = `-- name: ListActiveInvitesByGroup :many
+SELECT id, group_id, token_hash, created_by, expires_at, max_uses, uses, revoked_at, created_at
+FROM group_invites
+WHERE group_id = $1
+  AND revoked_at IS NULL
+ORDER BY created_at DESC, id DESC
+`
+
+func (q *Queries) ListActiveInvitesByGroup(ctx context.Context, groupID uuid.UUID) ([]GroupInvite, error) {
+	rows, err := q.db.Query(ctx, listActiveInvitesByGroup, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GroupInvite{}
+	for rows.Next() {
+		var i GroupInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.GroupID,
+			&i.TokenHash,
+			&i.CreatedBy,
+			&i.ExpiresAt,
+			&i.MaxUses,
+			&i.Uses,
+			&i.RevokedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveMemberPublicProfiles = `-- name: ListActiveMemberPublicProfiles :many
+SELECT p.id,
+       p.display_name,
+       p.avatar_color,
+       p.locale,
+       p.version,
+       p.created_at,
+       p.updated_at,
+       p.deleted_at
+FROM group_members gm
+JOIN profiles p ON p.id = gm.user_id
+WHERE gm.group_id = $1
+  AND gm.left_at IS NULL
+ORDER BY gm.joined_at ASC, gm.user_id ASC
+LIMIT 8
+`
+
+type ListActiveMemberPublicProfilesRow struct {
+	ID          uuid.UUID
+	DisplayName string
+	AvatarColor int16
+	Locale      string
+	Version     int32
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	DeletedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) ListActiveMemberPublicProfiles(ctx context.Context, groupID uuid.UUID) ([]ListActiveMemberPublicProfilesRow, error) {
+	rows, err := q.db.Query(ctx, listActiveMemberPublicProfiles, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveMemberPublicProfilesRow{}
+	for rows.Next() {
+		var i ListActiveMemberPublicProfilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.AvatarColor,
+			&i.Locale,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeInvite = `-- name: RevokeInvite :one

@@ -329,11 +329,12 @@ func TestSecretPathNeverLeaksInLogsSpansOrProblemBodies(t *testing.T) {
 	}
 	assertNoSecrets(t, "join fallback body", rec.Body.String(), secrets...)
 
-	// Authenticated invite preview stub: secret path token/query must not leak
-	// into the problem body or telemetry.
+	// Authenticated invite preview: secret path token/query must not leak
+	// into the problem body or telemetry. Without a database pool the handler
+	// fails closed with a generic internal_error.
 	inviteTarget := "/v1/invites/" + testSecret + "?email=alice@example.com&description=Dinner%20at%20Time%20Out%20Market&amount=4500"
 	rec = doRequest(t, handler, http.MethodGet, inviteTarget, "", authHeaders(""))
-	assertProblem(t, rec, http.StatusNotImplemented, "not_implemented")
+	assertProblem(t, rec, http.StatusInternalServerError, "internal_error")
 	assertNoSecrets(t, "preview problem body", rec.Body.String(), secrets...)
 
 	// Auth failure must not echo the bearer token.

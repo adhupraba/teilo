@@ -8,27 +8,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
-const joinFallbackHTML = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Teilo invite</title>
-<style>
-body { font-family: system-ui, sans-serif; margin: 2rem; line-height: 1.5; }
-main { max-width: 32rem; margin: 4rem auto; }
-</style>
-</head>
-<body>
-<main>
-<h1>Teilo</h1>
-<p>Open this invite in the Teilo app.</p>
-<p><a href="teilo://">Open Teilo</a></p>
-</main>
-</body>
-</html>
-`
-
 func buildDocsHTML(spec *openapi3.T) string {
 	var b strings.Builder
 	b.WriteString(`<!doctype html>

@@ -372,7 +372,7 @@ func TestMembersEndpointsErrorsPrivacyAndRejectedKeys(t *testing.T) {
 	assertProblem(t, rec, http.StatusUnauthorized, "unauthorized")
 
 	// Unrelated stubs remain 501.
-	rec = doRequest(t, handler, http.MethodGet, "/v1/groups/"+mainGroup.String()+"/invites", "", authHeaders(""))
+	rec = doRequest(t, handler, http.MethodGet, "/v1/groups/"+mainGroup.String()+"/snapshot", "", authHeaders(""))
 	assertProblem(t, rec, http.StatusNotImplemented, "not_implemented")
 
 	assertNoSecrets(t, "members error logs", api.logs.String(),

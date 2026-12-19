@@ -213,67 +213,6 @@ func (s *Server) GetConfig(ctx context.Context, request GetConfigRequestObject) 
 	return GetConfig200JSONResponse(cfg), nil
 }
 
-// GetAppleAppSiteAssociation implements GET /.well-known/apple-app-site-association.
-func (s *Server) GetAppleAppSiteAssociation(ctx context.Context, request GetAppleAppSiteAssociationRequestObject) (GetAppleAppSiteAssociationResponseObject, error) {
-	if s.cfg.IOSTeamID == "" || s.cfg.IOSBundleID == "" {
-		return GetAppleAppSiteAssociation404ApplicationProblemPlusJSONResponse{
-			NotFoundApplicationProblemPlusJSONResponse: NotFoundApplicationProblemPlusJSONResponse(
-				ProblemFromError(apperr.NotFound("")),
-			),
-		}, nil
-	}
-	doc := map[string]any{
-		"applinks": map[string]any{
-			"details": []any{
-				map[string]any{
-					"appIDs": []string{s.cfg.IOSTeamID + "." + s.cfg.IOSBundleID},
-					"components": []any{
-						map[string]any{"/": "/invite/*"},
-						map[string]any{"/": "/join/*"},
-					},
-				},
-			},
-		},
-	}
-	return GetAppleAppSiteAssociation200JSONResponse(doc), nil
-}
-
-// GetAssetLinks implements GET /.well-known/assetlinks.json.
-func (s *Server) GetAssetLinks(ctx context.Context, request GetAssetLinksRequestObject) (GetAssetLinksResponseObject, error) {
-	if s.cfg.AndroidPackageName == "" || s.cfg.AndroidSHA256CertFingerprint == "" {
-		return GetAssetLinks404ApplicationProblemPlusJSONResponse{
-			NotFoundApplicationProblemPlusJSONResponse: NotFoundApplicationProblemPlusJSONResponse(
-				ProblemFromError(apperr.NotFound("")),
-			),
-		}, nil
-	}
-	doc := []map[string]any{
-		{
-			"relation": []string{"delegate_permission/common.handle_all_urls"},
-			"target": map[string]any{
-				"namespace":                "android_app",
-				"package_name":             s.cfg.AndroidPackageName,
-				"sha256_cert_fingerprints": []string{s.cfg.AndroidSHA256CertFingerprint},
-			},
-		},
-	}
-	return GetAssetLinks200JSONResponse(doc), nil
-}
-
-type joinFallbackResponse struct{}
-
-func (joinFallbackResponse) VisitGetJoinFallbackResponse(w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	_, err := io.WriteString(w, joinFallbackHTML)
-	return err
-}
-
-// GetJoinFallback implements GET /join/{token}.
-func (s *Server) GetJoinFallback(ctx context.Context, request GetJoinFallbackRequestObject) (GetJoinFallbackResponseObject, error) {
-	return joinFallbackResponse{}, nil
-}
-
 type openAPISpecResponse struct {
 	body []byte
 }
@@ -336,28 +275,8 @@ func (s *Server) CreateComment(ctx context.Context, request CreateCommentRequest
 	return CreateComment501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }
 
-func (s *Server) ListInvites(ctx context.Context, request ListInvitesRequestObject) (ListInvitesResponseObject, error) {
-	return ListInvites501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) CreateInvite(ctx context.Context, request CreateInviteRequestObject) (CreateInviteResponseObject, error) {
-	return CreateInvite501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) RevokeInvite(ctx context.Context, request RevokeInviteRequestObject) (RevokeInviteResponseObject, error) {
-	return RevokeInvite501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
 func (s *Server) GetGroupSnapshot(ctx context.Context, request GetGroupSnapshotRequestObject) (GetGroupSnapshotResponseObject, error) {
 	return GetGroupSnapshot501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) PreviewInvite(ctx context.Context, request PreviewInviteRequestObject) (PreviewInviteResponseObject, error) {
-	return PreviewInvite501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) AcceptInvite(ctx context.Context, request AcceptInviteRequestObject) (AcceptInviteResponseObject, error) {
-	return AcceptInvite501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }
 
 func (s *Server) CreateSettlement(ctx context.Context, request CreateSettlementRequestObject) (CreateSettlementResponseObject, error) {
