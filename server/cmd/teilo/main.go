@@ -198,7 +198,9 @@ func runMigrateCommand(
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
-		return fmt.Errorf("migrate: parse database config: %w", err)
+		// pgconn.ParseConfigError includes the raw connection string; return a
+		// static error so malformed DSNs never print credentials.
+		return errors.New("migrate: parse database config: invalid connection string")
 	}
 	poolCfg.MaxConns = 1
 	poolCfg.ConnConfig.ConnectTimeout = migrateConnectTimeout

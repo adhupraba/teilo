@@ -133,7 +133,9 @@ func validateServe(cfg *Config) error {
 func validateURL(name, value string) error {
 	parsed, err := url.Parse(value)
 	if err != nil {
-		return fmt.Errorf("%s is not a valid URL: %w", name, err)
+		// url.Parse errors include the raw input, which may carry userinfo or
+		// tokens; never echo the value in validation errors.
+		return fmt.Errorf("%s is not a valid URL", name)
 	}
 	if parsed.Scheme == "" || parsed.Host == "" {
 		return fmt.Errorf("%s is not a valid URL: scheme and host are required", name)

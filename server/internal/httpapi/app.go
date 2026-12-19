@@ -145,7 +145,9 @@ func newApp(cfg config.Config, version string, opts serveOptions) (*App, error) 
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("parse database config: %w", err)
+		// pgconn.ParseConfigError includes the raw connection string (and best
+		// effort password redaction can still be ambiguous). Never echo it.
+		return nil, errors.New("parse database config: invalid connection string")
 	}
 	poolCfg.ConnConfig.ConnectTimeout = poolConnectTimeout
 	poolCfg.MaxConns = poolMaxConns

@@ -238,6 +238,35 @@ func schemaDSN(t *testing.T, pool *pgxpool.Pool) string {
 	return parsed.String()
 }
 
+func TestRunMigrateInvalidDSNDoesNotLeakSecret(t *testing.T) {
+	const secret = "synthetic-migrate-secret-value"
+	cases := []struct {
+		name string
+		dsn  string
+	}{
+		{name: "url", dsn: "postgres://teilo:" + secret + "@127.0.0.1:notaport/teilo_test?sslmode=disable"},
+		{name: "keyword", dsn: "host=127.0.0.1 port=notaport user=teilo password=" + secret + " dbname=teilo"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			load := func() (config.Config, error) {
+				return config.Config{DatabaseURL: tc.dsn}, nil
+			}
+			err := run(context.Background(), []string{"migrate", "up"}, nil, load, &out)
+			if err == nil {
+				t.Fatal("run(migrate up) with malformed database URL error = nil, want error")
+			}
+			if !strings.Contains(err.Error(), "invalid connection string") {
+				t.Errorf("error = %q, want safe invalid connection string message", err)
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Fatalf("error leaked database secret: %q", err)
+			}
+		})
+	}
+}
+
 func TestRunMigrateStatusDownUpAgainstPostgres(t *testing.T) {
 	pool := testdb.NewPool(t)
 	dsn := schemaDSN(t, pool)

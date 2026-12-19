@@ -429,6 +429,32 @@ func TestWorkerEnabledLifecycle(t *testing.T) {
 	waitForServeExit(t, cancel, errCh)
 }
 
+func TestServeInvalidDSNDoesNotLeakSecret(t *testing.T) {
+	const secret = "synthetic-dsn-secret-value"
+	cases := []struct {
+		name string
+		dsn  string
+	}{
+		{name: "url", dsn: "postgres://teilo:" + secret + "@127.0.0.1:notaport/teilo_test?sslmode=disable"},
+		{name: "keyword", dsn: "host=127.0.0.1 port=notaport user=teilo password=" + secret + " dbname=teilo"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := lifecycleConfig(tc.dsn, "127.0.0.1:0")
+			err := Serve(context.Background(), cfg, "test-version")
+			if err == nil {
+				t.Fatal("Serve with malformed database URL error = nil, want error")
+			}
+			if !strings.Contains(err.Error(), "invalid connection string") {
+				t.Errorf("error = %q, want safe invalid connection string message", err)
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Fatalf("error leaked database secret: %q", err)
+			}
+		})
+	}
+}
+
 func TestPullSyncObservesMetrics(t *testing.T) {
 	pool := testdb.NewPool(t)
 	api := newTestAPI(t, testConfig(), pool, Hooks{})

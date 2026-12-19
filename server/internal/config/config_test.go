@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -335,6 +336,46 @@ func TestValidateRejectsInvalidConfigWithoutEnv(t *testing.T) {
 	invalid.Addr = ""
 	if err := Validate(invalid); err == nil {
 		t.Fatal("Validate(missing addr) error = nil, want error")
+	}
+}
+
+func TestValidateRedactsInvalidURLValues(t *testing.T) {
+	const secret = "synthetic-url-secret-value"
+	cfg := Config{
+		Addr:                   ":8080",
+		DatabaseURL:            "postgres://teilo:teilo-local-dev-only@postgres:5432/teilo?sslmode=disable",
+		PublicURL:              "https://teilo.example.com",
+		AuthIssuer:             "https://auth.example.com/auth/v1",
+		AuthJWKSURL:            "https://auth.example.com/auth/v1/.well-known/jwks.json",
+		AuthAudience:           "authenticated",
+		SupabaseURL:            "https://auth.example.com",
+		SupabasePublishableKey: "publishable-key-placeholder",
+		SupabaseSecretKey:      "secret-key-placeholder",
+		RateLimitDefault:       600,
+		RateLimitMutations:     120,
+		RateLimitInviteAccept:  20,
+		RateLimitConfig:        120,
+		ChangeLogRetentionDays: 90,
+	}
+	cases := []struct {
+		name  string
+		apply func(*Config)
+	}{
+		{name: "public url", apply: func(c *Config) { c.PublicURL = "https://teilo:" + secret + "@[::1" }},
+		{name: "supabase url", apply: func(c *Config) { c.SupabaseURL = "https://teilo:" + secret + "@[::1" }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			invalid := cfg
+			tc.apply(&invalid)
+			err := Validate(invalid)
+			if err == nil {
+				t.Fatal("Validate error = nil, want invalid URL error")
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Fatalf("validation error leaked URL secret: %q", err)
+			}
+		})
 	}
 }
 

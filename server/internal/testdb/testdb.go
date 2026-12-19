@@ -38,7 +38,7 @@ func NewPool(t testing.TB) *pgxpool.Pool {
 
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		t.Fatalf("testdb: parse DSN: %v", err)
+		t.Fatalf("testdb: parse DSN: invalid connection string")
 	}
 	schema := uniqueSchemaName(t)
 
