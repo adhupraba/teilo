@@ -662,9 +662,10 @@ func TestAuthAndIdempotencyHeaders(t *testing.T) {
 		}
 	}
 
-	// A valid UUIDv7 key passes the idempotency check and reaches a stub.
+	// A valid UUIDv7 key passes the idempotency check and reaches the handler;
+	// with no database pool configured the mutation fails closed as internal.
 	rec = doRequest(t, handler, http.MethodDelete, "/v1/comments/"+testUUIDv7+"?base_version=1", "", authHeaders(testUUIDv7Alt))
-	assertProblem(t, rec, http.StatusNotImplemented, "not_implemented")
+	assertProblem(t, rec, http.StatusInternalServerError, "internal_error")
 }
 
 func concretePath(path string) string {

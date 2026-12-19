@@ -12,6 +12,78 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getLatestSettlementChangeActor = `-- name: GetLatestSettlementChangeActor :one
+SELECT actor_id
+FROM change_log
+WHERE group_id = $1
+  AND entity_type = 'settlement'
+  AND entity_id = $2
+ORDER BY seq DESC
+LIMIT 1
+`
+
+type GetLatestSettlementChangeActorParams struct {
+	GroupID  uuid.UUID
+	EntityID uuid.UUID
+}
+
+func (q *Queries) GetLatestSettlementChangeActor(ctx context.Context, arg GetLatestSettlementChangeActorParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getLatestSettlementChangeActor, arg.GroupID, arg.EntityID)
+	var actor_id uuid.UUID
+	err := row.Scan(&actor_id)
+	return actor_id, err
+}
+
+const getSettlement = `-- name: GetSettlement :one
+SELECT id, group_id, from_user_id, to_user_id, amount_minor, currency, settlement_date, note, created_by, version, created_at, updated_at, deleted_at FROM settlements WHERE id = $1
+`
+
+func (q *Queries) GetSettlement(ctx context.Context, id uuid.UUID) (Settlement, error) {
+	row := q.db.QueryRow(ctx, getSettlement, id)
+	var i Settlement
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.FromUserID,
+		&i.ToUserID,
+		&i.AmountMinor,
+		&i.Currency,
+		&i.SettlementDate,
+		&i.Note,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getSettlementForUpdate = `-- name: GetSettlementForUpdate :one
+SELECT id, group_id, from_user_id, to_user_id, amount_minor, currency, settlement_date, note, created_by, version, created_at, updated_at, deleted_at FROM settlements WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetSettlementForUpdate(ctx context.Context, id uuid.UUID) (Settlement, error) {
+	row := q.db.QueryRow(ctx, getSettlementForUpdate, id)
+	var i Settlement
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.FromUserID,
+		&i.ToUserID,
+		&i.AmountMinor,
+		&i.Currency,
+		&i.SettlementDate,
+		&i.Note,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const insertSettlement = `-- name: InsertSettlement :one
 INSERT INTO settlements (
     id, group_id, from_user_id, to_user_id, amount_minor, currency,

@@ -251,32 +251,8 @@ func (s *Server) ListActivity(ctx context.Context, request ListActivityRequestOb
 	return ListActivity501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }
 
-func (s *Server) DeleteComment(ctx context.Context, request DeleteCommentRequestObject) (DeleteCommentResponseObject, error) {
-	return DeleteComment501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) UpdateComment(ctx context.Context, request UpdateCommentRequestObject) (UpdateCommentResponseObject, error) {
-	return UpdateComment501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) CreateComment(ctx context.Context, request CreateCommentRequestObject) (CreateCommentResponseObject, error) {
-	return CreateComment501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
 func (s *Server) GetGroupSnapshot(ctx context.Context, request GetGroupSnapshotRequestObject) (GetGroupSnapshotResponseObject, error) {
 	return GetGroupSnapshot501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) CreateSettlement(ctx context.Context, request CreateSettlementRequestObject) (CreateSettlementResponseObject, error) {
-	return CreateSettlement501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) DeleteSettlement(ctx context.Context, request DeleteSettlementRequestObject) (DeleteSettlementResponseObject, error) {
-	return DeleteSettlement501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
-}
-
-func (s *Server) UpdateSettlement(ctx context.Context, request UpdateSettlementRequestObject) (UpdateSettlementResponseObject, error) {
-	return UpdateSettlement501ApplicationProblemPlusJSONResponse{NotImplementedApplicationProblemPlusJSONResponse: NotImplementedApplicationProblemPlusJSONResponse(notImplementedProblem())}, nil
 }
 
 func (s *Server) PullSync(ctx context.Context, request PullSyncRequestObject) (PullSyncResponseObject, error) {

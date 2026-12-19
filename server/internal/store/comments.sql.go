@@ -11,6 +11,70 @@ import (
 	"github.com/google/uuid"
 )
 
+const getComment = `-- name: GetComment :one
+SELECT id, group_id, expense_id, author_id, body, version, created_at, updated_at, deleted_at FROM comments WHERE id = $1
+`
+
+func (q *Queries) GetComment(ctx context.Context, id uuid.UUID) (Comment, error) {
+	row := q.db.QueryRow(ctx, getComment, id)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.ExpenseID,
+		&i.AuthorID,
+		&i.Body,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getCommentForUpdate = `-- name: GetCommentForUpdate :one
+SELECT id, group_id, expense_id, author_id, body, version, created_at, updated_at, deleted_at FROM comments WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetCommentForUpdate(ctx context.Context, id uuid.UUID) (Comment, error) {
+	row := q.db.QueryRow(ctx, getCommentForUpdate, id)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.ExpenseID,
+		&i.AuthorID,
+		&i.Body,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getLatestCommentChangeActor = `-- name: GetLatestCommentChangeActor :one
+SELECT actor_id
+FROM change_log
+WHERE group_id = $1
+  AND entity_type = 'comment'
+  AND entity_id = $2
+ORDER BY seq DESC
+LIMIT 1
+`
+
+type GetLatestCommentChangeActorParams struct {
+	GroupID  uuid.UUID
+	EntityID uuid.UUID
+}
+
+func (q *Queries) GetLatestCommentChangeActor(ctx context.Context, arg GetLatestCommentChangeActorParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getLatestCommentChangeActor, arg.GroupID, arg.EntityID)
+	var actor_id uuid.UUID
+	err := row.Scan(&actor_id)
+	return actor_id, err
+}
+
 const insertComment = `-- name: InsertComment :one
 INSERT INTO comments (id, group_id, expense_id, author_id, body)
 VALUES (

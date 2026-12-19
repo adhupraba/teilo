@@ -24,3 +24,18 @@ SET deleted_at = now(),
     updated_at = now()
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL
 RETURNING *;
+
+-- name: GetComment :one
+SELECT * FROM comments WHERE id = sqlc.arg(id);
+
+-- name: GetCommentForUpdate :one
+SELECT * FROM comments WHERE id = sqlc.arg(id) FOR UPDATE;
+
+-- name: GetLatestCommentChangeActor :one
+SELECT actor_id
+FROM change_log
+WHERE group_id = sqlc.arg(group_id)
+  AND entity_type = 'comment'
+  AND entity_id = sqlc.arg(entity_id)
+ORDER BY seq DESC
+LIMIT 1;

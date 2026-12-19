@@ -45,3 +45,18 @@ FROM settlements
 WHERE group_id = sqlc.arg(group_id)
   AND deleted_at IS NULL
 ORDER BY id;
+
+-- name: GetSettlement :one
+SELECT * FROM settlements WHERE id = sqlc.arg(id);
+
+-- name: GetSettlementForUpdate :one
+SELECT * FROM settlements WHERE id = sqlc.arg(id) FOR UPDATE;
+
+-- name: GetLatestSettlementChangeActor :one
+SELECT actor_id
+FROM change_log
+WHERE group_id = sqlc.arg(group_id)
+  AND entity_type = 'settlement'
+  AND entity_id = sqlc.arg(entity_id)
+ORDER BY seq DESC
+LIMIT 1;
