@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/adhupraba/teilo/server/internal/apperr"
@@ -70,6 +71,20 @@ type Server struct {
 	swagger     *openapi3.T
 	docsHTML    string
 	openAPISpec []byte
+	draining    atomic.Bool
+}
+
+// SetDraining marks the server as shutting down so /readyz returns 503 while
+// in-flight requests drain.
+func (s *Server) SetDraining() {
+	if s != nil {
+		s.draining.Store(true)
+	}
+}
+
+// Draining reports whether graceful shutdown has started.
+func (s *Server) Draining() bool {
+	return s != nil && s.draining.Load()
 }
 
 // New constructs the HTTP API server. Telemetry defaults to a fresh local
@@ -147,7 +162,7 @@ func (s *Server) GetHealthz(ctx context.Context, request GetHealthzRequestObject
 
 // GetReadyz implements GET /readyz.
 func (s *Server) GetReadyz(ctx context.Context, request GetReadyzRequestObject) (GetReadyzResponseObject, error) {
-	if s.pool == nil {
+	if s.draining.Load() || s.pool == nil {
 		return readyzUnavailable(), nil
 	}
 	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)

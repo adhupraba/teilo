@@ -306,6 +306,38 @@ func TestLoadRejectsInvalidURLsAndLimits(t *testing.T) {
 	}
 }
 
+func TestValidateRejectsInvalidConfigWithoutEnv(t *testing.T) {
+	valid := Config{
+		Addr:                   ":8080",
+		DatabaseURL:            "postgres://teilo:teilo-local-dev-only@postgres:5432/teilo?sslmode=disable",
+		PublicURL:              "https://teilo.example.com",
+		AuthIssuer:             "https://auth.example.com/auth/v1",
+		AuthJWKSURL:            "https://auth.example.com/auth/v1/.well-known/jwks.json",
+		AuthAudience:           "authenticated",
+		SupabaseURL:            "https://auth.example.com",
+		SupabasePublishableKey: "publishable-key-placeholder",
+		SupabaseSecretKey:      "secret-key-placeholder",
+		RateLimitDefault:       600,
+		RateLimitMutations:     120,
+		RateLimitInviteAccept:  20,
+		RateLimitConfig:        120,
+		ChangeLogRetentionDays: 90,
+	}
+	if err := Validate(valid); err != nil {
+		t.Fatalf("Validate(valid) error = %v", err)
+	}
+	invalid := valid
+	invalid.PublicURL = ""
+	if err := Validate(invalid); err == nil {
+		t.Fatal("Validate(missing public URL) error = nil, want error")
+	}
+	invalid = valid
+	invalid.Addr = ""
+	if err := Validate(invalid); err == nil {
+		t.Fatal("Validate(missing addr) error = nil, want error")
+	}
+}
+
 func TestLoadForMigrateRequiresOnlyDatabaseURL(t *testing.T) {
 	clearTeiloEnv(t)
 	t.Setenv("TEILO_DATABASE_URL", "postgres://teilo:teilo-local-dev-only@postgres:5432/teilo?sslmode=disable")

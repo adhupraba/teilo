@@ -7,6 +7,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 MAKEFILE = ROOT / "Makefile"
 COMPOSE = ROOT / "deploy" / "docker-compose.yml"
 ENV_EXAMPLE = ROOT / "deploy" / ".env.example"
+DOCKERFILE = ROOT / "server" / "Dockerfile"
 
 REQUIRED_ENV_NAMES = [
     "TEILO_ADDR",
@@ -162,7 +163,16 @@ class DeployTest(unittest.TestCase):
 
         self.assertRegex(migrate, r"(?m)^\s+context:\s+\.\./server\s*$")
         self.assertRegex(api, r"(?m)^\s+context:\s+\.\./server\s*$")
-        self.assertIn("migrate up", text)
+        self.assertRegex(
+            migrate,
+            r'(?m)^\s+command:\s*\[\s*"migrate"\s*,\s*"up"\s*\]\s*$',
+        )
+        self.assertRegex(
+            api,
+            r'(?m)^\s+command:\s*\[\s*"serve"\s*\]\s*$',
+        )
+        self.assertIn("image: teilo-server:local", migrate)
+        self.assertIn("image: teilo-server:local", api)
 
         migrate_depends = indented_block(migrate, "depends_on", 4)
         self.assertIsNotNone(migrate_depends)
@@ -242,6 +252,23 @@ class DeployTest(unittest.TestCase):
         pii = "\n".join(recipe_lines(text, "pii-check"))
         self.assertIn("tools/check_pii.py", pii)
         self.assertIn("git ls-files", pii)
+
+    def test_server_dockerfile_static_nonroot_pinned_base(self):
+        self.assertTrue(DOCKERFILE.is_file(), "server/Dockerfile is missing")
+        text = DOCKERFILE.read_text(encoding="utf-8")
+        self.assertIn("golang:1.27.5", text)
+        self.assertIn("CGO_ENABLED=0", text)
+        self.assertIn("-X main.version=", text)
+        self.assertIn("EXPOSE 8080", text)
+        self.assertRegex(text, r"(?m)^USER nonroot$")
+        self.assertRegex(text, r'(?m)^ENTRYPOINT \["/teilo"\]$')
+        self.assertRegex(
+            text,
+            r"gcr\.io/distroless/static-debian12:nonroot@sha256:[0-9a-f]{64}",
+        )
+        self.assertNotIn("@latest", text)
+        final_stage = text.rsplit("FROM ", 1)[1]
+        self.assertIn("distroless", final_stage)
 
     def test_placeholder_targets_fail_clearly(self):
         for target in (

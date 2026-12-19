@@ -53,9 +53,13 @@ func (s *Server) PullSync(ctx context.Context, request PullSyncRequestObject) (P
 		}
 		limit = *request.Params.Limit
 	}
+	pullStart := time.Now()
 	result, err := syncpkg.Pull(ctx, store.New(s.pool), userID, cursor, limit)
 	if err != nil {
 		return nil, err
+	}
+	if s.telemetry != nil && s.telemetry.Metrics != nil {
+		s.telemetry.Metrics.ObserveSyncPull(time.Since(pullStart), len(result.Changes))
 	}
 	changes := make([]SyncChange, 0, len(result.Changes))
 	for _, change := range result.Changes {

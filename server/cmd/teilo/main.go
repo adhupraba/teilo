@@ -9,16 +9,36 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/adhupraba/teilo/server/internal/config"
+	"github.com/adhupraba/teilo/server/internal/httpapi"
+	"github.com/adhupraba/teilo/server/migrations"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pressly/goose/v3"
 )
 
 // version is overridden at build time with -ldflags "-X main.version=...".
 var version = "0.1.0"
 
 const usageText = "usage: teilo serve | migrate <up|down|status|create <name>> | version"
+
+const (
+	defaultMigrationsDir  = "migrations"
+	migrateConnectTimeout = 10 * time.Second
+)
+
+var migrationNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$`)
+
+type cliDeps struct {
+	serve      func(context.Context, config.Config) error
+	migrate    func(context.Context, string, string, config.Config, io.Writer, string) error
+	migrateDir string
+}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -37,6 +57,27 @@ func run(
 	loadMigrate func() (config.Config, error),
 	stdout io.Writer,
 ) error {
+	return runWithDeps(ctx, args, loadServe, loadMigrate, stdout, cliDeps{
+		serve:      runServe,
+		migrate:    runMigrateCommand,
+		migrateDir: defaultMigrationsDir,
+	})
+}
+
+func runWithDeps(
+	ctx context.Context,
+	args []string,
+	loadServe func() (config.Config, error),
+	loadMigrate func() (config.Config, error),
+	stdout io.Writer,
+	deps cliDeps,
+) error {
+	if deps.migrate == nil {
+		deps.migrate = runMigrateCommand
+	}
+	if strings.TrimSpace(deps.migrateDir) == "" {
+		deps.migrateDir = defaultMigrationsDir
+	}
 	if len(args) == 0 {
 		return errors.New(usageText)
 	}
@@ -64,21 +105,28 @@ func run(
 		if err != nil {
 			return err
 		}
-		return runServe(ctx, cfg)
+		if deps.serve == nil {
+			return errors.New("serve: runner is not configured")
+		}
+		return deps.serve(ctx, cfg)
 	case "migrate":
-		return runMigrate(ctx, args[1:], loadMigrate)
+		return runMigrate(ctx, args[1:], loadMigrate, stdout, deps)
 	default:
 		return fmt.Errorf("unknown command %q: %s", args[0], usageText)
 	}
 }
 
 func runServe(ctx context.Context, cfg config.Config) error {
-	_ = ctx
-	_ = cfg
-	return errors.New("serve is not implemented yet")
+	return httpapi.Serve(ctx, cfg, version)
 }
 
-func runMigrate(ctx context.Context, args []string, loadMigrate func() (config.Config, error)) error {
+func runMigrate(
+	ctx context.Context,
+	args []string,
+	loadMigrate func() (config.Config, error),
+	stdout io.Writer,
+	deps cliDeps,
+) error {
 	if len(args) == 0 {
 		return errors.New("usage: teilo migrate <up|down|status|create <name>>")
 	}
@@ -88,25 +136,109 @@ func runMigrate(ctx context.Context, args []string, loadMigrate func() (config.C
 		if len(args) != 1 {
 			return errors.New("usage: teilo migrate <up|down|status|create <name>>")
 		}
-		return runMigrateCommand(ctx, args[0], "", loadMigrate)
+		return runMigrateSubcommand(ctx, args[0], "", loadMigrate, stdout, deps)
 	case "create":
 		if len(args) != 2 || strings.TrimSpace(args[1]) == "" {
 			return errors.New("usage: teilo migrate create <name>")
 		}
-		return runMigrateCommand(ctx, args[0], args[1], loadMigrate)
+		return runMigrateSubcommand(ctx, args[0], args[1], loadMigrate, stdout, deps)
 	default:
 		return fmt.Errorf("unknown migrate subcommand %q: usage: teilo migrate <up|down|status|create <name>>", args[0])
 	}
 }
 
-func runMigrateCommand(ctx context.Context, subcommand, name string, loadMigrate func() (config.Config, error)) error {
-	_ = ctx
-	_ = name
+func runMigrateSubcommand(
+	ctx context.Context,
+	subcommand, name string,
+	loadMigrate func() (config.Config, error),
+	stdout io.Writer,
+	deps cliDeps,
+) error {
 	if loadMigrate == nil {
 		return errors.New("migrate: config loader is not configured")
 	}
-	if _, err := loadMigrate(); err != nil {
+	cfg, err := loadMigrate()
+	if err != nil {
 		return err
 	}
-	return fmt.Errorf("migrate %s is not implemented yet", subcommand)
+	if deps.migrate == nil {
+		return errors.New("migrate: runner is not configured")
+	}
+	return deps.migrate(ctx, subcommand, name, cfg, stdout, deps.migrateDir)
+}
+
+func runMigrateCommand(
+	ctx context.Context,
+	subcommand, name string,
+	cfg config.Config,
+	stdout io.Writer,
+	migrationsDir string,
+) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if stdout == nil {
+		stdout = io.Discard
+	}
+
+	if subcommand == "create" {
+		if !migrationNameRe.MatchString(name) {
+			return errors.New("migrate create: name must contain only letters, digits, underscores or hyphens")
+		}
+		dir := strings.TrimSpace(migrationsDir)
+		if dir == "" {
+			dir = defaultMigrationsDir
+		}
+		goose.SetSequential(true)
+		if err := goose.CreateWithTemplate(nil, dir, nil, name, "sql"); err != nil {
+			return fmt.Errorf("migrate create: %w", err)
+		}
+		return nil
+	}
+
+	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("migrate: parse database config: %w", err)
+	}
+	poolCfg.MaxConns = 1
+	poolCfg.ConnConfig.ConnectTimeout = migrateConnectTimeout
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	if err != nil {
+		return fmt.Errorf("migrate: create database pool: %w", err)
+	}
+	defer pool.Close()
+
+	switch subcommand {
+	case "up":
+		if err := migrations.Up(ctx, pool); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintln(stdout, "migrate up: ok")
+		return err
+	case "down":
+		if err := migrations.Down(ctx, pool); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintln(stdout, "migrate down: ok")
+		return err
+	case "status":
+		status, err := migrations.Status(ctx, pool)
+		if err != nil {
+			return err
+		}
+		for _, entry := range status {
+			var version int64
+			var source string
+			if entry.Source != nil {
+				version = entry.Source.Version
+				source = filepath.Base(entry.Source.Path)
+			}
+			if _, err := fmt.Fprintf(stdout, "%d %s %s\n", version, entry.State, source); err != nil {
+				return err
+			}
+		}
+		return nil
+	default:
+		return fmt.Errorf("unknown migrate subcommand %q", subcommand)
+	}
 }

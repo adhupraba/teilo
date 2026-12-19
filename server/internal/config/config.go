@@ -45,10 +45,19 @@ func Load() (Config, error) {
 	if err := env.Parse(&cfg); err != nil {
 		return Config{}, fmt.Errorf("load config: %w", err)
 	}
-	if err := validateServe(&cfg); err != nil {
+	if err := Validate(cfg); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// Validate checks a loaded Config for the fields required by `teilo serve`.
+// It never includes configuration values in returned errors.
+func Validate(cfg Config) error {
+	if strings.TrimSpace(cfg.Addr) == "" {
+		return fmt.Errorf("TEILO_ADDR is required")
+	}
+	return validateServe(&cfg)
 }
 
 // LoadForMigrate reads the minimal configuration required by `teilo migrate`.
