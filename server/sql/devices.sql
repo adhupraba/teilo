@@ -18,3 +18,6 @@ WHERE push_token = sqlc.arg(push_token)
 
 -- name: DeleteDevicesForUser :exec
 DELETE FROM devices WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteDeviceByID :exec
+DELETE FROM devices WHERE id = sqlc.arg(id);

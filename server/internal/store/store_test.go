@@ -558,7 +558,7 @@ func TestBaselineQueriesSmoke(t *testing.T) {
 	check(q.InsertNotificationOutbox(ctx, store.InsertNotificationOutboxParams{
 		Type: "expense_added", GroupID: groupID, ActorID: p1, Payload: []byte(`{}`),
 	}), "InsertNotificationOutbox")
-	claimed, err := q.ClaimNotificationOutbox(ctx, 10)
+	claimed, err := q.ClaimNotificationOutbox(ctx, store.ClaimNotificationOutboxParams{Now: ts(time.Minute), BatchSize: 10})
 	check(err, "ClaimNotificationOutbox")
 	if len(claimed) == 0 {
 		t.Fatal("ClaimNotificationOutbox returned no rows")
@@ -566,12 +566,12 @@ func TestBaselineQueriesSmoke(t *testing.T) {
 	check(q.MarkOutboxFailed(ctx, store.MarkOutboxFailedParams{
 		ID: claimed[0].ID, LastError: str("safe_code"), AvailableAt: ts(0), ProcessedAt: pgtype.Timestamptz{},
 	}), "MarkOutboxFailed")
-	claimed, err = q.ClaimNotificationOutbox(ctx, 10)
+	claimed, err = q.ClaimNotificationOutbox(ctx, store.ClaimNotificationOutboxParams{Now: ts(time.Minute), BatchSize: 10})
 	check(err, "ClaimNotificationOutbox retry")
 	if len(claimed) == 0 {
 		t.Fatal("ClaimNotificationOutbox retry returned no rows")
 	}
-	check(q.MarkOutboxProcessed(ctx, store.MarkOutboxProcessedParams{ID: claimed[0].ID, LastError: str("push_disabled")}), "MarkOutboxProcessed")
+	check(q.MarkOutboxProcessed(ctx, store.MarkOutboxProcessedParams{ProcessedAt: ts(0), ID: claimed[0].ID, LastError: str("push_disabled")}), "MarkOutboxProcessed")
 
 	seq, err := q.InsertChangeLog(ctx, store.InsertChangeLogParams{
 		GroupID: groupID, EntityType: "group", EntityID: groupID, Op: "upsert", EntityVersion: 2, ActorID: p1,
@@ -641,13 +641,13 @@ func TestBaselineQueriesSmoke(t *testing.T) {
 	if !due {
 		t.Fatal("HasDueDeletionJobs = false, want true")
 	}
-	jobs, err := q.ClaimDeletionJobs(ctx, 10)
+	jobs, err := q.ClaimDeletionJobs(ctx, store.ClaimDeletionJobsParams{Now: ts(time.Minute), BatchSize: 10})
 	check(err, "ClaimDeletionJobs")
 	if len(jobs) != 1 || jobs[0].UserID != p2 {
 		t.Fatalf("ClaimDeletionJobs = %+v, want user %s", jobs, p2)
 	}
 	check(q.FailDeletionJob(ctx, store.FailDeletionJobParams{UserID: p2, LastError: str("retry"), AvailableAt: ts(0)}), "FailDeletionJob")
-	check(q.CompleteDeletionJob(ctx, p2), "CompleteDeletionJob")
+	check(q.CompleteDeletionJob(ctx, store.CompleteDeletionJobParams{CompletedAt: ts(0), UserID: p2}), "CompleteDeletionJob")
 	due, err = q.HasDueDeletionJobs(ctx)
 	check(err, "HasDueDeletionJobs after complete")
 	if due {

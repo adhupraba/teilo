@@ -12,14 +12,14 @@ RETURNING *;
 -- name: ClaimDeletionJobs :many
 SELECT *
 FROM account_deletion_jobs
-WHERE completed_at IS NULL AND available_at <= now()
+WHERE completed_at IS NULL AND available_at <= sqlc.arg(now)::timestamptz
 ORDER BY available_at, user_id
 LIMIT sqlc.arg(batch_size)::int
 FOR UPDATE SKIP LOCKED;
 
 -- name: CompleteDeletionJob :exec
 UPDATE account_deletion_jobs
-SET completed_at = now()
+SET completed_at = sqlc.arg(completed_at)::timestamptz
 WHERE user_id = sqlc.arg(user_id);
 
 -- name: FailDeletionJob :exec

@@ -15,14 +15,19 @@ import (
 const claimNotificationOutbox = `-- name: ClaimNotificationOutbox :many
 SELECT id, type, group_id, actor_id, payload, available_at, attempts, last_error, created_at, processed_at
 FROM notification_outbox
-WHERE processed_at IS NULL AND available_at <= now()
+WHERE processed_at IS NULL AND available_at <= $1::timestamptz
 ORDER BY available_at, id
-LIMIT $1::int
+LIMIT $2::int
 FOR UPDATE SKIP LOCKED
 `
 
-func (q *Queries) ClaimNotificationOutbox(ctx context.Context, batchSize int32) ([]NotificationOutbox, error) {
-	rows, err := q.db.Query(ctx, claimNotificationOutbox, batchSize)
+type ClaimNotificationOutboxParams struct {
+	Now       pgtype.Timestamptz
+	BatchSize int32
+}
+
+func (q *Queries) ClaimNotificationOutbox(ctx context.Context, arg ClaimNotificationOutboxParams) ([]NotificationOutbox, error) {
+	rows, err := q.db.Query(ctx, claimNotificationOutbox, arg.Now, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +57,27 @@ func (q *Queries) ClaimNotificationOutbox(ctx context.Context, batchSize int32) 
 	return items, nil
 }
 
+const getNotificationActorName = `-- name: GetNotificationActorName :one
+SELECT COALESCE(
+    (
+        SELECT CASE
+            WHEN deleted_at IS NULL AND display_name <> 'Deleted user' THEN display_name
+            ELSE 'Someone'
+        END
+        FROM profiles
+        WHERE id = $1::uuid
+    ),
+    'Someone'
+)::text AS display_name
+`
+
+func (q *Queries) GetNotificationActorName(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getNotificationActorName, id)
+	var display_name string
+	err := row.Scan(&display_name)
+	return display_name, err
+}
+
 const insertNotificationOutbox = `-- name: InsertNotificationOutbox :exec
 INSERT INTO notification_outbox (type, group_id, actor_id, payload)
 VALUES (
@@ -79,12 +105,70 @@ func (q *Queries) InsertNotificationOutbox(ctx context.Context, arg InsertNotifi
 	return err
 }
 
+const listOutboxRecipientDevices = `-- name: ListOutboxRecipientDevices :many
+SELECT d.id AS device_id,
+       d.user_id,
+       d.platform,
+       d.push_token,
+       p.locale
+FROM group_members gm
+JOIN profiles p ON p.id = gm.user_id
+JOIN devices d ON d.user_id = p.id
+WHERE gm.group_id = $1::uuid
+  AND gm.left_at IS NULL
+  AND gm.muted = false
+  AND gm.user_id <> $2::uuid
+  AND p.deleted_at IS NULL
+  AND COALESCE((p.notification_prefs ->> $3::text)::boolean, true) = true
+ORDER BY d.id
+`
+
+type ListOutboxRecipientDevicesParams struct {
+	GroupID uuid.UUID
+	ActorID uuid.UUID
+	Type    string
+}
+
+type ListOutboxRecipientDevicesRow struct {
+	DeviceID  uuid.UUID
+	UserID    uuid.UUID
+	Platform  string
+	PushToken string
+	Locale    string
+}
+
+func (q *Queries) ListOutboxRecipientDevices(ctx context.Context, arg ListOutboxRecipientDevicesParams) ([]ListOutboxRecipientDevicesRow, error) {
+	rows, err := q.db.Query(ctx, listOutboxRecipientDevices, arg.GroupID, arg.ActorID, arg.Type)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOutboxRecipientDevicesRow{}
+	for rows.Next() {
+		var i ListOutboxRecipientDevicesRow
+		if err := rows.Scan(
+			&i.DeviceID,
+			&i.UserID,
+			&i.Platform,
+			&i.PushToken,
+			&i.Locale,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markOutboxFailed = `-- name: MarkOutboxFailed :exec
 UPDATE notification_outbox
 SET attempts = attempts + 1,
     last_error = $1,
-    available_at = $2,
-    processed_at = COALESCE($3, processed_at)
+    available_at = $2::timestamptz,
+    processed_at = COALESCE($3::timestamptz, processed_at)
 WHERE id = $4
 `
 
@@ -107,17 +191,18 @@ func (q *Queries) MarkOutboxFailed(ctx context.Context, arg MarkOutboxFailedPara
 
 const markOutboxProcessed = `-- name: MarkOutboxProcessed :exec
 UPDATE notification_outbox
-SET processed_at = now(),
-    last_error = COALESCE($1, last_error)
-WHERE id = $2
+SET processed_at = $1::timestamptz,
+    last_error = COALESCE($2, last_error)
+WHERE id = $3
 `
 
 type MarkOutboxProcessedParams struct {
-	LastError *string
-	ID        int64
+	ProcessedAt pgtype.Timestamptz
+	LastError   *string
+	ID          int64
 }
 
 func (q *Queries) MarkOutboxProcessed(ctx context.Context, arg MarkOutboxProcessedParams) error {
-	_, err := q.db.Exec(ctx, markOutboxProcessed, arg.LastError, arg.ID)
+	_, err := q.db.Exec(ctx, markOutboxProcessed, arg.ProcessedAt, arg.LastError, arg.ID)
 	return err
 }

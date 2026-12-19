@@ -15,14 +15,19 @@ import (
 const claimDeletionJobs = `-- name: ClaimDeletionJobs :many
 SELECT user_id, requested_at, attempts, last_error, completed_at, available_at
 FROM account_deletion_jobs
-WHERE completed_at IS NULL AND available_at <= now()
+WHERE completed_at IS NULL AND available_at <= $1::timestamptz
 ORDER BY available_at, user_id
-LIMIT $1::int
+LIMIT $2::int
 FOR UPDATE SKIP LOCKED
 `
 
-func (q *Queries) ClaimDeletionJobs(ctx context.Context, batchSize int32) ([]AccountDeletionJob, error) {
-	rows, err := q.db.Query(ctx, claimDeletionJobs, batchSize)
+type ClaimDeletionJobsParams struct {
+	Now       pgtype.Timestamptz
+	BatchSize int32
+}
+
+func (q *Queries) ClaimDeletionJobs(ctx context.Context, arg ClaimDeletionJobsParams) ([]AccountDeletionJob, error) {
+	rows, err := q.db.Query(ctx, claimDeletionJobs, arg.Now, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
@@ -50,12 +55,17 @@ func (q *Queries) ClaimDeletionJobs(ctx context.Context, batchSize int32) ([]Acc
 
 const completeDeletionJob = `-- name: CompleteDeletionJob :exec
 UPDATE account_deletion_jobs
-SET completed_at = now()
-WHERE user_id = $1
+SET completed_at = $1::timestamptz
+WHERE user_id = $2
 `
 
-func (q *Queries) CompleteDeletionJob(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, completeDeletionJob, userID)
+type CompleteDeletionJobParams struct {
+	CompletedAt pgtype.Timestamptz
+	UserID      uuid.UUID
+}
+
+func (q *Queries) CompleteDeletionJob(ctx context.Context, arg CompleteDeletionJobParams) error {
+	_, err := q.db.Exec(ctx, completeDeletionJob, arg.CompletedAt, arg.UserID)
 	return err
 }
 

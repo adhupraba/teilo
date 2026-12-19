@@ -25,6 +25,15 @@ func (q *Queries) DeleteDevice(ctx context.Context, arg DeleteDeviceParams) erro
 	return err
 }
 
+const deleteDeviceByID = `-- name: DeleteDeviceByID :exec
+DELETE FROM devices WHERE id = $1
+`
+
+func (q *Queries) DeleteDeviceByID(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDeviceByID, id)
+	return err
+}
+
 const deleteDeviceByPushToken = `-- name: DeleteDeviceByPushToken :exec
 DELETE FROM devices
 WHERE push_token = $1
