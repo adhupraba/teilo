@@ -39,45 +39,48 @@ SET deleted_at = now(),
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL
 RETURNING *;
 
--- ReplaceExpensePayers deletes every existing payer row for the expense and
--- inserts the supplied arrays in one statement. Both arrays are matched by
--- position.
--- name: ReplaceExpensePayers :exec
-WITH removed AS (
-    DELETE FROM expense_payers WHERE expense_id = sqlc.arg(expense_id)
-),
-input AS (
-    SELECT p.user_id, a.amount_minor
-    FROM unnest(sqlc.arg(user_ids)::uuid[]) WITH ORDINALITY AS p(user_id, ord)
-    JOIN unnest(sqlc.arg(amounts)::bigint[]) WITH ORDINALITY AS a(amount_minor, ord)
-      ON a.ord = p.ord
-)
-INSERT INTO expense_payers (expense_id, user_id, amount_minor)
-SELECT sqlc.arg(expense_id)::uuid, input.user_id, input.amount_minor
-FROM input;
+-- DeleteExpensePayers and InsertExpensePayers replace payer rows together in
+-- the caller's transaction. Insert takes a JSON array of {user_id,
+-- amount_minor} objects, avoiding positional-array truncation or misalignment.
+-- name: DeleteExpensePayers :exec
+DELETE FROM expense_payers WHERE expense_id = sqlc.arg(expense_id);
 
--- ReplaceExpenseSplits deletes every existing split row for the expense and
--- inserts the supplied arrays in one statement. Arrays are matched by
--- position; input_values uses -1 to represent SQL NULL (the schema CHECK
--- input_value >= 0 makes -1 impossible to store).
--- name: ReplaceExpenseSplits :exec
-WITH removed AS (
-    DELETE FROM expense_splits WHERE expense_id = sqlc.arg(expense_id)
-),
-input AS (
-    SELECT p.user_id, a.amount_minor, v.input_value
-    FROM unnest(sqlc.arg(user_ids)::uuid[]) WITH ORDINALITY AS p(user_id, ord)
-    JOIN unnest(sqlc.arg(amounts)::bigint[]) WITH ORDINALITY AS a(amount_minor, ord)
-      ON a.ord = p.ord
-    JOIN unnest(sqlc.arg(input_values)::bigint[]) WITH ORDINALITY AS v(input_value, ord)
-      ON v.ord = p.ord
-)
+-- name: InsertExpensePayers :exec
+INSERT INTO expense_payers (expense_id, user_id, amount_minor)
+SELECT sqlc.arg(expense_id)::uuid,
+       (elem->>'user_id')::uuid,
+       (elem->>'amount_minor')::bigint
+FROM jsonb_array_elements(sqlc.arg(payers)::jsonb) AS t(elem);
+
+-- DeleteExpenseSplits and InsertExpenseSplits replace split rows together in
+-- the caller's transaction. Insert takes a JSON array of {user_id,
+-- amount_minor, input_value} objects; a JSON null input_value is stored as SQL
+-- NULL, unlike a sentinel this preserves genuine zero input values safely.
+-- name: DeleteExpenseSplits :exec
+DELETE FROM expense_splits WHERE expense_id = sqlc.arg(expense_id);
+
+-- name: InsertExpenseSplits :exec
 INSERT INTO expense_splits (expense_id, user_id, amount_minor, input_value)
 SELECT sqlc.arg(expense_id)::uuid,
-       input.user_id,
-       input.amount_minor,
-       NULLIF(input.input_value, -1)
-FROM input;
+       (elem->>'user_id')::uuid,
+       (elem->>'amount_minor')::bigint,
+       (elem->>'input_value')::bigint
+FROM jsonb_array_elements(sqlc.arg(splits)::jsonb) AS t(elem);
+
+-- name: GetExpense :one
+SELECT * FROM expenses WHERE id = sqlc.arg(id);
+
+-- name: GetExpenseForUpdate :one
+SELECT * FROM expenses WHERE id = sqlc.arg(id) FOR UPDATE;
+
+-- name: GetLatestExpenseChangeActor :one
+SELECT actor_id
+FROM change_log
+WHERE group_id = sqlc.arg(group_id)
+  AND entity_type = 'expense'
+  AND entity_id = sqlc.arg(entity_id)
+ORDER BY seq DESC
+LIMIT 1;
 
 -- name: GetExpenseWithChildren :one
 SELECT e.id,

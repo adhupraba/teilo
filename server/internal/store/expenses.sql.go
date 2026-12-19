@@ -12,6 +12,83 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteExpensePayers = `-- name: DeleteExpensePayers :exec
+DELETE FROM expense_payers WHERE expense_id = $1
+`
+
+// DeleteExpensePayers and InsertExpensePayers replace payer rows together in
+// the caller's transaction. Insert takes a JSON array of {user_id,
+// amount_minor} objects, avoiding positional-array truncation or misalignment.
+func (q *Queries) DeleteExpensePayers(ctx context.Context, expenseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteExpensePayers, expenseID)
+	return err
+}
+
+const deleteExpenseSplits = `-- name: DeleteExpenseSplits :exec
+DELETE FROM expense_splits WHERE expense_id = $1
+`
+
+// DeleteExpenseSplits and InsertExpenseSplits replace split rows together in
+// the caller's transaction. Insert takes a JSON array of {user_id,
+// amount_minor, input_value} objects; a JSON null input_value is stored as SQL
+// NULL, unlike a sentinel this preserves genuine zero input values safely.
+func (q *Queries) DeleteExpenseSplits(ctx context.Context, expenseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteExpenseSplits, expenseID)
+	return err
+}
+
+const getExpense = `-- name: GetExpense :one
+SELECT id, group_id, description, amount_minor, currency, category, expense_date, notes, split_mode, created_by, version, created_at, updated_at, deleted_at FROM expenses WHERE id = $1
+`
+
+func (q *Queries) GetExpense(ctx context.Context, id uuid.UUID) (Expense, error) {
+	row := q.db.QueryRow(ctx, getExpense, id)
+	var i Expense
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.Description,
+		&i.AmountMinor,
+		&i.Currency,
+		&i.Category,
+		&i.ExpenseDate,
+		&i.Notes,
+		&i.SplitMode,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getExpenseForUpdate = `-- name: GetExpenseForUpdate :one
+SELECT id, group_id, description, amount_minor, currency, category, expense_date, notes, split_mode, created_by, version, created_at, updated_at, deleted_at FROM expenses WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetExpenseForUpdate(ctx context.Context, id uuid.UUID) (Expense, error) {
+	row := q.db.QueryRow(ctx, getExpenseForUpdate, id)
+	var i Expense
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.Description,
+		&i.AmountMinor,
+		&i.Currency,
+		&i.Category,
+		&i.ExpenseDate,
+		&i.Notes,
+		&i.SplitMode,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getExpenseWithChildren = `-- name: GetExpenseWithChildren :one
 SELECT e.id,
        e.group_id,
@@ -91,6 +168,28 @@ func (q *Queries) GetExpenseWithChildren(ctx context.Context, id uuid.UUID) (Get
 	return i, err
 }
 
+const getLatestExpenseChangeActor = `-- name: GetLatestExpenseChangeActor :one
+SELECT actor_id
+FROM change_log
+WHERE group_id = $1
+  AND entity_type = 'expense'
+  AND entity_id = $2
+ORDER BY seq DESC
+LIMIT 1
+`
+
+type GetLatestExpenseChangeActorParams struct {
+	GroupID  uuid.UUID
+	EntityID uuid.UUID
+}
+
+func (q *Queries) GetLatestExpenseChangeActor(ctx context.Context, arg GetLatestExpenseChangeActorParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getLatestExpenseChangeActor, arg.GroupID, arg.EntityID)
+	var actor_id uuid.UUID
+	err := row.Scan(&actor_id)
+	return actor_id, err
+}
+
 const insertExpense = `-- name: InsertExpense :one
 INSERT INTO expenses (
     id, group_id, description, amount_minor, currency, category,
@@ -155,6 +254,43 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) (E
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const insertExpensePayers = `-- name: InsertExpensePayers :exec
+INSERT INTO expense_payers (expense_id, user_id, amount_minor)
+SELECT $1::uuid,
+       (elem->>'user_id')::uuid,
+       (elem->>'amount_minor')::bigint
+FROM jsonb_array_elements($2::jsonb) AS t(elem)
+`
+
+type InsertExpensePayersParams struct {
+	ExpenseID uuid.UUID
+	Payers    []byte
+}
+
+func (q *Queries) InsertExpensePayers(ctx context.Context, arg InsertExpensePayersParams) error {
+	_, err := q.db.Exec(ctx, insertExpensePayers, arg.ExpenseID, arg.Payers)
+	return err
+}
+
+const insertExpenseSplits = `-- name: InsertExpenseSplits :exec
+INSERT INTO expense_splits (expense_id, user_id, amount_minor, input_value)
+SELECT $1::uuid,
+       (elem->>'user_id')::uuid,
+       (elem->>'amount_minor')::bigint,
+       (elem->>'input_value')::bigint
+FROM jsonb_array_elements($2::jsonb) AS t(elem)
+`
+
+type InsertExpenseSplitsParams struct {
+	ExpenseID uuid.UUID
+	Splits    []byte
+}
+
+func (q *Queries) InsertExpenseSplits(ctx context.Context, arg InsertExpenseSplitsParams) error {
+	_, err := q.db.Exec(ctx, insertExpenseSplits, arg.ExpenseID, arg.Splits)
+	return err
 }
 
 const listGroupExpensePayers = `-- name: ListGroupExpensePayers :many
@@ -226,76 +362,6 @@ func (q *Queries) ListGroupExpenseSplits(ctx context.Context, groupID uuid.UUID)
 		return nil, err
 	}
 	return items, nil
-}
-
-const replaceExpensePayers = `-- name: ReplaceExpensePayers :exec
-WITH removed AS (
-    DELETE FROM expense_payers WHERE expense_id = $1
-),
-input AS (
-    SELECT p.user_id, a.amount_minor
-    FROM unnest($2::uuid[]) WITH ORDINALITY AS p(user_id, ord)
-    JOIN unnest($3::bigint[]) WITH ORDINALITY AS a(amount_minor, ord)
-      ON a.ord = p.ord
-)
-INSERT INTO expense_payers (expense_id, user_id, amount_minor)
-SELECT $1::uuid, input.user_id, input.amount_minor
-FROM input
-`
-
-type ReplaceExpensePayersParams struct {
-	ExpenseID uuid.UUID
-	UserIds   []uuid.UUID
-	Amounts   []int64
-}
-
-// ReplaceExpensePayers deletes every existing payer row for the expense and
-// inserts the supplied arrays in one statement. Both arrays are matched by
-// position.
-func (q *Queries) ReplaceExpensePayers(ctx context.Context, arg ReplaceExpensePayersParams) error {
-	_, err := q.db.Exec(ctx, replaceExpensePayers, arg.ExpenseID, arg.UserIds, arg.Amounts)
-	return err
-}
-
-const replaceExpenseSplits = `-- name: ReplaceExpenseSplits :exec
-WITH removed AS (
-    DELETE FROM expense_splits WHERE expense_id = $1
-),
-input AS (
-    SELECT p.user_id, a.amount_minor, v.input_value
-    FROM unnest($2::uuid[]) WITH ORDINALITY AS p(user_id, ord)
-    JOIN unnest($3::bigint[]) WITH ORDINALITY AS a(amount_minor, ord)
-      ON a.ord = p.ord
-    JOIN unnest($4::bigint[]) WITH ORDINALITY AS v(input_value, ord)
-      ON v.ord = p.ord
-)
-INSERT INTO expense_splits (expense_id, user_id, amount_minor, input_value)
-SELECT $1::uuid,
-       input.user_id,
-       input.amount_minor,
-       NULLIF(input.input_value, -1)
-FROM input
-`
-
-type ReplaceExpenseSplitsParams struct {
-	ExpenseID   uuid.UUID
-	UserIds     []uuid.UUID
-	Amounts     []int64
-	InputValues []int64
-}
-
-// ReplaceExpenseSplits deletes every existing split row for the expense and
-// inserts the supplied arrays in one statement. Arrays are matched by
-// position; input_values uses -1 to represent SQL NULL (the schema CHECK
-// input_value >= 0 makes -1 impossible to store).
-func (q *Queries) ReplaceExpenseSplits(ctx context.Context, arg ReplaceExpenseSplitsParams) error {
-	_, err := q.db.Exec(ctx, replaceExpenseSplits,
-		arg.ExpenseID,
-		arg.UserIds,
-		arg.Amounts,
-		arg.InputValues,
-	)
-	return err
 }
 
 const softDeleteExpense = `-- name: SoftDeleteExpense :one

@@ -491,12 +491,17 @@ func TestBaselineQueriesSmoke(t *testing.T) {
 	if expense.AmountMinor != 1000 {
 		t.Fatalf("InsertExpense amount = %d, want 1000", expense.AmountMinor)
 	}
-	check(q.ReplaceExpensePayers(ctx, store.ReplaceExpensePayersParams{
-		ExpenseID: expenseID, UserIds: []uuid.UUID{p1}, Amounts: []int64{1000},
-	}), "ReplaceExpensePayers")
-	check(q.ReplaceExpenseSplits(ctx, store.ReplaceExpenseSplitsParams{
-		ExpenseID: expenseID, UserIds: []uuid.UUID{p1, p2}, Amounts: []int64{600, 400}, InputValues: []int64{-1, 2},
-	}), "ReplaceExpenseSplits")
+	check(q.DeleteExpensePayers(ctx, expenseID), "DeleteExpensePayers")
+	check(q.InsertExpensePayers(ctx, store.InsertExpensePayersParams{
+		ExpenseID: expenseID,
+		Payers:    []byte(`[{"user_id":"` + p1.String() + `","amount_minor":1000}]`),
+	}), "InsertExpensePayers")
+	check(q.DeleteExpenseSplits(ctx, expenseID), "DeleteExpenseSplits")
+	check(q.InsertExpenseSplits(ctx, store.InsertExpenseSplitsParams{
+		ExpenseID: expenseID,
+		Splits: []byte(`[{"user_id":"` + p1.String() + `","amount_minor":600,"input_value":null},` +
+			`{"user_id":"` + p2.String() + `","amount_minor":400,"input_value":2}]`),
+	}), "InsertExpenseSplits")
 	withChildren, err := q.GetExpenseWithChildren(ctx, expenseID)
 	check(err, "GetExpenseWithChildren")
 	if len(withChildren.Payers) == 0 || len(withChildren.Splits) == 0 {
