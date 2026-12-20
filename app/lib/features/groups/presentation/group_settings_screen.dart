@@ -9,11 +9,14 @@ import 'package:teilo/app/routes.dart';
 import 'package:teilo/core/api/models/models.dart' show UpdateGroupRequest;
 import 'package:teilo/core/ledger/balance_calculator.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/common/presentation/confirm_sheet.dart';
+import 'package:teilo/features/groups/data/group_detail_repository.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
+import 'package:teilo/features/groups/data/invites_repository.dart';
 import 'package:teilo/features/groups/presentation/widgets/currency_picker.dart';
 import 'package:teilo/features/groups/presentation/widgets/icon_colour_picker.dart';
 import 'package:teilo/features/groups/presentation/widgets/owner_rules.dart';
@@ -56,6 +59,7 @@ class GroupSettingsScreen extends ConsumerWidget {
     final bottom = padding.bottom + TeiloSpacing.x20;
 
     if (data == null) {
+      final detailState = ref.watch(groupDetailProvider(groupId));
       return Scaffold(
         key: const Key('group-settings-screen'),
         backgroundColor: TeiloColors.graphite,
@@ -70,14 +74,46 @@ class GroupSettingsScreen extends ConsumerWidget {
                 onBack: () => _goBack(context),
               ),
               const SizedBox(height: TeiloSpacing.x6),
-              TeiloTile(
-                key: const Key('group-settings-loading'),
-                padding: const EdgeInsets.all(TeiloSpacing.x8),
-                child: Text(
-                  l10n.groupLoadLoading,
-                  style: TeiloTypography.labelMono,
-                ),
-              ),
+              if (detailState.isError)
+                TeiloTile(
+                  key: const Key('group-settings-error'),
+                  padding: const EdgeInsets.all(TeiloSpacing.x8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        l10n.groupLoadErrorKicker.toUpperCase(),
+                        style: TeiloTypography.labelMono,
+                      ),
+                      const SizedBox(height: TeiloSpacing.x4),
+                      Text(
+                        l10n.groupLoadErrorBody,
+                        style: TeiloTypography.emptyBody,
+                      ),
+                      const SizedBox(height: TeiloSpacing.x5),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IntrinsicWidth(
+                          child: TeiloKey(
+                            l10n.retry,
+                            key: const Key('group-settings-retry'),
+                            variant: TeiloKeyVariant.signal,
+                            onTap: () {
+                              unawaited(
+                                ref
+                                    .read(groupDetailProvider(groupId).notifier)
+                                    .retry(),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                const _SettingsLoadingCard(),
             ],
           ),
         ),
@@ -138,6 +174,83 @@ class GroupSettingsScreen extends ConsumerWidget {
   }
 }
 
+class _SettingsLoadingCard extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return TeiloTile(
+      key: const Key('group-settings-loading'),
+      padding: const EdgeInsets.all(TeiloSpacing.x8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const TeiloSkeleton(height: TeiloSizes.avatarLarge),
+          const SizedBox(height: TeiloSpacing.x4),
+          Text(l10n.groupLoadLoading, style: TeiloTypography.labelMono),
+        ],
+      ),
+    );
+  }
+}
+
+/// Live group preview tile for Group settings with a token-driven colour
+/// transition and reduced-motion collapse.
+class GroupSettingsPreviewTile extends StatelessWidget {
+  /// Creates a live preview tile for [tone], [icon] and [code].
+  const new({
+    super.key,
+    required this.tone,
+    required this.icon,
+    required this.code,
+  });
+
+  /// Tone class for the tile fill.
+  final TeiloTone tone;
+
+  /// Optional curated glyph; falls back to [code] monogram.
+  final IconData? icon;
+
+  /// 1–2 character monogram fallback.
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = TeiloMotion.resolve(context);
+    final foreground = TeiloToneColors.foreground(tone);
+    const iconSize =
+        TeiloSizes.groupTileXl * TeiloComponentMetrics.groupTileIconFactorLarge;
+    return AnimatedContainer(
+      duration: motion.emphasized,
+      curve: motion.easeStandard,
+      width: TeiloSizes.groupTileXl,
+      height: TeiloSizes.groupTileXl,
+      padding: const EdgeInsets.all(
+        TeiloSizes.groupTileXl * TeiloComponentMetrics.tileInsetFactor,
+      ),
+      decoration: BoxDecoration(
+        color: TeiloToneColors.fill(tone),
+        borderRadius: TeiloBorders.all(TeiloRadii.groupTileXl),
+      ),
+      alignment: Alignment.center,
+      child: icon != null
+          ? Icon(icon, size: iconSize, color: foreground)
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                code.toUpperCase(),
+                maxLines: 1,
+                style: TeiloTypography.groupTileMonogramXl.copyWith(
+                  color: foreground,
+                ),
+              ),
+            ),
+    );
+  }
+}
+
 class _GroupSettingsContent extends ConsumerStatefulWidget {
   const new({super.key, required this.groupId, required this.data});
 
@@ -161,6 +274,7 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
   bool? _mutedOverride;
   Future<void> _actionQueue = Future<void>.value();
   String? _notice;
+  bool _inviteRefreshTriggered = false;
 
   @override
   void initState() {
@@ -363,11 +477,20 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
   }
 
   Future<void> _leave() async {
+    final groupName = widget.data.group.name;
     try {
       await ref.read(groupsRepositoryProvider).leaveGroup(widget.groupId);
       if (!mounted) {
         return;
       }
+      ref
+          .read(noticeControllerProvider.notifier)
+          .enqueue(
+            NoticeEvent.groupLeft(
+              groupId: widget.groupId,
+              groupName: groupName,
+            ),
+          );
       _goGroups();
     } on Object catch (error) {
       if (!mounted) {
@@ -391,6 +514,7 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
   }
 
   Future<void> _delete(GroupSettingsData data) async {
+    final groupName = data.group.name;
     try {
       await ref
           .read(groupsRepositoryProvider)
@@ -398,6 +522,14 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
       if (!mounted) {
         return;
       }
+      ref
+          .read(noticeControllerProvider.notifier)
+          .enqueue(
+            NoticeEvent.groupDeleted(
+              groupId: widget.groupId,
+              groupName: groupName,
+            ),
+          );
       _goGroups();
     } on Object catch (error) {
       if (!mounted) {
@@ -437,6 +569,17 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
       return;
     }
     Navigator.maybePop(context);
+  }
+
+  Future<void> _refreshInvites() async {
+    if (!mounted) {
+      return;
+    }
+    try {
+      await ref.read(invitesRepositoryProvider).listActive(widget.groupId);
+    } on Object {
+      // Offline or failed refresh keeps the locally cached active links.
+    }
   }
 
   void _scheduleOverrideCleanup(GroupSettingsData data) {
@@ -501,10 +644,21 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
     final right = math.max(TeiloSpacing.screenHorizontal, padding.right);
     final bottom = padding.bottom + TeiloSpacing.x20;
     _scheduleOverrideCleanup(data);
+    if (!_inviteRefreshTriggered) {
+      _inviteRefreshTriggered = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_refreshInvites());
+        }
+      });
+    }
 
     final hasRows = data.hasRowsIncludingDeleted;
     final trimmedName = _nameController.text.trim();
     final nameError = _nameError(l10n, trimmedName);
+    final displayName = nameError == null && trimmedName.isNotEmpty
+        ? trimmedName
+        : group.name;
     final monogram = groupMonogramFor(
       trimmedName,
       fallback: l10n.groupsMonogramFallback,
@@ -579,7 +733,7 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
                 0,
                 _SettingsTopBar(
                   title: l10n
-                      .settingsTopbarTitle(group.name, effectiveCurrency)
+                      .settingsTopbarTitle(displayName, effectiveCurrency)
                       .toUpperCase(),
                   onBack: _goBack,
                 ),
@@ -613,9 +767,8 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: TeiloSpacing.x7),
                 child: Center(
-                  child: TeiloGroupTile(
+                  child: GroupSettingsPreviewTile(
                     key: const Key('settings-preview'),
-                    size: TeiloSizes.groupTileXl,
                     tone: tone,
                     icon: groupIconFor(effectiveIcon),
                     code: monogram,
@@ -690,12 +843,10 @@ class _GroupSettingsContentState extends ConsumerState<_GroupSettingsContent> {
                     onChanged: _onMutedChanged,
                   ),
                   _MembersRow(
-                    subtitle: l10n
-                        .settingsMembersMeta(
-                          data.activeMemberCount,
-                          data.activeInvites.length,
-                        )
-                        .toUpperCase(),
+                    subtitle: l10n.settingsMembersMeta(
+                      data.activeMemberCount,
+                      data.activeInvites.length,
+                    ),
                     onTap: _openMembers,
                   ),
                 ],
@@ -1025,12 +1176,13 @@ class _ToggleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return TeiloInteractive(
       key: interactiveKey,
       onTap: () => onChanged(!value),
       button: false,
       toggled: value,
-      semanticLabel: title,
+      semanticLabel: l10n.settingsRowAria(title, subtitle),
       borderRadius: TeiloBorders.all(TeiloRadii.xl),
       pressedScale: TeiloComponentMetrics.pressedScaleTile,
       minHeight: TeiloSizes.minTouchTarget,
@@ -1085,7 +1237,7 @@ class _MembersRow extends StatelessWidget {
     return TeiloInteractive(
       key: const Key('settings-members'),
       onTap: onTap,
-      semanticLabel: l10n.membersInvitesTitle,
+      semanticLabel: l10n.settingsRowAria(l10n.membersInvitesTitle, subtitle),
       borderRadius: TeiloBorders.all(TeiloRadii.xl),
       pressedScale: TeiloComponentMetrics.pressedScaleTile,
       minHeight: TeiloSizes.minTouchTarget,
@@ -1125,7 +1277,7 @@ class _MembersRow extends StatelessWidget {
                   ),
                   const SizedBox(height: TeiloSpacing.x1),
                   Text(
-                    subtitle,
+                    subtitle.toUpperCase(),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TeiloTypography.labelMonoSmall,
@@ -1165,11 +1317,12 @@ class _DangerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final row = TeiloInteractive(
       key: interactiveKey,
       onTap: enabled ? onTap : null,
       enabled: enabled,
-      semanticLabel: title,
+      semanticLabel: l10n.settingsRowAria(title, hint),
       borderRadius: TeiloBorders.all(TeiloRadii.xl),
       pressedScale: TeiloComponentMetrics.pressedScaleTile,
       minHeight: TeiloSizes.minTouchTarget,

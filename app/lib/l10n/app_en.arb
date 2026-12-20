@@ -1401,5 +1401,17 @@
   "addMemberCandidateAria": "Add {name}",
   "@addMemberCandidateAria": {"description": "Accessibility label for a candidate row on the Add known member sheet.", "placeholders": {"name": {"type": "String", "example": "Bob"}}},
   "addMemberNote": "Adding a known person makes them an active member immediately. They can see the group and its history.",
-  "@addMemberNote": {"description": "Note at the bottom of the Add known member sheet."}
+  "@addMemberNote": {"description": "Note at the bottom of the Add known member sheet."},
+  "groupLeftNotice": "You left {group}.",
+  "@groupLeftNotice": {"description": "Notice after confirming Leave group.", "placeholders": {"group": {"type": "String", "example": "Lisbon Weekend"}}},
+  "groupDeletedNotice": "Deleted {group}.",
+  "@groupDeletedNotice": {"description": "Notice after confirming Delete group.", "placeholders": {"group": {"type": "String", "example": "Lisbon Weekend"}}},
+  "settingsRowAria": "{title}, {subtitle}",
+  "@settingsRowAria": {"description": "Accessibility label combining a settings row title and its subtitle or hint.", "placeholders": {"title": {"type": "String", "example": "Leave group"}, "subtitle": {"type": "String", "example": "Settle your balance in this group first."}}},
+  "membersRemoveAria": "Remove {name}",
+  "@membersRemoveAria": {"description": "Accessibility label for a member row Remove key.", "placeholders": {"name": {"type": "String", "example": "Bob"}}},
+  "membersRevokeAria": "Revoke invite link, {meta}",
+  "@membersRevokeAria": {"description": "Accessibility label for an invite row Revoke key including its expiry/use meta.", "placeholders": {"meta": {"type": "String", "example": "Expires in 7 days · 0 of 10 uses"}}},
+  "membersPaidAria": "{name}, paid {amount} in {currency}",
+  "@membersPaidAria": {"description": "Accessibility label for a member row's paid out-of-pocket figure.", "placeholders": {"name": {"type": "String", "example": "Alice"}, "amount": {"type": "String", "example": "€45.00"}, "currency": {"type": "String", "example": "EUR"}}}
 }

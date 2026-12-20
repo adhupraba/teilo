@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:ui' show Locale;
 
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show StreamProviderFamily;
@@ -324,8 +324,8 @@ class GroupSettingsRepository {
         (_db.select(
           _db.expenses,
         )..where((row) => row.groupId.equals(groupId))).watch(),
-        _db.select(_db.expensePayers).watch(),
-        _db.select(_db.expenseSplits).watch(),
+        _watchGroupPayers(groupId),
+        _watchGroupSplits(groupId),
         (_db.select(
           _db.settlements,
         )..where((row) => row.groupId.equals(groupId))).watch(),
@@ -345,20 +345,91 @@ class GroupSettingsRepository {
     );
   }
 
+  Stream<List<ExpensePayer>> _watchGroupPayers(String groupId) {
+    final query =
+        _db.select(_db.expensePayers).join([
+          innerJoin(
+            _db.expenses,
+            _db.expenses.id.equalsExp(_db.expensePayers.expenseId),
+          ),
+        ])..where(
+          _db.expenses.groupId.equals(groupId) &
+              _db.expenses.deleted.equals(false),
+        );
+    return query.watch().map(
+      (rows) => rows.map((row) => row.readTable(_db.expensePayers)).toList(),
+    );
+  }
+
+  Stream<List<ExpenseSplit>> _watchGroupSplits(String groupId) {
+    final query =
+        _db.select(_db.expenseSplits).join([
+          innerJoin(
+            _db.expenses,
+            _db.expenses.id.equalsExp(_db.expenseSplits.expenseId),
+          ),
+        ])..where(
+          _db.expenses.groupId.equals(groupId) &
+              _db.expenses.deleted.equals(false),
+        );
+    return query.watch().map(
+      (rows) => rows.map((row) => row.readTable(_db.expenseSplits)).toList(),
+    );
+  }
+
   /// Watches known-person candidates sharing an active group with the caller.
   Stream<AddMemberCandidates> watchAddMemberCandidates(String groupId) {
-    return _combineLatest<AddMemberCandidates>(
-      <Stream<Object?>>[
-        _db.groupsDao.watchActiveGroups(),
-        _db.select(_db.groupMembers).watch(),
-        _db.profilesDao.watchProfiles(),
-      ],
-      (values) => _buildCandidates(
-        groupId: groupId,
-        groups: values[0]! as List<Group>,
-        memberships: values[1]! as List<GroupMember>,
-        profiles: values[2]! as List<Profile>,
-      ),
+    final candidate = _db.groupMembers.createAlias('candidate_member');
+    final caller = _db.groupMembers.createAlias('caller_member');
+    final targetCaller = _db.groupMembers.createAlias('target_caller_member');
+    final targetCandidate = _db.groupMembers.createAlias(
+      'target_candidate_member',
+    );
+    final query =
+        _db.select(_db.groups).join([
+            innerJoin(candidate, candidate.groupId.equalsExp(_db.groups.id)),
+            leftOuterJoin(
+              _db.profiles,
+              _db.profiles.id.equalsExp(candidate.userId) &
+                  _db.profiles.deleted.equals(false),
+            ),
+          ])
+          ..where(
+            _db.groups.deleted.equals(false) &
+                _db.groups.id.equals(groupId).not() &
+                candidate.leftAt.isNull() &
+                candidate.userId.equals(_userId).not() &
+                existsQuery(
+                  _db.select(caller)..where(
+                    (row) =>
+                        row.groupId.equalsExp(_db.groups.id) &
+                        row.userId.equals(_userId) &
+                        row.leftAt.isNull(),
+                  ),
+                ) &
+                existsQuery(
+                  _db.select(targetCaller)..where(
+                    (row) =>
+                        row.groupId.equals(groupId) &
+                        row.userId.equals(_userId) &
+                        row.leftAt.isNull(),
+                  ),
+                ) &
+                notExistsQuery(
+                  _db.select(targetCandidate)..where(
+                    (row) =>
+                        row.groupId.equals(groupId) &
+                        row.leftAt.isNull() &
+                        row.userId.equalsExp(candidate.userId),
+                  ),
+                ),
+          )
+          ..orderBy([
+            OrderingTerm.asc(_db.groups.name),
+            OrderingTerm.asc(_db.groups.id),
+          ]);
+    return query.watch().map(
+      (rows) => _buildCandidatesFromRows(groupId, rows, candidate),
     );
   }
 
@@ -529,57 +600,24 @@ class GroupSettingsRepository {
     );
   }
 
-  AddMemberCandidates _buildCandidates({
-    required String groupId,
-    required List<Group> groups,
-    required List<GroupMember> memberships,
-    required List<Profile> profiles,
-  }) {
-    final activeGroupIds = <String>{
-      for (final group in groups)
-        if (!group.deleted) group.id,
-    };
-    final callerActiveGroupIds = <String>{
-      for (final member in memberships)
-        if (member.userId == _userId &&
-            member.leftAt == null &&
-            activeGroupIds.contains(member.groupId))
-          member.groupId,
-    };
-    if (!callerActiveGroupIds.contains(groupId)) {
-      return AddMemberCandidates(
-        groupId: groupId,
-        candidates: const <AddMemberCandidate>[],
-      );
-    }
-    final targetActiveMemberIds = <String>{
-      for (final member in memberships)
-        if (member.groupId == groupId && member.leftAt == null) member.userId,
-    };
+  AddMemberCandidates _buildCandidatesFromRows(
+    String groupId,
+    List<TypedResult> rows,
+    $GroupMembersTable candidateTable,
+  ) {
     final sharedByCandidate = <String, LinkedHashSet<String>>{};
-    for (final group in groups) {
-      if (group.deleted ||
-          group.id == groupId ||
-          !callerActiveGroupIds.contains(group.id)) {
-        continue;
-      }
-      for (final member in memberships) {
-        if (member.groupId != group.id || member.leftAt != null) {
-          continue;
-        }
-        if (member.userId == _userId ||
-            targetActiveMemberIds.contains(member.userId)) {
-          continue;
-        }
-        sharedByCandidate
-            .putIfAbsent(member.userId, LinkedHashSet<String>.new)
-            .add(group.name);
+    final profilesById = <String, Profile>{};
+    for (final row in rows) {
+      final group = row.readTable(_db.groups);
+      final member = row.readTable(candidateTable);
+      final profile = row.readTableOrNull(_db.profiles);
+      sharedByCandidate
+          .putIfAbsent(member.userId, LinkedHashSet<String>.new)
+          .add(group.name);
+      if (profile != null) {
+        profilesById[member.userId] = profile;
       }
     }
-    final profilesById = <String, Profile>{
-      for (final profile in profiles)
-        if (!profile.deleted) profile.id: profile,
-    };
     final userIds = sharedByCandidate.keys.toList()
       ..sort((first, second) {
         final firstProfile = profilesById[first];

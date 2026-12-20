@@ -11,6 +11,7 @@ import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/groups/data/invites_repository.dart';
 import 'package:teilo/features/groups/presentation/widgets/icon_colour_picker.dart';
+import 'package:teilo/features/groups/presentation/widgets/owner_rules.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Writes text to the device clipboard.
@@ -68,6 +69,7 @@ class ShareInviteSheet extends ConsumerStatefulWidget {
     this.color = 1,
     this.onCopiedChanged,
     this.initialLink,
+    this.forceCreateNewLink = false,
   });
 
   /// Group identifier.
@@ -87,6 +89,12 @@ class ShareInviteSheet extends ConsumerStatefulWidget {
 
   /// Optional preset link used by goldens and focused tests.
   final InviteLink? initialLink;
+
+  /// Whether to always mint a fresh link instead of reusing an active one.
+  ///
+  /// Used by **Create another invite link** so a user with an existing (or
+  /// cross-device-only) active link can still create a new local copyable URL.
+  final bool forceCreateNewLink;
 
   @override
   ConsumerState<ShareInviteSheet> createState() => _ShareInviteSheetState();
@@ -140,7 +148,7 @@ class _ShareInviteSheetState extends ConsumerState<ShareInviteSheet> {
       }
       final now = ref.read(groupsClockProvider).now().toUtc();
       InviteLink? selected;
-      if (listed) {
+      if (!widget.forceCreateNewLink && listed) {
         final active = links.where((link) => link.isActiveAt(now)).toList();
         if (active.isNotEmpty) {
           for (final link in active) {
@@ -255,11 +263,7 @@ class _ShareInviteSheetState extends ConsumerState<ShareInviteSheet> {
 
     String? meta;
     if (link != null) {
-      final difference = link.expiresAt.difference(now);
-      final days = difference.inHours <= 0
-          ? 0
-          : (difference.inHours + 23) ~/ 24;
-      meta = l10n.inviteExpiryMeta(days, link.uses, link.maxUses);
+      meta = inviteExpiryMetaText(l10n, link, now);
     }
 
     return Stack(
@@ -477,6 +481,7 @@ Future<void> showShareInviteSheet(
   int color = 1,
   ValueChanged<bool>? onCopiedChanged,
   InviteLink? initialLink,
+  bool forceCreateNewLink = false,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -492,6 +497,7 @@ Future<void> showShareInviteSheet(
           color: color,
           onCopiedChanged: onCopiedChanged,
           initialLink: initialLink,
+          forceCreateNewLink: forceCreateNewLink,
         ),
       );
     },

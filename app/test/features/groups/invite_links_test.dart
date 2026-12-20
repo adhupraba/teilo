@@ -13,6 +13,7 @@ import 'package:teilo/design/components/components.dart';
 import 'package:teilo/features/groups/data/invites_repository.dart';
 import 'package:teilo/features/groups/presentation/members_screen.dart';
 import 'package:teilo/features/groups/presentation/share_invite_sheet.dart';
+import 'package:teilo/features/groups/presentation/widgets/owner_rules.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/pump.dart';
@@ -321,6 +322,12 @@ void main() {
         expect(find.text('EXPIRES IN 7 DAYS · 0 OF 10 USES'), findsOneWidget);
         expect(find.text('EXPIRES IN 5 DAYS · 2 OF 10 USES'), findsOneWidget);
         expect(
+          find.bySemanticsLabel(
+            'Revoke invite link, Expires in 7 days · 0 of 10 uses',
+          ),
+          findsOneWidget,
+        );
+        expect(
           find.text('https://teilo.example.com/join/secret-old-token'),
           findsNothing,
         );
@@ -337,33 +344,34 @@ void main() {
     );
 
     testWidgets(
-      'active link created elsewhere shows metadata and share sheet without '
-      'copyable URL',
+      'active link created elsewhere shows metadata and create another mints '
+      'a local copyable link',
       (tester) async {
         final db = openGroupsTestDb();
         await _seedInviteGroup(db);
-        final now = testGroupsClock().now().toUtc();
+        final now = testGroupsClock().now();
+        final remoteItem = _item(
+          'inv-remote',
+          expiresAt: now.add(const Duration(days: 7)),
+        );
         final api = FakeApi()
           ..enqueueResult(
             'listInvites',
-            InviteListResponse(
-              invites: <InviteListItem>[
-                _item(
-                  'inv-remote',
-                  expiresAt: now.add(const Duration(days: 7)),
-                ),
-              ],
-            ),
+            InviteListResponse(invites: <InviteListItem>[remoteItem]),
           )
           ..enqueueResult(
             'listInvites',
-            InviteListResponse(
-              invites: <InviteListItem>[
-                _item(
-                  'inv-remote',
-                  expiresAt: now.add(const Duration(days: 7)),
-                ),
-              ],
+            InviteListResponse(invites: <InviteListItem>[remoteItem]),
+          )
+          ..enqueueResult(
+            'createInvite',
+            InviteCreateResponse(
+              id: 'inv-new',
+              token: 'secret-local-token',
+              url: 'https://teilo.example.com/join/secret-local-token',
+              expiresAt: now.add(const Duration(days: 7)),
+              maxUses: 10,
+              uses: 0,
             ),
           );
         await _pumpMembersInvites(
@@ -383,13 +391,20 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(ShareInviteSheet), findsOneWidget);
-        expect(find.text('CREATED ON ANOTHER DEVICE'), findsOneWidget);
-        expect(find.byKey(const Key('share-invite-copy')), findsNothing);
-        expect(find.byKey(const Key('share-invite-share')), findsNothing);
+        expect(find.byKey(const Key('share-invite-copy')), findsOneWidget);
+        expect(find.byKey(const Key('share-invite-share')), findsOneWidget);
+        expect(
+          find.text('https://teilo.example.com/join/secret-local-token'),
+          findsWidgets,
+        );
         expect(api.calls.map((call) => call.operation).toList(), <String>[
           'listInvites',
           'listInvites',
+          'createInvite',
         ]);
+        final createCall = api.calls.last;
+        expect(createCall.idempotencyKey, isNotEmpty);
+        expect(createCall.body, isA<InviteCreateRequest>());
       },
     );
 
@@ -460,47 +475,63 @@ void main() {
       },
     );
 
-    testWidgets('share sheet reuses an existing active local link', (
-      tester,
-    ) async {
-      final db = openGroupsTestDb();
-      await _seedInviteGroup(db);
-      final now = testGroupsClock().now().toUtc();
-      const url = 'https://teilo.example.com/join/secret-reuse-token';
-      await _seedLocalInvite(db, id: 'inv-local', url: url);
-      final item = _item(
-        'inv-local',
-        expiresAt: now.add(const Duration(days: 7)),
-      );
-      final api = FakeApi()
-        ..enqueueResult(
-          'listInvites',
-          InviteListResponse(invites: <InviteListItem>[item]),
-        )
-        ..enqueueResult(
-          'listInvites',
-          InviteListResponse(invites: <InviteListItem>[item]),
+    testWidgets(
+      'create another mints a fresh link even when a local active link exists',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await _seedInviteGroup(db);
+        final now = testGroupsClock().now();
+        const url = 'https://teilo.example.com/join/secret-reuse-token';
+        await _seedLocalInvite(db, id: 'inv-local', url: url);
+        final item = _item(
+          'inv-local',
+          expiresAt: now.add(const Duration(days: 7)),
         );
-      await _pumpMembersInvites(
-        tester,
-        db: db,
-        catalog: catalog,
-        api: api,
-        reducedMotion: true,
-      );
-      expect(find.text(url), findsOneWidget);
-      await tester.tap(find.byKey(const Key('members-create-another-invite')));
-      await tester.pumpAndSettle();
-      expect(find.byType(ShareInviteSheet), findsOneWidget);
-      expect(
-        api.calls.where((call) => call.operation == 'createInvite'),
-        isEmpty,
-      );
-      expect(api.calls.map((call) => call.operation).toList(), <String>[
-        'listInvites',
-        'listInvites',
-      ]);
-    });
+        final api = FakeApi()
+          ..enqueueResult(
+            'listInvites',
+            InviteListResponse(invites: <InviteListItem>[item]),
+          )
+          ..enqueueResult(
+            'listInvites',
+            InviteListResponse(invites: <InviteListItem>[item]),
+          )
+          ..enqueueResult(
+            'createInvite',
+            InviteCreateResponse(
+              id: 'inv-fresh',
+              token: 'secret-fresh-token',
+              url: 'https://teilo.example.com/join/secret-fresh-token',
+              expiresAt: now.add(const Duration(days: 7)),
+              maxUses: 10,
+              uses: 0,
+            ),
+          );
+        await _pumpMembersInvites(
+          tester,
+          db: db,
+          catalog: catalog,
+          api: api,
+          reducedMotion: true,
+        );
+        expect(find.text(url), findsOneWidget);
+        await tester.tap(
+          find.byKey(const Key('members-create-another-invite')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ShareInviteSheet), findsOneWidget);
+        expect(find.byKey(const Key('share-invite-copy')), findsOneWidget);
+        expect(
+          find.text('https://teilo.example.com/join/secret-fresh-token'),
+          findsWidgets,
+        );
+        expect(api.calls.map((call) => call.operation).toList(), <String>[
+          'listInvites',
+          'listInvites',
+          'createInvite',
+        ]);
+      },
+    );
 
     testWidgets('revoke calls API, clears row and shows notice without URL', (
       tester,
@@ -617,5 +648,89 @@ void main() {
         expect(await db.select(db.localInvites).get(), isEmpty);
       },
     );
+
+    testWidgets('near-expiry active link shows expires in 1 day', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await _seedInviteGroup(db);
+      final now = testGroupsClock().now().toUtc();
+      await _seedLocalInvite(
+        db,
+        id: 'inv-soon',
+        url: 'https://teilo.example.com/join/secret-soon-token',
+        expiresAt: now.add(const Duration(minutes: 30)),
+      );
+      final api = FakeApi()
+        ..enqueueResult(
+          'listInvites',
+          InviteListResponse(
+            invites: <InviteListItem>[
+              _item(
+                'inv-soon',
+                expiresAt: now.add(const Duration(minutes: 30)),
+                createdAt: now,
+              ),
+            ],
+          ),
+        );
+      await _pumpMembersInvites(
+        tester,
+        db: db,
+        catalog: catalog,
+        api: api,
+        reducedMotion: true,
+      );
+      expect(find.text('EXPIRES IN 1 DAY · 0 OF 10 USES'), findsOneWidget);
+    });
+
+    testWidgets('share sheet near-expiry meta also shows expires in 1 day', (
+      tester,
+    ) async {
+      final now = testGroupsClock().now().toUtc();
+      final link = InviteLink(
+        id: 'inv-soon',
+        groupId: 'g-eur',
+        url: 'https://teilo.app/join/soon',
+        expiresAt: now.add(const Duration(minutes: 30)),
+        maxUses: 10,
+        uses: 0,
+        createdAt: now,
+        revoked: false,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            syncClockProvider.overrideWithValue(testGroupsClock()),
+          ],
+          child: TeiloTestHost(
+            reducedMotion: true,
+            child: Scaffold(
+              body: ShareInviteSheet(
+                groupId: 'g-eur',
+                groupName: 'Lisbon Weekend',
+                initialLink: link,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('EXPIRES IN 1 DAY · 0 OF 10 USES'), findsOneWidget);
+    });
+  });
+
+  group('invite expiry rounding', () {
+    test('rounds positive lifetimes up and expired to zero', () {
+      final now = DateTime.utc(2026, 12, 19, 12);
+      expect(inviteRemainingDays(now.add(const Duration(minutes: 30)), now), 1);
+      expect(inviteRemainingDays(now.add(const Duration(hours: 1)), now), 1);
+      expect(inviteRemainingDays(now.add(const Duration(hours: 25)), now), 2);
+      expect(inviteRemainingDays(now.add(const Duration(days: 7)), now), 7);
+      expect(
+        inviteRemainingDays(now.subtract(const Duration(minutes: 1)), now),
+        0,
+      );
+    });
   });
 }

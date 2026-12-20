@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/core/api/api.dart'
-    show ApiClient, ConflictFailure, Problem;
+    show ApiClient, ConflictFailure, NetworkFailure, Problem;
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
@@ -82,6 +83,7 @@ Future<ProviderContainer> _pumpMembersScreen(
   TeiloClock? clock,
   ApiClient? apiClient,
   GroupsRepository? groupsRepository,
+  TestSnapshotRefresher? snapshotRefresher,
   TargetPlatform platform = TargetPlatform.iOS,
   bool reducedMotion = false,
   double textScale = 1,
@@ -94,6 +96,7 @@ Future<ProviderContainer> _pumpMembersScreen(
         catalog: catalog,
         clock: clock ?? testGroupsClock(),
         apiClient: apiClient ?? FakeApi(),
+        snapshotRefresher: snapshotRefresher,
       ),
       if (groupsRepository != null)
         groupsRepositoryProvider.overrideWithValue(groupsRepository),
@@ -341,6 +344,11 @@ void main() {
         expect(find.text('MEMBER'), findsOneWidget);
         expect(find.byKey(const Key('member-remove-bob')), findsOneWidget);
         expect(find.byKey(const Key('member-remove-user-1')), findsNothing);
+        expect(find.bySemanticsLabel('Remove Bob'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Alice, paid €0.00 in EUR'),
+          findsOneWidget,
+        );
         expect(
           find.text(
             'Any active member can edit any expense. Only the owner can remove '
@@ -733,6 +741,76 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('members-screen')), findsOneWidget);
+    });
+
+    testWidgets(
+      'unknown group loads via snapshot refresh, shows error card and retries',
+      (tester) async {
+        final db = openGroupsTestDb();
+        final completer = Completer<void>();
+        final refresher = TestSnapshotRefresher((groupId) => completer.future);
+        await _pumpMembersScreen(
+          tester,
+          db: db,
+          catalog: catalog,
+          groupId: 'g-unknown',
+          snapshotRefresher: refresher,
+          reducedMotion: true,
+          settle: false,
+        );
+        for (var attempt = 0; attempt < 100; attempt++) {
+          await tester.pump(const Duration(milliseconds: 10));
+          if (refresher.calls.isNotEmpty) {
+            break;
+          }
+        }
+        expect(refresher.calls, <String>['g-unknown']);
+        expect(find.byKey(const Key('members-loading')), findsOneWidget);
+
+        completer.completeError(const NetworkFailure());
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('members-error')), findsOneWidget);
+        expect(find.text('GROUP UNAVAILABLE'), findsOneWidget);
+        expect(find.byKey(const Key('members-retry')), findsOneWidget);
+
+        refresher.handler = (id) async {
+          await seedProfile(db, id: 'user-1', displayName: 'Alice');
+          await seedGroup(db, id: id, name: 'Recovered');
+          await seedMember(db, groupId: id, userId: 'user-1', role: 'owner');
+        };
+        await tester.tap(find.byKey(const Key('members-retry')));
+        await tester.pumpAndSettle();
+        expect(refresher.calls, <String>['g-unknown', 'g-unknown']);
+        expect(find.byKey(const Key('members-list')), findsOneWidget);
+        expect(find.text('RECOVERED'), findsOneWidget);
+      },
+    );
+
+    testWidgets('group soft-deleted while open shows unavailable gate', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await _seedMembersGroup(db);
+      final refresher = TestSnapshotRefresher();
+      await _pumpMembersScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        snapshotRefresher: refresher,
+        reducedMotion: true,
+      );
+      expect(find.byKey(const Key('members-list')), findsOneWidget);
+
+      await db.groupsDao.softDeleteGroup(
+        'g-empty',
+        serverVersion: 2,
+        updatedAt: DateTime.utc(2026, 12, 19, 10),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('members-error')), findsOneWidget);
+      expect(find.byKey(const Key('members-list')), findsNothing);
+      expect(find.byKey(const Key('members-add')), findsNothing);
+      expect(refresher.calls, <String>['g-empty']);
     });
   });
 

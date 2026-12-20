@@ -14,6 +14,7 @@ import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/common/presentation/confirm_sheet.dart';
+import 'package:teilo/features/groups/data/group_detail_repository.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/groups/data/invites_repository.dart';
 import 'package:teilo/features/groups/presentation/add_member_sheet.dart';
@@ -80,13 +81,17 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     });
   }
 
-  Future<void> _openShare(GroupSettingsData data) {
+  Future<void> _openShare(
+    GroupSettingsData data, {
+    bool forceCreateNewLink = false,
+  }) {
     return showShareInviteSheet(
       context,
       groupId: widget.groupId,
       groupName: data.group.name,
       icon: data.group.icon,
       color: data.group.color,
+      forceCreateNewLink: forceCreateNewLink,
     );
   }
 
@@ -185,6 +190,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     final bottom = padding.bottom + TeiloSpacing.x20;
 
     if (data == null) {
+      final detailState = ref.watch(groupDetailProvider(widget.groupId));
       return Scaffold(
         key: const Key('members-screen'),
         backgroundColor: TeiloColors.graphite,
@@ -199,14 +205,49 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 onBack: _goBack,
               ),
               const SizedBox(height: TeiloSpacing.x6),
-              TeiloTile(
-                key: const Key('members-loading'),
-                padding: const EdgeInsets.all(TeiloSpacing.x8),
-                child: Text(
-                  l10n.groupLoadLoading,
-                  style: TeiloTypography.labelMono,
-                ),
-              ),
+              if (detailState.isError)
+                TeiloTile(
+                  key: const Key('members-error'),
+                  padding: const EdgeInsets.all(TeiloSpacing.x8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        l10n.groupLoadErrorKicker.toUpperCase(),
+                        style: TeiloTypography.labelMono,
+                      ),
+                      const SizedBox(height: TeiloSpacing.x4),
+                      Text(
+                        l10n.groupLoadErrorBody,
+                        style: TeiloTypography.emptyBody,
+                      ),
+                      const SizedBox(height: TeiloSpacing.x5),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IntrinsicWidth(
+                          child: TeiloKey(
+                            l10n.retry,
+                            key: const Key('members-retry'),
+                            variant: TeiloKeyVariant.signal,
+                            onTap: () {
+                              unawaited(
+                                ref
+                                    .read(
+                                      groupDetailProvider(widget.groupId)
+                                          .notifier,
+                                    )
+                                    .retry(),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                const _MembersLoadingCard(),
             ],
           ),
         ),
@@ -456,7 +497,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                     key: const Key('members-create-another-invite'),
                     size: TeiloKeySize.tall,
                     fullWidth: true,
-                    onTap: () => unawaited(_openShare(data)),
+                    onTap: () =>
+                        unawaited(_openShare(data, forceCreateNewLink: true)),
                   ),
                 ],
                 const SizedBox(height: TeiloSpacing.x6),
@@ -484,6 +526,28 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 });
               }, key: const Key('members-notice')),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MembersLoadingCard extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return TeiloTile(
+      key: const Key('members-loading'),
+      padding: const EdgeInsets.all(TeiloSpacing.x8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const TeiloSkeleton(height: TeiloSizes.avatarLarge),
+          const SizedBox(height: TeiloSpacing.x4),
+          Text(l10n.groupLoadLoading, style: TeiloTypography.labelMono),
         ],
       ),
     );
@@ -634,11 +698,16 @@ class _MemberRow extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: TeiloSpacing.x1),
-                Text(
-                  l10n.balancesPaidMeta(paid).toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TeiloTypography.labelMonoSmall,
+                Semantics(
+                  container: true,
+                  label: l10n.membersPaidAria(name, paid, data.currency.code),
+                  excludeSemantics: true,
+                  child: Text(
+                    l10n.balancesPaidMeta(paid).toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TeiloTypography.labelMonoSmall,
+                  ),
                 ),
               ],
             ),
@@ -660,6 +729,7 @@ class _MemberRow extends StatelessWidget {
               key: ValueKey<String>('member-remove-$userId'),
               size: TeiloKeySize.small,
               variant: TeiloKeyVariant.danger,
+              semanticLabel: l10n.membersRemoveAria(name),
               enabled: !busy,
               onTap: () => onRemove(name),
             ),
@@ -687,6 +757,7 @@ class _InviteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final meta = inviteExpiryMetaText(l10n, link, now);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: TeiloSpacing.listRowHorizontal,
@@ -716,7 +787,7 @@ class _InviteRow extends StatelessWidget {
                   ),
                 const SizedBox(height: TeiloSpacing.x1),
                 Text(
-                  inviteExpiryMetaText(l10n, link, now).toUpperCase(),
+                  meta.toUpperCase(),
                   key: ValueKey<String>('invite-meta-${link.id}'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -730,6 +801,7 @@ class _InviteRow extends StatelessWidget {
             l10n.membersRevokeKey,
             key: ValueKey<String>('invite-revoke-${link.id}'),
             size: TeiloKeySize.small,
+            semanticLabel: l10n.membersRevokeAria(meta),
             enabled: !busy,
             onTap: onRevoke,
           ),

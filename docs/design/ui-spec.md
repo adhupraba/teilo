@@ -1067,7 +1067,12 @@ are from `theme-tokens.md`.
   cached URL is retained only while its id is present and active (not expired or revoked), and
   every other cached row is pruned/marked revoked so a link revoked or expired elsewhere is
   never copyable. Links created on another device show metadata and **Revoke** without a
-  copyable URL.
+  copyable URL. **Create another invite link** opens the share sheet in create-new mode, which
+  always mints a fresh link (even while a local or cross-device active link exists) so this
+  device can hold its own copyable URL; the empty-state **Create invite link** reuses an active
+  link only if one appeared meanwhile, otherwise creates one. Opening Group settings also
+  refreshes the authoritative active list metadata so its active-link count includes links
+  created on another device (offline/failed refresh silently keeps the local cache).
 - **States:** owner vs member; invites empty vs list; invite revoked; link created on another
   device; removal eligibility; pending? commands not version-gated; offline mutations queued
   where available (invite create needs server; show offline error notice if offline; revoke
@@ -1094,14 +1099,16 @@ are from `theme-tokens.md`.
   days by default; revoke any time from Members & invites. The empty-state button reads
   `Link copied · valid 7 days` only while the sheet is open."
 - **Behaviour:** refreshes the authoritative server active list and creates a link (default
-  7-day expiry, multi-use max 10) only when the group has no active link; returns token; a
-  cached URL is shown only while its id is present and active, so a link revoked or expired
-  elsewhere is never copyable; links created on this device retain their URL across restarts in
-  `local_invites`; links created elsewhere show metadata without copyable URL (copy/share keys
-  hidden); copy puts URL on clipboard; share opens OS share sheet; link opens app via App
-  Link/Universal Link or fallback page `/join/{token}` (static generic page); preview
-  `GET /v1/invites/{token}` requires auth and shows Join group preview. Token is 256-bit random,
-  only SHA-256 hash stored server-side.
+  7-day expiry, multi-use max 10) only when the group has no active link in default mode;
+  create-new mode (from **Create another invite link**) always creates a fresh link; returns
+  token; a cached URL is shown only while its id is present and active, so a link revoked or
+  expired elsewhere is never copyable; active-link expiry meta rounds positive remaining time
+  up to whole days (never `0 days` while active, including under one hour left); links created
+  on this device retain their URL across restarts in `local_invites`; links created elsewhere
+  show metadata without copyable URL (copy/share keys hidden); copy puts URL on clipboard;
+  share opens OS share sheet; link opens app via App Link/Universal Link or fallback page
+  `/join/{token}` (static generic page); preview `GET /v1/invites/{token}` requires auth and
+  shows Join group preview. Token is 256-bit random, only SHA-256 hash stored server-side.
 - **States:** loading `Creating invite link…`; created/copying/copied; created on another
   device (no URL); offline creation error notice "Couldn't create an invite link. Check your
   connection and try again."; copy failure notice "Couldn't copy the link. Try again."; share
@@ -1265,9 +1272,15 @@ dismiss.
   "Settle this balance in this group first."; `group_not_empty` → "This group still has
   expenses or payments. It can't be deleted."; `group_currency_locked` → "Currency can't change
   because expenses or payments exist."; unknown failures → "Something went wrong. Try again."
+  Server rejections preserve the stable `problemCode` on typed `ValidationRejectedNotice` /
+  `ConflictNotice` events so the shared ARB notice formatter can select this copy; local Leave
+  group / Delete group confirmations enqueue typed `GroupLeftNotice` / `GroupDeletedNotice`
+  events (`You left {group}.` / `Deleted {group}.`).
 - **Unknown group snapshot:** if a sync/change row references a group missing locally, client
   fetches `GET /v1/groups/{id}/snapshot` and merges; while fetching show an inline loading card
-  in that group screen only (not a global spinner), error with Retry.
+  in that group screen only (not a global spinner), error with Retry. Direct Group settings and
+  Members & invites routes follow the same loading → `Group unavailable` retry card flow when
+  their group is unknown or disappears/soft-deletes while open.
 - **Account deletion worker:** UI optimistically completes sign-out; backend retries Supabase
   identity delete; user sees no pending state.
 

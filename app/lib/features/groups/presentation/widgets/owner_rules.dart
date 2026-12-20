@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:teilo/core/api/failures.dart';
 import 'package:teilo/core/database/app_database.dart';
+import 'package:teilo/features/common/presentation/notice_copy.dart';
 import 'package:teilo/features/groups/data/invites_repository.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
@@ -98,13 +101,20 @@ String? failureProblemCode(Object error) {
 
 /// Maps an action failure to localized notice copy.
 String failureNoticeMessage(AppLocalizations l10n, Object error) {
-  return switch (failureProblemCode(error)) {
-    'member_limit_reached' => l10n.membersErrorMemberLimit,
-    'balance_not_zero' => l10n.membersErrorBalanceNotZero,
-    'group_not_empty' => l10n.settingsErrorGroupNotEmpty,
-    'group_currency_locked' => l10n.settingsErrorCurrencyLocked,
-    _ => l10n.errorUnknown,
-  };
+  return problemNoticeCopy(l10n, failureProblemCode(error)) ??
+      l10n.errorUnknown;
+}
+
+/// Rounds an active invite's remaining lifetime up to whole days.
+///
+/// Positive lifetimes shorter than an hour round up to 1 day rather than 0;
+/// already-expired links return 0 (expired links are pruned before display).
+int inviteRemainingDays(DateTime expiresAt, DateTime nowUtc) {
+  final difference = expiresAt.toUtc().difference(nowUtc.toUtc());
+  if (difference.inMicroseconds <= 0) {
+    return 0;
+  }
+  return math.max(1, (difference.inHours + 23) ~/ 24);
 }
 
 /// Formats the share metadata line for an active [link] at [nowUtc].
@@ -113,8 +123,7 @@ String inviteExpiryMetaText(
   InviteLink link,
   DateTime nowUtc,
 ) {
-  final difference = link.expiresAt.toUtc().difference(nowUtc.toUtc());
-  final days = difference.inHours <= 0 ? 0 : (difference.inHours + 23) ~/ 24;
+  final days = inviteRemainingDays(link.expiresAt, nowUtc);
   return l10n.inviteExpiryMeta(days, link.uses, link.maxUses);
 }
 

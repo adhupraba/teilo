@@ -269,6 +269,7 @@ RejectionDecision onRejection({
   final isProfile = entityType == OutboxEntityTypes.profile;
   return switch (failure) {
     ConflictFailure(
+      :final problem,
       :final actorId,
       :final currentVersion,
       :final currentDeleted,
@@ -282,16 +283,18 @@ RejectionDecision onRejection({
           currentDeleted: currentDeleted,
           groupId: groupId,
           entityId: entityId,
+          problemCode: problem.code,
         ),
         restore: _groupOrProfileRestore(isProfile: isProfile, groupId: groupId),
         dropGroupRows: false,
       ),
-    ValidationFailure() => RejectionDecision(
+    ValidationFailure(:final problem) => RejectionDecision(
       kind: RejectionKind.validationRejected,
       notice: NoticeEvent.validationRejected(
         entityType: entityType,
         groupId: groupId,
         entityId: entityId,
+        problemCode: problem.code,
       ),
       restore: _groupOrProfileRestore(isProfile: isProfile, groupId: groupId),
       dropGroupRows: false,

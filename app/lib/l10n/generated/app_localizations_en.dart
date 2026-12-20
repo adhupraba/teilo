@@ -1937,4 +1937,34 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get addMemberNote =>
       'Adding a known person makes them an active member immediately. They can see the group and its history.';
+
+  @override
+  String groupLeftNotice(String group) {
+    return 'You left $group.';
+  }
+
+  @override
+  String groupDeletedNotice(String group) {
+    return 'Deleted $group.';
+  }
+
+  @override
+  String settingsRowAria(String title, String subtitle) {
+    return '$title, $subtitle';
+  }
+
+  @override
+  String membersRemoveAria(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String membersRevokeAria(String meta) {
+    return 'Revoke invite link, $meta';
+  }
+
+  @override
+  String membersPaidAria(String name, String amount, String currency) {
+    return '$name, paid $amount in $currency';
+  }
 }

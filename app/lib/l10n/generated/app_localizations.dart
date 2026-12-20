@@ -3171,6 +3171,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Adding a known person makes them an active member immediately. They can see the group and its history.'**
   String get addMemberNote;
+
+  /// Notice after confirming Leave group.
+  ///
+  /// In en, this message translates to:
+  /// **'You left {group}.'**
+  String groupLeftNotice(String group);
+
+  /// Notice after confirming Delete group.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {group}.'**
+  String groupDeletedNotice(String group);
+
+  /// Accessibility label combining a settings row title and its subtitle or hint.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, {subtitle}'**
+  String settingsRowAria(String title, String subtitle);
+
+  /// Accessibility label for a member row Remove key.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String membersRemoveAria(String name);
+
+  /// Accessibility label for an invite row Revoke key including its expiry/use meta.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke invite link, {meta}'**
+  String membersRevokeAria(String meta);
+
+  /// Accessibility label for a member row's paid out-of-pocket figure.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, paid {amount} in {currency}'**
+  String membersPaidAria(String name, String amount, String currency);
 }
 
 class _AppLocalizationsDelegate

@@ -511,6 +511,7 @@ void main() {
             currentDeleted: false,
             groupId: 'g1',
             entityId: 'g1',
+            problemCode: 'conflict_version',
           );
           await waitFor(() async {
             final rows = await backend.db.outboxDao.getAll();

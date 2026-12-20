@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
@@ -7,15 +8,18 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/core/api/api.dart'
-    show ApiClient, ConflictFailure, Problem, ValidationFailure;
-import 'package:teilo/core/api/models/models.dart' show UpdateGroupRequest;
+    show ApiClient, ConflictFailure, NetworkFailure, Problem, ValidationFailure;
+import 'package:teilo/core/api/models/models.dart'
+    show InviteListItem, InviteListResponse, UpdateGroupRequest;
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
+import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/ledger/balance_calculator.dart';
 import 'package:teilo/core/ledger/group_ledger.dart';
 import 'package:teilo/core/money/currency.dart';
 import 'package:teilo/core/sync/mutation_writer.dart';
+import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/core/time/clock.dart';
@@ -28,6 +32,7 @@ import 'package:teilo/features/groups/presentation/widgets/icon_colour_picker.da
 import 'package:teilo/features/groups/presentation/widgets/owner_rules.dart';
 
 import '../../app/router_test_helpers.dart';
+import '../../core/database/database_test_utils.dart';
 import '../../support/fake_api.dart';
 import '../../support/golden.dart';
 import '../../support/pump.dart';
@@ -93,9 +98,11 @@ Future<ProviderContainer> _pumpSettingsScreen(
   TeiloClock? clock,
   ApiClient? apiClient,
   GroupsRepository? groupsRepository,
+  TestSnapshotRefresher? snapshotRefresher,
   TargetPlatform platform = TargetPlatform.iOS,
   bool reducedMotion = false,
   double textScale = 1,
+  bool settle = true,
 }) async {
   final container = ProviderContainer(
     overrides: <Override>[
@@ -104,6 +111,7 @@ Future<ProviderContainer> _pumpSettingsScreen(
         catalog: catalog,
         clock: clock ?? testGroupsClock(),
         apiClient: apiClient ?? FakeApi(),
+        snapshotRefresher: snapshotRefresher,
       ),
       if (groupsRepository != null)
         groupsRepositoryProvider.overrideWithValue(groupsRepository),
@@ -132,7 +140,11 @@ Future<ProviderContainer> _pumpSettingsScreen(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   return container;
 }
 
@@ -481,7 +493,7 @@ void main() {
         expect(find.text('LISBON WEEKEND · EUR'), findsOneWidget);
         expect(find.text('YOU ARE THE OWNER'), findsOneWidget);
         expect(find.text('Group settings'), findsOneWidget);
-        final preview = tester.widget<TeiloGroupTile>(
+        final preview = tester.widget<GroupSettingsPreviewTile>(
           find.byKey(const Key('settings-preview')),
         );
         expect(preview.code, 'LW');
@@ -683,17 +695,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester
-              .widget<TeiloGroupTile>(find.byKey(const Key('settings-preview')))
+              .widget<GroupSettingsPreviewTile>(
+                find.byKey(const Key('settings-preview')),
+              )
               .code,
           'NP',
         );
+        expect(find.text('NEW PORTO · USD'), findsOneWidget);
         var group = await db.groupsDao.getGroup('g-empty');
         expect(group!.name, 'New Porto');
 
         await tester.ensureVisible(find.byKey(const Key('icon-option-plane')));
         await tester.tap(find.byKey(const Key('icon-option-plane')));
         await tester.pumpAndSettle();
-        var preview = tester.widget<TeiloGroupTile>(
+        var preview = tester.widget<GroupSettingsPreviewTile>(
           find.byKey(const Key('settings-preview')),
         );
         expect(preview.icon, isNotNull);
@@ -703,7 +718,7 @@ void main() {
         await tester.ensureVisible(find.byKey(const Key('colour-option-3')));
         await tester.tap(find.byKey(const Key('colour-option-3')));
         await tester.pumpAndSettle();
-        preview = tester.widget<TeiloGroupTile>(
+        preview = tester.widget<GroupSettingsPreviewTile>(
           find.byKey(const Key('settings-preview')),
         );
         expect(preview.tone, TeiloTone.rose);
@@ -896,6 +911,10 @@ void main() {
         await tester.tap(find.byKey(const Key('confirm-cta')));
         await tester.pumpAndSettle();
         expect(harness.path, '/groups');
+        expect(
+          harness.container.read(noticeControllerProvider).current,
+          const GroupLeftNotice(groupId: 'g-empty', groupName: 'Porto Spring'),
+        );
         final membership = await db.groupMembersDao.getMember(
           'g-empty',
           'user-1',
@@ -936,6 +955,10 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm-cta')));
       await tester.pumpAndSettle();
       expect(harness.path, '/groups');
+      expect(
+        harness.container.read(noticeControllerProvider).current,
+        const GroupDeletedNotice(groupId: 'g-empty', groupName: 'Porto Spring'),
+      );
       expect(await db.groupsDao.getGroup('g-empty'), isNull);
       final outbox = await db.outboxDao.getAll();
       expect(outbox.single.entityType, 'group');
@@ -1094,6 +1117,233 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('settings-name-field')), findsOneWidget);
     });
+
+    testWidgets('semantic labels include row hints and member/link meta', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await _seedSettingsFixture(db);
+      await _pumpSettingsScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        reducedMotion: true,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Leave group, Settle your balance in this group first.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Delete group, Only available before the first expense or payment.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Simplify debts, Fewest payments when settling up',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Mute notifications, Silence push for this group only',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Members & invites, 3 members · 0 active links'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('preview tile colour transition uses 300 ms token', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await _seedSettingsFixture(db);
+      await _pumpSettingsScreen(tester, db: db, catalog: catalog);
+      final preview = find.byKey(const Key('settings-preview'));
+      final animated = tester.widget<AnimatedContainer>(
+        find.descendant(of: preview, matching: find.byType(AnimatedContainer)),
+      );
+      expect(animated.duration, TeiloMotion.emphasized);
+      expect(animated.duration, const Duration(milliseconds: 300));
+
+      Color currentColor() {
+        final decorated = tester.widget<DecoratedBox>(
+          find
+              .descendant(of: preview, matching: find.byType(DecoratedBox))
+              .first,
+        );
+        return (decorated.decoration as BoxDecoration).color!;
+      }
+
+      expect(currentColor(), TeiloColors.signal);
+      await tester.ensureVisible(find.byKey(const Key('colour-option-3')));
+      await tester.tap(find.byKey(const Key('colour-option-3')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(currentColor(), isNot(TeiloColors.signal));
+      expect(currentColor(), isNot(TeiloColors.rose));
+      await tester.pumpAndSettle();
+      expect(currentColor(), TeiloColors.rose);
+    });
+
+    testWidgets(
+      'preview tile colour transition collapses with reduced motion',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await _seedSettingsFixture(db);
+        await _pumpSettingsScreen(
+          tester,
+          db: db,
+          catalog: catalog,
+          reducedMotion: true,
+        );
+        final reducedAnimated = tester.widget<AnimatedContainer>(
+          find.descendant(
+            of: find.byKey(const Key('settings-preview')),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        expect(reducedAnimated.duration, Duration.zero);
+      },
+    );
+
+    testWidgets(
+      'unknown group loads via snapshot refresh, shows error card and retries',
+      (tester) async {
+        final db = openGroupsTestDb();
+        final completer = Completer<void>();
+        final refresher = TestSnapshotRefresher((groupId) => completer.future);
+        await _pumpSettingsScreen(
+          tester,
+          db: db,
+          catalog: catalog,
+          groupId: 'g-unknown',
+          snapshotRefresher: refresher,
+          reducedMotion: true,
+          settle: false,
+        );
+        for (var attempt = 0; attempt < 100; attempt++) {
+          await tester.pump(const Duration(milliseconds: 10));
+          if (refresher.calls.isNotEmpty) {
+            break;
+          }
+        }
+        expect(refresher.calls, <String>['g-unknown']);
+        expect(find.byKey(const Key('group-settings-loading')), findsOneWidget);
+
+        completer.completeError(const NetworkFailure());
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('group-settings-error')), findsOneWidget);
+        expect(find.text('GROUP UNAVAILABLE'), findsOneWidget);
+        expect(find.byKey(const Key('group-settings-retry')), findsOneWidget);
+
+        refresher.handler = (id) async {
+          await seedProfile(db, id: 'user-1', displayName: 'Alice');
+          await seedGroup(db, id: id, name: 'Recovered');
+          await seedMember(db, groupId: id, userId: 'user-1', role: 'owner');
+        };
+        await tester.tap(find.byKey(const Key('group-settings-retry')));
+        await tester.pumpAndSettle();
+        expect(refresher.calls, <String>['g-unknown', 'g-unknown']);
+        expect(find.byKey(const Key('settings-name-field')), findsOneWidget);
+        expect(find.text('RECOVERED · EUR'), findsOneWidget);
+      },
+    );
+
+    testWidgets('group soft-deleted while open shows unavailable gate', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await _seedSettingsFixture(db);
+      final refresher = TestSnapshotRefresher();
+      await _pumpSettingsScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        snapshotRefresher: refresher,
+        reducedMotion: true,
+      );
+      expect(find.byKey(const Key('settings-name-field')), findsOneWidget);
+
+      await db.groupsDao.softDeleteGroup(
+        'g-eur',
+        serverVersion: 2,
+        updatedAt: DateTime.utc(2026, 12, 19, 10),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('group-settings-error')), findsOneWidget);
+      expect(find.byKey(const Key('settings-name-field')), findsNothing);
+      expect(refresher.calls, <String>['g-eur']);
+    });
+
+    testWidgets('settings refreshes authoritative invite count on open', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await _seedSettingsFixture(db, withRows: false);
+      final now = testGroupsClock().now().toUtc();
+      final api = FakeApi()
+        ..enqueueResult(
+          'listInvites',
+          InviteListResponse(
+            invites: <InviteListItem>[
+              InviteListItem(
+                id: 'inv-remote',
+                expiresAt: now.add(const Duration(days: 7)),
+                maxUses: 10,
+                uses: 0,
+                createdAt: now.subtract(const Duration(days: 1)),
+              ),
+            ],
+          ),
+        );
+      await _pumpSettingsScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        apiClient: api,
+        reducedMotion: true,
+      );
+      expect(find.text('3 MEMBERS · 1 ACTIVE LINK'), findsOneWidget);
+      final remoteRow = await db.localInvitesDao.getById('inv-remote');
+      expect(remoteRow, isNotNull);
+      expect(remoteRow!.url, isNull);
+    });
+
+    testWidgets('settings keeps cached invite count when refresh is offline', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await _seedSettingsFixture(db, withRows: false);
+      final now = testGroupsClock().now().toUtc();
+      await db.localInvitesDao.upsert(
+        LocalInvitesCompanion.insert(
+          id: 'inv-cached',
+          groupId: 'g-eur',
+          url: const Value('https://teilo.app/join/cached'),
+          expiresAt: now.add(const Duration(days: 7)),
+          maxUses: 10,
+          uses: 0,
+          createdAt: now,
+        ),
+      );
+      final offlineApi = FakeApi()
+        ..enqueueError('listInvites', const NetworkFailure());
+      await _pumpSettingsScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        apiClient: offlineApi,
+        reducedMotion: true,
+      );
+      expect(find.text('3 MEMBERS · 1 ACTIVE LINK'), findsOneWidget);
+    });
   });
 
   group('Group settings goldens', () {
@@ -1200,14 +1450,18 @@ void main() {
     }
 
     Widget host(GroupSettingsData data) {
+      final db = openTestDatabase();
+      addTearDown(db.close);
       return ProviderScope(
         overrides: <Override>[
+          appDatabaseProvider.overrideWithValue(db),
           groupSettingsProvider(data.group.id)
               .overrideWithValue(AsyncValue<GroupSettingsData?>.data(data)),
           syncControllerProvider.overrideWith(
             () => TestSyncController(const SyncState()),
           ),
           groupsClockProvider.overrideWithValue(testGroupsClock()),
+          syncApiClientProvider.overrideWithValue(FakeApi()),
         ],
         child: GroupSettingsScreen(groupId: data.group.id),
       );
