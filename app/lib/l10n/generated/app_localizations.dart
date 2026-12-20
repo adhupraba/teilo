@@ -277,7 +277,7 @@ abstract class AppLocalizations {
   /// **'Settle up'**
   String get settleUpTitle;
 
-  /// Placeholder title for the Group stats route.
+  /// Semantic label for the Group stats key and route.
   ///
   /// In en, this message translates to:
   /// **'Group stats'**
@@ -2723,6 +2723,112 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load older activity.'**
   String get activityLoadOlderError;
+
+  /// Display title on the Group stats screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats'**
+  String get groupStatsHeading;
+
+  /// Mono kicker above the Group stats title.
+  ///
+  /// In en, this message translates to:
+  /// **'Group spending'**
+  String get groupStatsKicker;
+
+  /// Right-side header label naming the group's only currency.
+  ///
+  /// In en, this message translates to:
+  /// **'{currency} only'**
+  String groupStatsCurrencyOnly(String currency);
+
+  /// Mono label on the paper total-spent hero tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Total spent'**
+  String get groupStatsTotalSpent;
+
+  /// Mono label beside the your-share percentage badge on the stats hero.
+  ///
+  /// In en, this message translates to:
+  /// **'your share · {amount}'**
+  String groupStatsShareLabel(String amount);
+
+  /// Formatted percentage value used on stats badges and chart rows.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}%'**
+  String groupStatsPercent(int value);
+
+  /// Section header on the By category stats card.
+  ///
+  /// In en, this message translates to:
+  /// **'By category'**
+  String get groupStatsByCategory;
+
+  /// Category count caption on the By category stats card.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 category} other{{count} categories}}'**
+  String groupStatsCategoryCount(int count);
+
+  /// Section header on the Paid by stats card.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by'**
+  String get groupStatsPaidBy;
+
+  /// Caption on the Paid by stats card.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of pocket'**
+  String get groupStatsOutOfPocket;
+
+  /// Note under the stats charts naming the group's only currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Every figure is in {currency}, this group’s only currency. Teilo never converts between currencies.'**
+  String groupStatsCurrencyNote(String currency);
+
+  /// Empty-state copy when the group has no expenses to chart.
+  ///
+  /// In en, this message translates to:
+  /// **'No spending yet — add the first expense to see stats.'**
+  String get groupStatsEmpty;
+
+  /// Accessibility label for the total-spent hero amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Total spent, {amount} in {currency}'**
+  String groupStatsTotalAria(String amount, String currency);
+
+  /// Accessibility label combining your-share percentage and amount.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} your share, {amount} in {currency}'**
+  String groupStatsShareAria(String percent, String amount, String currency);
+
+  /// Accessibility label for one By category stat row.
+  ///
+  /// In en, this message translates to:
+  /// **'{category}, {amount} in {currency}, {percent}'**
+  String groupStatsCategoryRowAria(
+    String category,
+    String amount,
+    String currency,
+    String percent,
+  );
+
+  /// Accessibility label for one Paid by stat row.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, paid {amount} in {currency}, {percent}'**
+  String groupStatsPaidRowAria(
+    String name,
+    String amount,
+    String currency,
+    String percent,
+  );
 }
 
 class _AppLocalizationsDelegate

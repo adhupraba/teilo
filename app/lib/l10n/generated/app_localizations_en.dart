@@ -1628,4 +1628,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activityLoadOlderError => 'Couldn\'t load older activity.';
+
+  @override
+  String get groupStatsHeading => 'Stats';
+
+  @override
+  String get groupStatsKicker => 'Group spending';
+
+  @override
+  String groupStatsCurrencyOnly(String currency) {
+    return '$currency only';
+  }
+
+  @override
+  String get groupStatsTotalSpent => 'Total spent';
+
+  @override
+  String groupStatsShareLabel(String amount) {
+    return 'your share · $amount';
+  }
+
+  @override
+  String groupStatsPercent(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get groupStatsByCategory => 'By category';
+
+  @override
+  String groupStatsCategoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count categories',
+      one: '1 category',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupStatsPaidBy => 'Paid by';
+
+  @override
+  String get groupStatsOutOfPocket => 'Out of pocket';
+
+  @override
+  String groupStatsCurrencyNote(String currency) {
+    return 'Every figure is in $currency, this group’s only currency. Teilo never converts between currencies.';
+  }
+
+  @override
+  String get groupStatsEmpty =>
+      'No spending yet — add the first expense to see stats.';
+
+  @override
+  String groupStatsTotalAria(String amount, String currency) {
+    return 'Total spent, $amount in $currency';
+  }
+
+  @override
+  String groupStatsShareAria(String percent, String amount, String currency) {
+    return '$percent your share, $amount in $currency';
+  }
+
+  @override
+  String groupStatsCategoryRowAria(
+    String category,
+    String amount,
+    String currency,
+    String percent,
+  ) {
+    return '$category, $amount in $currency, $percent';
+  }
+
+  @override
+  String groupStatsPaidRowAria(
+    String name,
+    String amount,
+    String currency,
+    String percent,
+  ) {
+    return '$name, paid $amount in $currency, $percent';
+  }
 }

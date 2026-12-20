@@ -92,6 +92,18 @@ abstract final class TeiloTypography {
     fontVariations: <FontVariation>[FontVariation('wdth', 108)],
   );
 
+  /// Group stats total hero (`display.statsAmount`): Archivo 110% / 800, 56 px.
+  static const TextStyle statsAmount = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 56,
+    height: 0.95,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.045 * 56,
+    color: TeiloColors.ink,
+    fontFeatures: tabularFigures,
+    fontVariations: <FontVariation>[FontVariation('wdth', 110)],
+  );
+
   /// Pushed screen titles (`display.title`).
   static const TextStyle title = TextStyle(
     fontFamily: fontFamilyDisplay,
@@ -302,6 +314,17 @@ abstract final class TeiloTypography {
     fontWeight: FontWeight.w700,
     letterSpacing: 0.08 * 8.5,
     color: TeiloColors.faint,
+  );
+
+  /// Group stats your-share badge (`label.shareBadge`): mono 9 px / 800.
+  static const TextStyle shareBadge = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.6,
+    color: TeiloColors.paper,
+    fontFeatures: tabularFigures,
   );
 
   /// Primary CTA and tall key labels (`label.cta`).

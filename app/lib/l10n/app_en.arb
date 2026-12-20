@@ -126,7 +126,7 @@
   },
   "groupStatsTitle": "Group stats",
   "@groupStatsTitle": {
-    "description": "Placeholder title for the Group stats route."
+    "description": "Semantic label for the Group stats key and route."
   },
   "groupSettingsTitle": "Group settings",
   "@groupSettingsTitle": {
@@ -1255,5 +1255,37 @@
   "activityLoadingOlder": "Loading older activity…",
   "@activityLoadingOlder": {"description": "Inline footer label while older activity history is loading."},
   "activityLoadOlderError": "Couldn't load older activity.",
-  "@activityLoadOlderError": {"description": "Inline footer error copy when older activity history fails to load."}
+  "@activityLoadOlderError": {"description": "Inline footer error copy when older activity history fails to load."},
+  "groupStatsHeading": "Stats",
+  "@groupStatsHeading": {"description": "Display title on the Group stats screen."},
+  "groupStatsKicker": "Group spending",
+  "@groupStatsKicker": {"description": "Mono kicker above the Group stats title."},
+  "groupStatsCurrencyOnly": "{currency} only",
+  "@groupStatsCurrencyOnly": {"description": "Right-side header label naming the group's only currency.", "placeholders": {"currency": {"type": "String", "example": "EUR"}}},
+  "groupStatsTotalSpent": "Total spent",
+  "@groupStatsTotalSpent": {"description": "Mono label on the paper total-spent hero tile."},
+  "groupStatsShareLabel": "your share · {amount}",
+  "@groupStatsShareLabel": {"description": "Mono label beside the your-share percentage badge on the stats hero.", "placeholders": {"amount": {"type": "String", "example": "€32.50"}}},
+  "groupStatsPercent": "{value}%",
+  "@groupStatsPercent": {"description": "Formatted percentage value used on stats badges and chart rows.", "placeholders": {"value": {"type": "int", "example": "33"}}},
+  "groupStatsByCategory": "By category",
+  "@groupStatsByCategory": {"description": "Section header on the By category stats card."},
+  "groupStatsCategoryCount": "{count, plural, =1{1 category} other{{count} categories}}",
+  "@groupStatsCategoryCount": {"description": "Category count caption on the By category stats card.", "placeholders": {"count": {"type": "int", "example": "4"}}},
+  "groupStatsPaidBy": "Paid by",
+  "@groupStatsPaidBy": {"description": "Section header on the Paid by stats card."},
+  "groupStatsOutOfPocket": "Out of pocket",
+  "@groupStatsOutOfPocket": {"description": "Caption on the Paid by stats card."},
+  "groupStatsCurrencyNote": "Every figure is in {currency}, this group’s only currency. Teilo never converts between currencies.",
+  "@groupStatsCurrencyNote": {"description": "Note under the stats charts naming the group's only currency.", "placeholders": {"currency": {"type": "String", "example": "EUR"}}},
+  "groupStatsEmpty": "No spending yet — add the first expense to see stats.",
+  "@groupStatsEmpty": {"description": "Empty-state copy when the group has no expenses to chart."},
+  "groupStatsTotalAria": "Total spent, {amount} in {currency}",
+  "@groupStatsTotalAria": {"description": "Accessibility label for the total-spent hero amount.", "placeholders": {"amount": {"type": "String", "example": "€90.00"}, "currency": {"type": "String", "example": "EUR"}}},
+  "groupStatsShareAria": "{percent} your share, {amount} in {currency}",
+  "@groupStatsShareAria": {"description": "Accessibility label combining your-share percentage and amount.", "placeholders": {"percent": {"type": "String", "example": "36%"}, "amount": {"type": "String", "example": "€32.50"}, "currency": {"type": "String", "example": "EUR"}}},
+  "groupStatsCategoryRowAria": "{category}, {amount} in {currency}, {percent}",
+  "@groupStatsCategoryRowAria": {"description": "Accessibility label for one By category stat row.", "placeholders": {"category": {"type": "String", "example": "Food & drink"}, "amount": {"type": "String", "example": "€45.00"}, "currency": {"type": "String", "example": "EUR"}, "percent": {"type": "String", "example": "50%"}}},
+  "groupStatsPaidRowAria": "{name}, paid {amount} in {currency}, {percent}",
+  "@groupStatsPaidRowAria": {"description": "Accessibility label for one Paid by stat row.", "placeholders": {"name": {"type": "String", "example": "Alice"}, "amount": {"type": "String", "example": "€45.00"}, "currency": {"type": "String", "example": "EUR"}, "percent": {"type": "String", "example": "50%"}}}
 }

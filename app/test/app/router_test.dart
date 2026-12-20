@@ -19,6 +19,7 @@ import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
+import 'package:teilo/features/groups/presentation/group_stats_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
 import 'package:teilo/features/invites/presentation/invite_join_placeholder.dart';
 import 'package:teilo/features/invites/presentation/join_error_placeholder.dart';
@@ -317,7 +318,8 @@ void main() {
 
       harness.router.go('/groups/g1/stats');
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('group-stats-placeholder')), findsOneWidget);
+      expect(find.byType(GroupStatsScreen), findsOneWidget);
+      expect(find.byKey(const Key('group-stats-screen')), findsOneWidget);
 
       harness.router.go('/groups/g1/settings');
       await tester.pumpAndSettle();
