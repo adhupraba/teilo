@@ -8,6 +8,7 @@ analyzer:
     - lib/l10n/generated/**
     - "**/*.g.dart"
     - "**/*.freezed.dart"
+    - test/core/database/generated_migrations/**
 
 plugins:
   riverpod_lint: 3.2.0
