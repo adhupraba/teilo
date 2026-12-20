@@ -75,12 +75,16 @@ typedef _Harness = ({
   List<String> logs,
 });
 
-_Harness _buildHarness({String? persistedSession, Session? currentSession}) {
+_Harness _buildHarness({
+  String? persistedSession,
+  Session? currentSession,
+  SecureSessionStore? storeOverride,
+}) {
   final storage = InMemorySecureStorage();
   if (persistedSession != null) {
     storage.data[SecureSessionStore.defaultKey] = persistedSession;
   }
-  final store = SecureSessionStore(storage: storage);
+  final store = storeOverride ?? SecureSessionStore(storage: storage);
   final client = _MockSupabaseClient();
   final auth = _MockGoTrueClient();
   final authStates = StreamController<AuthState>.broadcast();
@@ -446,6 +450,121 @@ void main() {
       },
     );
 
+    test('signOut waits for queued persistence and clears storage', () async {
+      final writeStarted = Completer<void>();
+      final releaseWrite = Completer<void>();
+      var blocked = false;
+      final storage = InMemorySecureStorage(null, (key, value) async {
+        if (!blocked && value != null) {
+          blocked = true;
+          writeStarted.complete();
+          await releaseWrite.future;
+        }
+      });
+      final store = SecureSessionStore(storage: storage);
+      final harness = _buildHarness(storeOverride: store);
+      when(harness.auth.signOut).thenAnswer((_) async {});
+
+      harness.authStates.add(AuthState(AuthChangeEvent.signedIn, _session()));
+      await writeStarted.future;
+      final signOutFuture = harness.gateway.signOut();
+      var signedOut = false;
+      unawaited(signOutFuture.whenComplete(() => signedOut = true));
+      await pumpEventQueue();
+      expect(signedOut, isFalse);
+
+      releaseWrite.complete();
+      await signOutFuture;
+
+      expect(await store.accessToken(), isNull);
+      verify(harness.auth.signOut).called(1);
+      await harness.gateway.dispose();
+    });
+
+    test(
+      'clearLocalSession clears GoTrue session, storage and stale events',
+      () async {
+        final harness = _buildHarness(currentSession: _session());
+        when(harness.auth.signOut).thenAnswer((_) async {});
+        when(
+          () => harness.auth.signInWithPassword(
+            email: 'alice@example.com',
+            password: 'password-1',
+          ),
+        ).thenAnswer((_) async => AuthResponse(session: _session()));
+        await harness.store.persistSession('stored-session');
+        final events = <AuthSession?>[];
+        harness.gateway.authStateChanges().listen(events.add);
+
+        await harness.gateway.clearLocalSession();
+
+        verify(harness.auth.signOut).called(1);
+        expect(await harness.store.accessToken(), isNull);
+        expect(await harness.gateway.refreshSession(), isNull);
+        verifyNever(harness.auth.refreshSession);
+        final before = events.length;
+        harness.authStates.add(
+          AuthState(
+            AuthChangeEvent.tokenRefreshed,
+            _session(accessToken: 'late-token'),
+          ),
+        );
+        await pumpEventQueue();
+        expect(events, hasLength(before));
+        expect(await harness.store.accessToken(), isNull);
+
+        await harness.gateway.signInWithPassword(
+          'alice@example.com',
+          'password-1',
+        );
+        harness.authStates.add(
+          AuthState(
+            AuthChangeEvent.signedIn,
+            _session(accessToken: 'fresh-token'),
+          ),
+        );
+        await pumpEventQueue();
+        expect(events.last!.accessToken, 'fresh-token');
+        expect(await harness.store.accessToken(), isNotNull);
+
+        await harness.gateway.dispose();
+      },
+    );
+
+    test(
+      'dispose waits for queued persistence before clearing storage',
+      () async {
+        final writeStarted = Completer<void>();
+        final releaseWrite = Completer<void>();
+        var blocked = false;
+        final storage = InMemorySecureStorage(null, (key, value) async {
+          if (!blocked && value != null) {
+            blocked = true;
+            writeStarted.complete();
+            await releaseWrite.future;
+          }
+        });
+        final store = SecureSessionStore(storage: storage);
+        final harness = _buildHarness(storeOverride: store);
+
+        harness.authStates.add(AuthState(AuthChangeEvent.signedIn, _session()));
+        await writeStarted.future;
+
+        final disposeFuture = harness.gateway.dispose();
+        var disposed = false;
+        unawaited(disposeFuture.whenComplete(() => disposed = true));
+        await pumpEventQueue();
+        expect(disposed, isFalse);
+
+        releaseWrite.complete();
+        await disposeFuture;
+        await store.clear();
+
+        expect(await store.accessToken(), isNull);
+        verify(harness.client.dispose).called(1);
+      },
+    );
+
     test(
       'dispose cancels the subscription, closes the stream and disposes client',
       () async {
@@ -520,6 +639,65 @@ void main() {
 
         await factory.dispose();
         verify(() => clients.last.dispose()).called(1);
+        for (final controller in controllers) {
+          await controller.close();
+        }
+      },
+    );
+
+    test(
+      'factory serializes old dispose and storage clear on server change',
+      () async {
+        final writeStarted = Completer<void>();
+        final releaseWrite = Completer<void>();
+        var blocked = false;
+        final storage = InMemorySecureStorage(null, (key, value) async {
+          if (!blocked && value != null) {
+            blocked = true;
+            writeStarted.complete();
+            await releaseWrite.future;
+          }
+        });
+        final store = SecureSessionStore(storage: storage);
+        final controllers = <StreamController<AuthState>>[];
+        final clients = <_MockSupabaseClient>[];
+        final factory = SupabaseAuthGatewayFactory(
+          sessionStore: store,
+          socialSignIn: _MockSocialSignIn(),
+          clientBuilder: (config, _) {
+            final client = _MockSupabaseClient();
+            final auth = _MockGoTrueClient();
+            final controller = StreamController<AuthState>.broadcast();
+            when(() => client.auth).thenReturn(auth);
+            when(client.dispose).thenAnswer((_) async {});
+            when(() => auth.onAuthStateChange)
+                .thenAnswer((_) => controller.stream);
+            when(() => auth.currentSession).thenReturn(null);
+            clients.add(client);
+            controllers.add(controller);
+            return client;
+          },
+        );
+
+        await factory.create(_config());
+        expect(clients, hasLength(1));
+        controllers.first.add(AuthState(AuthChangeEvent.signedIn, _session()));
+        await writeStarted.future;
+
+        final createFuture = factory.create(
+          _config(
+            authUrl: 'https://auth-b.example.com',
+            publishableKey: 'key-b',
+          ),
+        );
+        await pumpEventQueue();
+        releaseWrite.complete();
+        await createFuture;
+
+        verify(clients.first.dispose).called(1);
+        expect(clients, hasLength(2));
+        expect(await store.accessToken(), isNull);
+        await factory.dispose();
         for (final controller in controllers) {
           await controller.close();
         }

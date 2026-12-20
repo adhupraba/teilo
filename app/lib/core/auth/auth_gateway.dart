@@ -201,6 +201,10 @@ abstract interface class AuthGateway {
   /// Signs out and clears the persisted session.
   Future<void> signOut();
 
+  /// Clears the in-memory and persisted local session without requiring a
+  /// successful network call, suppressing later stale session events.
+  Future<void> clearLocalSession();
+
   /// Releases the underlying client and subscriptions.
   Future<void> dispose();
 }
@@ -248,6 +252,11 @@ class GatewayTokenProvider implements TokenProvider {
 
   Future<bool>? _refreshInFlight;
   Future<void>? _signOutInFlight;
+  int _generation = 0;
+  bool _detached = false;
+
+  /// Whether this provider was detached from its gateway/controller.
+  bool get isDetached => _detached;
 
   /// Callback for `DioClient.onSignOut` after a failed refresh or second 401.
   Future<void> Function() get onSignOut => notifySignOut;
@@ -255,14 +264,35 @@ class GatewayTokenProvider implements TokenProvider {
   @override
   Future<String?> accessToken() async => currentSession?.accessToken;
 
+  /// Clears the cached session and invalidates any in-flight refresh so it
+  /// cannot restore a token after sign-out.
+  void clearSession() {
+    _generation++;
+    _refreshInFlight = null;
+    currentSession = null;
+  }
+
+  /// Detaches this provider from its server/gateway and ignores all later
+  /// sign-out callbacks and refresh results.
+  void detach() {
+    _generation++;
+    _detached = true;
+    _refreshInFlight = null;
+    currentSession = null;
+  }
+
   @override
   Future<bool> refreshSession() {
+    if (_detached) {
+      return Future<bool>.syncValue(false);
+    }
     final existing = _refreshInFlight;
     if (existing != null) {
       return existing;
     }
+    final generation = _generation;
     late final Future<bool> future;
-    future = _performRefresh().whenComplete(() {
+    future = _performRefresh(generation).whenComplete(() {
       if (identical(_refreshInFlight, future)) {
         _refreshInFlight = null;
       }
@@ -272,16 +302,22 @@ class GatewayTokenProvider implements TokenProvider {
   }
 
   /// Clears the cached token and invokes the sign-out callback at most once
-  /// for concurrent calls.
+  /// for concurrent calls. Detached providers ignore sign-out notifications.
   Future<void> notifySignOut() {
-    currentSession = null;
-    final callback = _onSignOut;
-    if (callback == null) {
+    if (_detached) {
       return Future<void>.value();
     }
+    final hadSession = currentSession != null;
+    _generation++;
+    _refreshInFlight = null;
+    currentSession = null;
+    final callback = _onSignOut;
     final existing = _signOutInFlight;
     if (existing != null) {
       return existing;
+    }
+    if (!hadSession || callback == null) {
+      return Future<void>.value();
     }
     late final Future<void> future;
     future = _invokeSignOut(callback).whenComplete(() {
@@ -293,10 +329,10 @@ class GatewayTokenProvider implements TokenProvider {
     return future;
   }
 
-  Future<bool> _performRefresh() async {
+  Future<bool> _performRefresh(int generation) async {
     try {
       final refreshed = await _gateway.refreshSession();
-      if (refreshed == null) {
+      if (refreshed == null || _detached || generation != _generation) {
         return false;
       }
       currentSession = refreshed;

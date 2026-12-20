@@ -121,10 +121,14 @@ class ServerConfig {
     if (rawUrl is! String || rawUrl.trim().isEmpty) {
       throw const InvalidConfigException();
     }
-    final authUrl = Uri.tryParse(rawUrl.trim());
-    if (authUrl == null ||
-        !(authUrl.scheme == 'https' || authUrl.scheme == 'http') ||
-        authUrl.host.isEmpty) {
+    final parsedUrl = Uri.tryParse(rawUrl.trim());
+    if (parsedUrl == null) {
+      throw const InvalidConfigException();
+    }
+    final Uri authUrl;
+    try {
+      authUrl = Uri.parse(normalizeServerUrl(parsedUrl));
+    } on FormatException {
       throw const InvalidConfigException();
     }
     final rawKey = authMap['publishable_key'];

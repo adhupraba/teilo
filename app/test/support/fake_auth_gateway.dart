@@ -80,6 +80,9 @@ class FakeAuthGateway implements AuthGateway {
   /// Number of [signOut] calls.
   int signOutCalls = 0;
 
+  /// Number of [clearLocalSession] calls.
+  int clearLocalSessionCalls = 0;
+
   /// Number of [dispose] calls.
   int disposeCalls = 0;
 
@@ -235,6 +238,17 @@ class FakeAuthGateway implements AuthGateway {
     final error = signOutError;
     if (error != null) {
       throw error;
+    }
+  }
+
+  @override
+  Future<void> clearLocalSession() async {
+    calls.add('clearLocalSession');
+    clearLocalSessionCalls++;
+    restoredSession = null;
+    currentSession = null;
+    if (!_authStates.isClosed) {
+      _authStates.add(null);
     }
   }
 

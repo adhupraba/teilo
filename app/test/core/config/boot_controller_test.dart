@@ -15,7 +15,6 @@ import 'package:teilo/core/config/config_repository.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 
-import '../../support/fake_api.dart';
 import '../../support/fake_auth_gateway.dart';
 import '../../support/fake_clock.dart';
 import '../../support/fake_secure_storage.dart';
@@ -35,7 +34,8 @@ void main() {
   late TestApiAdapter adapter;
   late ConfigRepository repository;
   late SecureSessionStore store;
-  late FakeApi fakeApi;
+  late List<({String baseUrl, String installationId, String accessToken})>
+  unregisters;
 
   setUp(() {
     db = openTestDatabase();
@@ -48,7 +48,8 @@ void main() {
       clock: FakeClock(),
     );
     store = SecureSessionStore(storage: InMemorySecureStorage());
-    fakeApi = FakeApi();
+    unregisters =
+        <({String baseUrl, String installationId, String accessToken})>[];
   });
 
   tearDown(() async {
@@ -67,7 +68,17 @@ void main() {
         secureSessionStoreProvider.overrideWithValue(store),
         authGatewayFactoryProvider.overrideWithValue(gatewayFactory),
         apiBaseUrlProvider.overrideWithValue(baseUrl),
-        apiClientFactoryProvider.overrideWithValue((_, _, _) => fakeApi),
+        deviceUnregistererProvider.overrideWithValue(({
+          required baseUrl,
+          required installationId,
+          required accessToken,
+        }) async {
+          unregisters.add((
+            baseUrl: baseUrl,
+            installationId: installationId,
+            accessToken: accessToken,
+          ));
+        }),
         if (bootstrapRunner != null)
           bootstrapRunnerProvider.overrideWithValue(bootstrapRunner),
       ],
@@ -323,10 +334,11 @@ void main() {
         await boot.boot();
         await seedUserData();
         await store.persistSession('stored-session');
-        fakeApi.enqueueResult('deleteDevice', null);
+        final gateway = factory.active!;
 
         await boot.completeSignOut(discardPending: true);
 
+        expect(gateway.clearLocalSessionCalls, greaterThanOrEqualTo(1));
         expect(await store.accessToken(), isNull);
         expect(await db.select(db.profiles).get(), isEmpty);
         expect(await db.select(db.groups).get(), isEmpty);
@@ -348,8 +360,9 @@ void main() {
           await db.localMetaDao.get(LocalMetaKeys.cachedConfigServerUrl),
           'https://selfhosted.example.com',
         );
-        expect(fakeApi.calls.single.operation, 'deleteDevice');
-        expect(fakeApi.calls.single.path, '/v1/devices/install-1');
+        expect(unregisters, hasLength(1));
+        expect(unregisters.single.installationId, 'install-1');
+        expect(unregisters.single.accessToken, 'access-token-1');
         expect(
           container.read(bootControllerProvider),
           const BootState.readySignedOut(),
@@ -392,14 +405,11 @@ void main() {
       final boot = container.read(bootControllerProvider.notifier);
       await boot.boot();
       await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
-      // No deleteDevice scripted on FakeApi, so it throws.
 
       await boot.completeSignOut(discardPending: true);
+      await pumpEventQueue();
 
-      expect(
-        fakeApi.calls.where((call) => call.operation == 'deleteDevice'),
-        hasLength(1),
-      );
+      expect(unregisters, hasLength(1));
       expect(
         container.read(bootControllerProvider),
         const BootState.readySignedOut(),
@@ -424,7 +434,6 @@ void main() {
         await store.persistSession('stored-session');
         final oldGateway = factory.active!;
 
-        fakeApi.enqueueResult('deleteDevice', null);
         adapter.enqueueJson(
           validConfigJson(
             authUrl: 'https://auth.new.example.com',
@@ -441,6 +450,7 @@ void main() {
         );
         expect(factory.createdConfigs.last.publishableKey, 'new-key');
         expect(oldGateway.signOutCalls, 1);
+        expect(oldGateway.clearLocalSessionCalls, greaterThanOrEqualTo(1));
         expect(oldGateway.isDisposed, isTrue);
         expect(factory.active, isNot(same(oldGateway)));
         expect(factory.active!.isDisposed, isFalse);

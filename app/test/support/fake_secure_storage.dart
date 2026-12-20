@@ -3,10 +3,14 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// In-memory [FlutterSecureStorage] test double with no platform channels.
 class InMemorySecureStorage extends FlutterSecureStorage {
   /// Creates an in-memory secure storage, optionally seeded with [data].
-  new([Map<String, String>? data]) : data = data ?? <String, String>{};
+  new([Map<String, String>? data, this.onWrite])
+    : data = data ?? <String, String>{};
 
   /// Backing in-memory store.
   final Map<String, String> data;
+
+  /// Optional hook awaited before every write, used to slow storage in races.
+  final Future<void> Function(String key, String? value)? onWrite;
 
   @override
   Future<String?> read({
@@ -32,6 +36,10 @@ class InMemorySecureStorage extends FlutterSecureStorage {
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
   }) async {
+    final hook = onWrite;
+    if (hook != null) {
+      await hook(key, value);
+    }
     if (value == null) {
       data.remove(key);
     } else {

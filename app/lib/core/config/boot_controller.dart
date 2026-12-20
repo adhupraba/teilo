@@ -176,8 +176,8 @@ class BootController extends Notifier<BootState> {
     _setSignedOutReady();
   }
 
-  /// Wipes local user data and clears the stored session without a gateway
-  /// sign-out call.
+  /// Wipes local user data and clears both the stored session and the
+  /// gateway's in-memory session without a remote sign-out call.
   Future<void> completeSignOut({bool discardPending = false}) async {
     final auth = ref.read(authControllerProvider.notifier);
     await auth.completeSignOut(discardPending: discardPending);
@@ -199,8 +199,8 @@ class BootController extends Notifier<BootState> {
         .read(configRepositoryProvider)
         .fetchConfig(Uri.parse(normalized));
     final sessionStore = ref.read(secureSessionStoreProvider);
-    await sessionStore.clear();
     await auth.signOut(discardPending: true);
+    await sessionStore.clear();
     await ref
         .read(localMetaDaoProvider)
         .set(LocalMetaKeys.serverUrl, normalized);

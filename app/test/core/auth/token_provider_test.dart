@@ -95,6 +95,58 @@ void main() {
       expect(await tokenProvider.accessToken(), 'access-token-2');
     });
 
+    test('in-flight refresh cannot resurrect a token after sign-out', () async {
+      final completer = Completer<AuthSession?>();
+      final gateway = _ControlledRefreshGateway(completer.future);
+      final tokenProvider = GatewayTokenProvider(
+        gateway: gateway,
+        currentSession: _session,
+      );
+
+      final refresh = tokenProvider.refreshSession();
+      await tokenProvider.notifySignOut();
+      completer.complete(_refreshed);
+
+      expect(await refresh, isFalse);
+      expect(await tokenProvider.accessToken(), isNull);
+    });
+
+    test('clearSession invalidates an in-flight refresh', () async {
+      final completer = Completer<AuthSession?>();
+      final gateway = _ControlledRefreshGateway(completer.future);
+      final tokenProvider = GatewayTokenProvider(
+        gateway: gateway,
+        currentSession: _session,
+      );
+
+      final refresh = tokenProvider.refreshSession();
+      tokenProvider.clearSession();
+      completer.complete(_refreshed);
+
+      expect(await refresh, isFalse);
+      expect(await tokenProvider.accessToken(), isNull);
+    });
+
+    test('detached provider ignores later sign-out callbacks', () async {
+      var callbackCalls = 0;
+      final gateway = FakeAuthGateway();
+      final tokenProvider = GatewayTokenProvider(
+        gateway: gateway,
+        currentSession: _session,
+        onSignOut: () async {
+          callbackCalls++;
+        },
+      );
+
+      final detached = tokenProvider..detach();
+      await detached.onSignOut();
+
+      expect(callbackCalls, 0);
+      expect(await tokenProvider.accessToken(), isNull);
+      expect(await tokenProvider.refreshSession(), isFalse);
+      await gateway.dispose();
+    });
+
     test(
       'notifySignOut clears the session and dedupes concurrent callbacks',
       () async {
@@ -118,6 +170,7 @@ void main() {
         completer.complete();
         await Future.wait([first, second]);
 
+        tokenProvider.currentSession = _session;
         await tokenProvider.notifySignOut();
         expect(callbackCalls, 2);
         await gateway.dispose();
@@ -257,6 +310,9 @@ class _ControlledRefreshGateway implements AuthGateway {
     refreshCalls++;
     return _result;
   }
+
+  @override
+  Future<void> clearLocalSession() async {}
 
   @override
   Future<void> dispose() async {}

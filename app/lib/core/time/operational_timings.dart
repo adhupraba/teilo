@@ -22,6 +22,12 @@ abstract final class OperationalTimings {
     Duration(seconds: 30),
   ];
 
+  /// Short timeout for best-effort device unregister during sign-out.
+  static const Duration deviceUnregisterTimeout = Duration(seconds: 5);
+
+  /// Bound for best-effort local auth cleanup during sign-out.
+  static const Duration authCleanupTimeout = Duration(seconds: 5);
+
   /// Converts a server-provided number of seconds into a [Duration].
   ///
   /// Used for `Retry-After` headers while keeping raw `Duration` constructors

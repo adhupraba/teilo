@@ -86,6 +86,7 @@ void main() {
 
       expect(config.apiVersion, 'v1');
       expect(config.authUrl, Uri.parse('https://auth.example.com'));
+      expect(config.authUrl.toString(), 'https://auth.example.com');
       expect(config.publishableKey, 'sb_publishable_placeholder');
       expect(config.limits.maxGroupMembers, 64);
       expect(config.limits.maxNameLength, 80);
@@ -122,6 +123,7 @@ void main() {
 
       expect(config.apiVersion, 'v1');
       expect(config.authUrl, Uri.parse('https://auth.example.com'));
+      expect(config.authUrl.toString(), 'https://auth.example.com');
       expect(config.stale, isTrue);
     });
 

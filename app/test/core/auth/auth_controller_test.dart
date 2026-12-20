@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:teilo/core/api/api.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/auth/auth_gateway.dart';
 import 'package:teilo/core/auth/secure_session_store.dart';
@@ -10,6 +13,7 @@ import 'package:teilo/core/database/providers.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_auth_gateway.dart';
 import '../../support/fake_secure_storage.dart';
+import '../api/test_helpers.dart';
 import '../database/database_test_utils.dart';
 
 const ServerLimits _limits = ServerLimits(
@@ -45,11 +49,20 @@ void main() {
   late FakeAuthGateway gateway;
   late FakeApi fakeApi;
   late SecureSessionStore store;
+  late List<({String baseUrl, String installationId, String accessToken})>
+  unregisters;
+  var unregisterFails = false;
+  Future<void> Function(String baseUrl, String installationId, String token)?
+  customUnregister;
 
   setUp(() {
     db = openTestDatabase();
     gateway = FakeAuthGateway();
     fakeApi = FakeApi();
+    unregisters =
+        <({String baseUrl, String installationId, String accessToken})>[];
+    unregisterFails = false;
+    customUnregister = null;
     store = SecureSessionStore(storage: InMemorySecureStorage());
     container = ProviderContainer(
       overrides: [
@@ -58,6 +71,25 @@ void main() {
         apiClientFactoryProvider.overrideWithValue(
           (baseUrl, tokenProvider, onSignOut) => fakeApi,
         ),
+        deviceUnregistererProvider.overrideWithValue(({
+          required baseUrl,
+          required installationId,
+          required accessToken,
+        }) async {
+          final custom = customUnregister;
+          if (custom != null) {
+            await custom(baseUrl, installationId, accessToken);
+            return;
+          }
+          unregisters.add((
+            baseUrl: baseUrl,
+            installationId: installationId,
+            accessToken: accessToken,
+          ));
+          if (unregisterFails) {
+            throw StateError('unregister failed');
+          }
+        }),
       ],
     );
   });
@@ -144,7 +176,6 @@ void main() {
       await db.localMetaDao.set(LocalMetaKeys.userId, 'user-1');
       await db.localMetaDao.set(LocalMetaKeys.serverUrl, _serverUrl);
       await store.persistSession('stored-session');
-      fakeApi.enqueueResult('deleteDevice', null);
 
       gateway.emitAuthState(null);
       await pumpEventQueue();
@@ -160,10 +191,9 @@ void main() {
         await db.localMetaDao.get(LocalMetaKeys.installationId),
         'install-1',
       );
-      expect(
-        fakeApi.calls.map((call) => call.operation),
-        contains('deleteDevice'),
-      );
+      expect(unregisters, hasLength(1));
+      expect(unregisters.single.installationId, 'install-1');
+      expect(unregisters.single.accessToken, 'access-token-1');
     });
 
     test(
@@ -194,11 +224,11 @@ void main() {
           op: 'create',
         );
         await store.persistSession('stored-session');
-        fakeApi.enqueueResult('deleteDevice', null);
 
         await controller().signOut(discardPending: true);
 
         expect(gateway.signOutCalls, 1);
+        expect(gateway.clearLocalSessionCalls, greaterThanOrEqualTo(1));
         expect(await store.accessToken(), isNull);
         expect(await db.outboxDao.getAll(), isEmpty);
         expect(await db.localMetaDao.get(LocalMetaKeys.serverUrl), _serverUrl);
@@ -219,8 +249,10 @@ void main() {
           container.read(authControllerProvider),
           const AuthState.signedOut(),
         );
-        expect(fakeApi.calls.single.operation, 'deleteDevice');
-        expect(fakeApi.calls.single.path, '/v1/devices/install-1');
+        expect(unregisters, hasLength(1));
+        expect(unregisters.single.baseUrl, _serverUrl);
+        expect(unregisters.single.installationId, 'install-1');
+        expect(unregisters.single.accessToken, 'access-token-1');
       },
     );
 
@@ -231,7 +263,6 @@ void main() {
         await attach(gateway);
         await controller().resolveSession();
         await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
-        fakeApi.enqueueResult('deleteDevice', null);
 
         await Future.wait([
           controller().signOut(discardPending: true),
@@ -239,10 +270,7 @@ void main() {
         ]);
 
         expect(gateway.signOutCalls, 1);
-        expect(
-          fakeApi.calls.where((call) => call.operation == 'deleteDevice'),
-          hasLength(1),
-        );
+        expect(unregisters, hasLength(1));
       },
     );
 
@@ -270,7 +298,7 @@ void main() {
       await attach(gateway);
       await controller().resolveSession();
       await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
-      // FakeApi has no scripted deleteDevice response, so it throws.
+      unregisterFails = true;
 
       await controller().completeSignOut(discardPending: true);
 
@@ -279,10 +307,105 @@ void main() {
         const AuthState.signedOut(),
       );
       expect(await db.outboxDao.getAll(), isEmpty);
-      expect(
-        fakeApi.calls.where((call) => call.operation == 'deleteDevice'),
-        hasLength(1),
-      );
+      expect(unregisters, hasLength(1));
+    });
+
+    test(
+      'completeSignOut does not wait for a hanging device unregister',
+      () async {
+        gateway = FakeAuthGateway(restoredSession: _session);
+        await attach(gateway);
+        await controller().resolveSession();
+        await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+        await db.localMetaDao.set(LocalMetaKeys.userId, 'user-1');
+        final never = Completer<void>();
+        customUnregister = (_, _, _) => never.future;
+
+        await controller()
+            .completeSignOut(discardPending: true)
+            .timeout(const Duration(seconds: 2));
+
+        expect(
+          container.read(authControllerProvider),
+          const AuthState.signedOut(),
+        );
+        expect(await db.localMetaDao.get(LocalMetaKeys.userId), isNull);
+        expect(await store.accessToken(), isNull);
+      },
+    );
+
+    test(
+      'completeSignOut wipes and completes on 401 from real Dio interceptor',
+      () async {
+        final adapter = TestApiAdapter();
+        final localGateway = FakeAuthGateway(restoredSession: _session);
+        late ProviderContainer localContainer;
+        localContainer = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            secureSessionStoreProvider.overrideWithValue(store),
+            deviceUnregistererProvider.overrideWithValue(({
+              required baseUrl,
+              required installationId,
+              required accessToken,
+            }) async {
+              final tokens = localContainer
+                  .read(authControllerProvider.notifier)
+                  .tokenProvider()!;
+              final api = DioApiClient(
+                DioClient(
+                  baseUrl: baseUrl,
+                  tokenProvider: tokens,
+                  onSignOut: tokens.onSignOut,
+                  adapter: adapter,
+                  debugLogging: false,
+                ),
+              );
+              await api.deleteDevice(installationId);
+            }),
+          ],
+        );
+        addTearDown(localContainer.dispose);
+        final localAuth = localContainer.read(authControllerProvider.notifier);
+        await localAuth.attachGateway(
+          gateway: localGateway,
+          config: _config,
+          serverUrl: _serverUrl,
+        );
+        await localAuth.resolveSession();
+        await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+        await db.localMetaDao.set(LocalMetaKeys.userId, 'user-1');
+        await store.persistSession('stored-session');
+        adapter.enqueueProblem(<String, dynamic>{
+          'type': 'https://teilo.app/problems/unauthorized',
+          'title': 'Unauthorized',
+          'status': 401,
+          'code': 'unauthorized',
+        });
+
+        await localAuth
+            .completeSignOut(discardPending: true)
+            .timeout(const Duration(seconds: 2));
+        await pumpEventQueue();
+
+        expect(
+          localContainer.read(authControllerProvider),
+          const AuthState.signedOut(),
+        );
+        expect(await db.localMetaDao.get(LocalMetaKeys.userId), isNull);
+        expect(await store.accessToken(), isNull);
+        expect(adapter.requests, hasLength(1));
+        expect(localGateway.signOutCalls, 0);
+      },
+    );
+
+    test('completeSignOut skips device unregister without a token', () async {
+      await attach(gateway);
+      await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+
+      await controller().completeSignOut(discardPending: true);
+
+      expect(unregisters, isEmpty);
     });
 
     test(
@@ -299,6 +422,69 @@ void main() {
         await controller().completeSignOut(discardPending: true);
 
         expect(await db.outboxDao.getAll(), isEmpty);
+      },
+    );
+
+    test(
+      'reattach detaches old token provider and ignores old-server 401',
+      () async {
+        final oldGateway = FakeAuthGateway(restoredSession: _session);
+        final newGateway = FakeAuthGateway(restoredSession: _session);
+        await attach(oldGateway);
+        await controller().resolveSession();
+        final oldTokens = controller().tokenProvider()!;
+
+        await controller().attachGateway(
+          gateway: newGateway,
+          config: _config,
+          serverUrl: 'https://other.example.com',
+        );
+        await controller().resolveSession();
+        await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+        await db.localMetaDao.set(LocalMetaKeys.userId, 'user-1');
+
+        await oldTokens.onSignOut();
+        await pumpEventQueue();
+
+        expect(oldTokens.accessToken(), completion(isNull));
+        expect(
+          container.read(authControllerProvider),
+          const AuthState.signedIn('user-1'),
+        );
+        expect(await db.localMetaDao.get(LocalMetaKeys.userId), 'user-1');
+        expect(newGateway.signOutCalls, 0);
+        expect(oldGateway.signOutCalls, 0);
+        expect(unregisters, isEmpty);
+      },
+    );
+
+    test(
+      'DioDeviceUnregisterer sends captured bearer header directly',
+      () async {
+        final adapter = TestApiAdapter()
+          ..enqueueProblem(<String, dynamic>{
+            'type': 'https://teilo.app/problems/unauthorized',
+            'title': 'Unauthorized',
+            'status': 401,
+            'code': 'unauthorized',
+          });
+        final unregisterer = DioDeviceUnregisterer(adapter: adapter);
+
+        await expectLater(
+          unregisterer.unregister(
+            baseUrl: _serverUrl,
+            installationId: 'install-1',
+            accessToken: 'captured-token',
+          ),
+          throwsA(anything),
+        );
+
+        expect(adapter.requests, hasLength(1));
+        final request = adapter.requests.single;
+        expect(request.method, 'DELETE');
+        expect(request.uri, 'https://api.example.com/v1/devices/install-1');
+        expect(request.header('Authorization'), 'Bearer captured-token');
+        expect(request.header('Idempotency-Key'), isNotNull);
       },
     );
 

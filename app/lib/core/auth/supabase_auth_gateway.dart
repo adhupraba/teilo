@@ -9,23 +9,45 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:teilo/core/auth/auth_gateway.dart';
 import 'package:teilo/core/auth/secure_session_store.dart';
 import 'package:teilo/core/config/cached_config.dart';
+import 'package:teilo/core/time/operational_timings.dart';
+
+/// Builds a [SupabaseClient] from normalized URL, key and auth options.
+typedef SupabaseClientFactory = SupabaseClient Function(
+  String url,
+  String key, {
+  required AuthClientOptions authOptions,
+});
+
+SupabaseClient _defaultSupabaseClientFactory(
+  String url,
+  String key, {
+  required AuthClientOptions authOptions,
+}) {
+  return SupabaseClient(url, key, authOptions: authOptions);
+}
 
 /// Builds a directly-constructed [SupabaseClient] for [config].
 ///
 /// This intentionally avoids the static `Supabase.initialize` singleton so a
 /// server change can dispose the old client and construct a fresh client for
-/// the new auth URL in-process.
+/// the new auth URL in-process. PKCE is kept explicit with a secure-storage
+/// [GotrueAsyncStorage] adapter so sign-up, resend verification and password
+/// reset work with the default `AuthFlowType.pkce` flow without falling back
+/// to shared preferences.
 SupabaseClient createSupabaseClient(
   ServerConfig config,
-  SecureSessionStore sessionStore,
-) {
-  return SupabaseClient(
-    config.authUrl.toString(),
+  SecureSessionStore sessionStore, {
+  SupabaseClientFactory? clientFactory,
+}) {
+  final authOptions = FlutterAuthClientOptions(
+    localStorage: sessionStore,
+    pkceAsyncStorage: sessionStore.createAsyncStorage(),
+    detectSessionInUri: false,
+  );
+  return (clientFactory ?? _defaultSupabaseClientFactory)(
+    normalizeServerUrl(config.authUrl),
     config.publishableKey,
-    authOptions: FlutterAuthClientOptions(
-      localStorage: sessionStore,
-      detectSessionInUri: false,
-    ),
+    authOptions: authOptions,
   );
 }
 
@@ -68,6 +90,8 @@ class SupabaseAuthGateway implements AuthGateway {
   final StreamController<AuthSession?> _authStates =
       StreamController<AuthSession?>.broadcast();
   Future<void> _eventQueue = Future<void>.value();
+  int _lifecycleEpoch = 0;
+  bool _suppressSessionEvents = false;
   bool _disposed = false;
 
   /// The auth URL this gateway was constructed for.
@@ -78,13 +102,23 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<AuthSession?> restoreSession() async {
+    if (_disposed) {
+      return null;
+    }
+    final epoch = _lifecycleEpoch;
     final raw = await _sessionStore.accessToken();
+    if (_disposed || epoch != _lifecycleEpoch) {
+      return null;
+    }
     if (raw == null || raw.isEmpty) {
       final current = _auth.currentSession;
       return current == null ? null : _mapSession(current);
     }
     try {
       await _auth.setInitialSession(raw);
+      if (_disposed || epoch != _lifecycleEpoch) {
+        return null;
+      }
       final current = _auth.currentSession;
       if (current == null) {
         await _sessionStore.removePersistedSession();
@@ -104,13 +138,23 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<AuthSession?> refreshSession() async {
+    if (_disposed || _suppressSessionEvents) {
+      return null;
+    }
+    final epoch = _lifecycleEpoch;
     try {
       final response = await _auth.refreshSession();
       final session = response.session;
-      if (session == null) {
+      if (session == null ||
+          _disposed ||
+          epoch != _lifecycleEpoch ||
+          _suppressSessionEvents) {
         return null;
       }
-      await _persistSession(session);
+      await _persistSession(session, epoch);
+      if (_disposed || epoch != _lifecycleEpoch || _suppressSessionEvents) {
+        return null;
+      }
       return _mapSession(session);
     } on Object catch (error) {
       _debugLog('auth refresh failed (${error.runtimeType})');
@@ -120,6 +164,10 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<void> signInWithPassword(String email, String password) async {
+    if (_disposed) {
+      return;
+    }
+    _suppressSessionEvents = false;
     await _guard(
       () => _auth.signInWithPassword(email: email, password: password),
     );
@@ -131,6 +179,10 @@ class SupabaseAuthGateway implements AuthGateway {
     String password,
     String displayName,
   ) async {
+    if (_disposed) {
+      throw const AuthGatewayException.fromCode(AuthErrorCode.unknown);
+    }
+    _suppressSessionEvents = false;
     final response = await _guard(
       () => _auth.signUp(
         email: email,
@@ -148,6 +200,10 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<void> signInWithGoogle() async {
+    if (_disposed) {
+      return;
+    }
+    _suppressSessionEvents = false;
     await _guard(() async {
       final idToken = await _socialSignIn.googleIdToken();
       if (idToken == null || idToken.isEmpty) {
@@ -162,6 +218,10 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<void> signInWithApple() async {
+    if (_disposed) {
+      return;
+    }
+    _suppressSessionEvents = false;
     await _guard(() async {
       final credential = await _socialSignIn.appleIdToken();
       if (credential == null || credential.idToken.isEmpty) {
@@ -187,16 +247,50 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<void> signOut() async {
+    if (_disposed) {
+      return;
+    }
+    _lifecycleEpoch++;
+    _suppressSessionEvents = true;
     try {
-      await _auth.signOut();
+      await _auth.signOut().timeout(
+        OperationalTimings.authCleanupTimeout,
+        onTimeout: () {},
+      );
     } on Object catch (error) {
       _debugLog('auth remote sign-out failed (${error.runtimeType})');
     }
+    await _drainEvents();
     try {
-      await _sessionStore.removePersistedSession();
+      await _sessionStore.clear();
     } on Object catch (error) {
       _debugLog('auth sign-out storage cleanup failed (${error.runtimeType})');
     }
+    _emit(null);
+  }
+
+  @override
+  Future<void> clearLocalSession() async {
+    if (_disposed) {
+      return;
+    }
+    _lifecycleEpoch++;
+    _suppressSessionEvents = true;
+    try {
+      await _auth.signOut().timeout(
+        OperationalTimings.authCleanupTimeout,
+        onTimeout: () {},
+      );
+    } on Object catch (error) {
+      _debugLog('auth local session clear failed (${error.runtimeType})');
+    }
+    await _drainEvents();
+    try {
+      await _sessionStore.clear();
+    } on Object catch (error) {
+      _debugLog('auth local clear storage failed (${error.runtimeType})');
+    }
+    _emit(null);
   }
 
   @override
@@ -205,39 +299,78 @@ class SupabaseAuthGateway implements AuthGateway {
       return;
     }
     _disposed = true;
+    _lifecycleEpoch++;
+    _suppressSessionEvents = true;
     await _subscription.cancel();
+    await _drainEvents();
     await _authStates.close();
     await _client.dispose();
   }
 
   void _onAuthState(AuthState state) {
+    if (_disposed || _suppressSessionEvents) {
+      return;
+    }
+    final epoch = _lifecycleEpoch;
     final session = state.session;
     if (session != null) {
-      _eventQueue = _eventQueue.then((_) => _persistAndEmit(session));
+      _eventQueue = _eventQueue.then((_) => _persistAndEmit(session, epoch));
     } else if (state.event == AuthChangeEvent.signedOut) {
-      _eventQueue = _eventQueue.then((_) => _clearAndEmitNull());
+      _eventQueue = _eventQueue.then((_) => _clearAndEmitNull(epoch));
     }
   }
 
-  Future<void> _persistAndEmit(Session session) async {
-    await _persistSession(session);
+  Future<void> _persistAndEmit(Session session, int epoch) async {
+    if (_disposed || epoch != _lifecycleEpoch || _suppressSessionEvents) {
+      return;
+    }
+    await _persistSession(session, epoch);
+    if (_disposed || epoch != _lifecycleEpoch || _suppressSessionEvents) {
+      return;
+    }
     _emit(_mapSession(session));
   }
 
-  Future<void> _clearAndEmitNull() async {
-    try {
-      await _sessionStore.removePersistedSession();
-    } on Object catch (error) {
-      _debugLog('auth persist cleanup failed (${error.runtimeType})');
+  Future<void> _clearAndEmitNull(int epoch) async {
+    if (_disposed || epoch != _lifecycleEpoch || _suppressSessionEvents) {
+      return;
+    }
+    await _removePersistedSession(epoch);
+    if (_disposed || epoch != _lifecycleEpoch || _suppressSessionEvents) {
+      return;
     }
     _emit(null);
   }
 
-  Future<void> _persistSession(Session session) async {
+  Future<void> _persistSession(Session session, [int? epoch]) async {
+    final captured = epoch ?? _lifecycleEpoch;
+    if (_disposed || captured != _lifecycleEpoch || _suppressSessionEvents) {
+      return;
+    }
     try {
       await _sessionStore.persistSession(jsonEncode(session.toJson()));
     } on Object catch (error) {
       _debugLog('auth persist failed (${error.runtimeType})');
+    }
+  }
+
+  Future<void> _removePersistedSession(int epoch) async {
+    if (_disposed || epoch != _lifecycleEpoch || _suppressSessionEvents) {
+      return;
+    }
+    try {
+      await _sessionStore.clear();
+    } on Object catch (error) {
+      _debugLog('auth persist cleanup failed (${error.runtimeType})');
+    }
+  }
+
+  Future<void> _drainEvents() async {
+    final queue = _eventQueue;
+    try {
+      await queue;
+    } on Object catch (error) {
+      _debugLog('auth event drain failed (${error.runtimeType})');
     }
   }
 
@@ -383,12 +516,17 @@ class SupabaseAuthGatewayFactory implements AuthGatewayFactory {
 
   SupabaseAuthGateway? _active;
   String? _activeAuthUrl;
+  Future<void> _operation = Future<void>.value();
 
   /// The gateway created most recently, if any.
   SupabaseAuthGateway? get active => _active;
 
   @override
-  Future<AuthGateway> create(ServerConfig config) async {
+  Future<AuthGateway> create(ServerConfig config) {
+    return _serialize(() => _create(config));
+  }
+
+  Future<AuthGateway> _create(ServerConfig config) async {
     final previous = _active;
     _active = null;
     if (previous != null) {
@@ -414,13 +552,27 @@ class SupabaseAuthGatewayFactory implements AuthGatewayFactory {
   }
 
   /// Disposes the active gateway, if any.
-  Future<void> dispose() async {
-    final previous = _active;
-    _active = null;
-    _activeAuthUrl = null;
-    if (previous != null) {
-      await previous.dispose();
-    }
+  Future<void> dispose() {
+    return _serialize(() async {
+      final previous = _active;
+      _active = null;
+      _activeAuthUrl = null;
+      if (previous != null) {
+        await previous.dispose();
+      }
+    });
+  }
+
+  Future<T> _serialize<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _operation = _operation.then((_) async {
+      try {
+        completer.complete(await action());
+      } on Object catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
   }
 }
 

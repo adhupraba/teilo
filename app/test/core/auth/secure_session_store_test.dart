@@ -43,6 +43,29 @@ void main() {
     });
 
     test(
+      'async PKCE storage uses the shared secure storage and clear removes it',
+      () async {
+        final store = SecureSessionStore(storage: storage);
+        final asyncStorage = store.createAsyncStorage();
+        const verifierKey = SecureSessionStore.pkceVerifierKey;
+
+        expect(await asyncStorage.getItem(key: verifierKey), isNull);
+        await asyncStorage.setItem(key: verifierKey, value: 'challenge-1');
+        expect(await asyncStorage.getItem(key: verifierKey), 'challenge-1');
+        expect(storage.data.keys.single, contains(verifierKey));
+
+        await store.persistSession('session-json');
+        await store.clear();
+
+        expect(storage.data, isEmpty);
+        expect(await asyncStorage.getItem(key: verifierKey), isNull);
+        await asyncStorage.setItem(key: verifierKey, value: 'challenge-2');
+        await asyncStorage.removeItem(key: verifierKey);
+        expect(await asyncStorage.getItem(key: verifierKey), isNull);
+      },
+    );
+
+    test(
       'survives a fresh store instance over the same secure storage',
       () async {
         final first = SecureSessionStore(storage: storage);

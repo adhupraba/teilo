@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:teilo/core/api/api_client.dart';
@@ -9,6 +10,7 @@ import 'package:teilo/core/auth/secure_session_store.dart';
 import 'package:teilo/core/config/cached_config.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
+import 'package:teilo/core/time/operational_timings.dart';
 
 /// Authentication state consumed by router guards.
 sealed class AuthState {
@@ -98,6 +100,64 @@ final apiClientFactoryProvider = Provider<ApiClientFactory>((ref) {
   };
 });
 
+/// Best-effort device unregister invoked during sign-out.
+typedef DeviceUnregisterer = Future<void> Function({
+  required String baseUrl,
+  required String installationId,
+  required String accessToken,
+});
+
+/// Sends one-shot unauthenticated-by-interceptor device unregister requests.
+///
+/// The captured bearer token is attached directly and no auth interceptor,
+/// refresh or sign-out callback is involved, so a 401 cannot re-enter sign-out.
+class DioDeviceUnregisterer {
+  /// Creates a raw-Dio device unregisterer, optionally using an HTTP adapter.
+  new({this._adapter});
+
+  final HttpClientAdapter? _adapter;
+
+  /// Deletes [installationId] from [baseUrl] with the captured [accessToken].
+  Future<void> unregister({
+    required String baseUrl,
+    required String installationId,
+    required String accessToken,
+  }) async {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: OperationalTimings.deviceUnregisterTimeout,
+        sendTimeout: OperationalTimings.deviceUnregisterTimeout,
+        receiveTimeout: OperationalTimings.deviceUnregisterTimeout,
+      ),
+    );
+    final adapter = _adapter;
+    if (adapter != null) {
+      dio.httpClientAdapter = adapter;
+    }
+    try {
+      final uri = Uri.parse(
+        '$baseUrl/v1/devices/${Uri.encodeComponent(installationId)}',
+      );
+      await dio.delete<dynamic>(
+        uri.toString(),
+        options: Options(
+          headers: <String, dynamic>{
+            'Authorization': 'Bearer $accessToken',
+            'Idempotency-Key': generateIdempotencyKey(),
+          },
+        ),
+      );
+    } finally {
+      dio.close(force: true);
+    }
+  }
+}
+
+/// Provides the best-effort device unregisterer used by sign-out.
+final deviceUnregistererProvider = Provider<DeviceUnregisterer>((ref) {
+  return DioDeviceUnregisterer().unregister;
+});
+
 /// Controls the current auth session, sign-out wipe and token provider.
 class AuthController extends Notifier<AuthState> {
   AuthGateway? _gateway;
@@ -128,6 +188,10 @@ class AuthController extends Notifier<AuthState> {
     required ServerConfig config,
     required String serverUrl,
   }) async {
+    final previousTokens = _tokenProvider;
+    previousTokens?.detach();
+    _tokenProvider = null;
+    _apiClient = null;
     await _subscription?.cancel();
     _subscription = null;
     _gateway = gateway;
@@ -135,9 +199,10 @@ class AuthController extends Notifier<AuthState> {
     _serverUrl = serverUrl;
     _session = null;
     _currentUser = null;
-    final tokens = GatewayTokenProvider(
+    late final GatewayTokenProvider tokens;
+    tokens = GatewayTokenProvider(
       gateway: gateway,
-      onSignOut: () => signOut(discardPending: true),
+      onSignOut: () => _handleProviderSignOut(tokens),
     );
     _tokenProvider = tokens;
     _apiClient = ref.read(apiClientFactoryProvider)(
@@ -177,10 +242,7 @@ class AuthController extends Notifier<AuthState> {
       if (session == null) {
         _session = null;
         _currentUser = null;
-        final tokens = _tokenProvider;
-        if (tokens != null) {
-          tokens.currentSession = null;
-        }
+        _tokenProvider?.clearSession();
         state = const AuthState.signedOut();
         return null;
       }
@@ -205,7 +267,7 @@ class AuthController extends Notifier<AuthState> {
       _applySession(session);
       return;
     }
-    if (_signOutInFlight != null) {
+    if (_signOutInFlight != null || _completeSignOutInFlight != null) {
       return;
     }
     await completeSignOut(discardPending: true);
@@ -278,7 +340,10 @@ class AuthController extends Notifier<AuthState> {
     final gateway = _gateway;
     if (gateway != null) {
       try {
-        await gateway.signOut();
+        await gateway.signOut().timeout(
+          OperationalTimings.authCleanupTimeout,
+          onTimeout: () {},
+        );
       } on Object catch (error) {
         _debugLog('gateway sign-out failed (${error.runtimeType})');
       }
@@ -290,25 +355,77 @@ class AuthController extends Notifier<AuthState> {
     final database = ref.read(appDatabaseProvider);
     final localMeta = ref.read(localMetaDaoProvider);
     final sessionStore = ref.read(secureSessionStoreProvider);
-    final installationId = await localMeta.get(LocalMetaKeys.installationId);
-    final api = _apiClient;
-    if (installationId != null && installationId.isNotEmpty && api != null) {
-      try {
-        await api.deleteDevice(installationId);
-      } on Object catch (error) {
-        _debugLog('device unregister failed (${error.runtimeType})');
-      }
-    }
-    await database.wipeUserData();
-    await sessionStore.removePersistedSession();
+    final gateway = _gateway;
+    final baseUrl = _serverUrl;
+    final token =
+        _session?.accessToken ?? _tokenProvider?.currentSession?.accessToken;
+    final tokens = _tokenProvider;
+    tokens?.clearSession();
     _session = null;
     _currentUser = null;
-    final tokens = _tokenProvider;
-    if (tokens != null) {
-      tokens.currentSession = null;
+    final installationId = await localMeta.get(LocalMetaKeys.installationId);
+    if (installationId != null &&
+        installationId.isNotEmpty &&
+        token != null &&
+        token.isNotEmpty &&
+        baseUrl != null &&
+        baseUrl.isNotEmpty) {
+      final unregisterer = ref.read(deviceUnregistererProvider);
+      unawaited(
+        _unregisterDeviceBestEffort(
+          unregisterer,
+          baseUrl: baseUrl,
+          installationId: installationId,
+          accessToken: token,
+        ),
+      );
     }
+    await database.wipeUserData();
+    await _clearGatewayLocalSession(gateway);
+    await sessionStore.clear();
     if (!_disposed) {
       state = const AuthState.signedOut();
+    }
+  }
+
+  Future<void> _handleProviderSignOut(GatewayTokenProvider tokens) {
+    if (!identical(_tokenProvider, tokens)) {
+      return Future<void>.value();
+    }
+    if (_signOutInFlight != null || _completeSignOutInFlight != null) {
+      return Future<void>.value();
+    }
+    return signOut(discardPending: true);
+  }
+
+  Future<void> _unregisterDeviceBestEffort(
+    DeviceUnregisterer unregisterer, {
+    required String baseUrl,
+    required String installationId,
+    required String accessToken,
+  }) async {
+    try {
+      await unregisterer(
+        baseUrl: baseUrl,
+        installationId: installationId,
+        accessToken: accessToken,
+      ).timeout(OperationalTimings.deviceUnregisterTimeout, onTimeout: () {});
+    } on Object catch (error) {
+      _debugLog('device unregister failed (${error.runtimeType})');
+    }
+  }
+
+  Future<void> _clearGatewayLocalSession(AuthGateway? gateway) async {
+    if (gateway == null) {
+      return;
+    }
+    try {
+      await gateway.clearLocalSession().timeout(
+        OperationalTimings.authCleanupTimeout,
+        onTimeout: () {},
+      );
+    } on Object catch (error) {
+      _debugLog('local session clear failed (${error.runtimeType})');
     }
   }
 
