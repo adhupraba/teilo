@@ -296,6 +296,94 @@ void main() {
     });
 
     test(
+      'interactive sign-in after signed-out boot awaits bootstrap runner',
+      () async {
+        adapter.enqueueJson(validConfigJson());
+        final bootstrapStarted = Completer<void>();
+        final bootstrapRelease = Completer<void>();
+        final factory = FakeAuthGatewayFactory();
+        final container = createContainer(
+          gatewayFactory: factory,
+          bootstrapRunner: () async {
+            bootstrapStarted.complete();
+            await bootstrapRelease.future;
+          },
+        );
+        await container.read(bootControllerProvider.notifier).boot();
+        expect(
+          container.read(bootControllerProvider),
+          const BootState.readySignedOut(),
+        );
+
+        await factory.active!.signInWithPassword(
+          'demo@example.com',
+          'synthetic-password',
+        );
+        await bootstrapStarted.future.timeout(const Duration(seconds: 2));
+
+        expect(
+          container.read(authControllerProvider),
+          const AuthState.signedIn('user-1'),
+        );
+        expect(
+          container.read(bootControllerProvider),
+          const BootState.loading(),
+        );
+
+        bootstrapRelease.complete();
+        for (
+          var i = 0;
+          i < 100 &&
+              container.read(bootControllerProvider) is! BootReadyAuthenticated;
+          i++
+        ) {
+          await pumpEventQueue();
+        }
+        final state = container.read(bootControllerProvider);
+        expect(state, isA<BootReadyAuthenticated>());
+        expect((state as BootReadyAuthenticated).user.userId, 'user-1');
+      },
+    );
+
+    test(
+      'interactive sign-in bootstrap failure exposes serverUnreachable',
+      () async {
+        adapter.enqueueJson(validConfigJson());
+        final failure = StateError('bootstrap failed');
+        final factory = FakeAuthGatewayFactory();
+        final container = createContainer(
+          gatewayFactory: factory,
+          bootstrapRunner: () async => throw failure,
+        );
+        await container.read(bootControllerProvider.notifier).boot();
+        expect(
+          container.read(bootControllerProvider),
+          const BootState.readySignedOut(),
+        );
+
+        await factory.active!.signInWithPassword(
+          'demo@example.com',
+          'synthetic-password',
+        );
+        for (
+          var i = 0;
+          i < 100 &&
+              container.read(bootControllerProvider) is! BootServerUnreachable;
+          i++
+        ) {
+          await pumpEventQueue();
+        }
+        final state = container.read(bootControllerProvider);
+        expect(state, isA<BootServerUnreachable>());
+        expect((state as BootServerUnreachable).error, same(failure));
+        expect(
+          container.read(authControllerProvider),
+          const AuthState.signedIn('user-1'),
+        );
+      },
+    );
+
+    test(
       'bootstrap failure exposes serverUnreachable and does not become ready',
       () async {
         adapter.enqueueJson(validConfigJson());

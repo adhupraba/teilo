@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
@@ -130,6 +132,7 @@ class BootController extends Notifier<BootState> {
   Future<void>? _bootInFlight;
   bool _bootCompleted = false;
   bool _disposed = false;
+  int _sessionGeneration = 0;
 
   @override
   BootState build() {
@@ -143,16 +146,50 @@ class BootController extends Notifier<BootState> {
       switch (next) {
         case AuthSignedIn():
           final user = ref.read(authControllerProvider.notifier).currentUser();
-          if (user != null) {
-            state = BootState.readyAuthenticated(user);
+          if (user == null) {
+            return;
           }
+          final current = state;
+          if (current is BootReadyAuthenticated &&
+              current.user.userId == user.userId) {
+            return;
+          }
+          _beginInteractiveBootstrap(user);
         case AuthSignedOut():
+          _sessionGeneration++;
           state = const BootState.readySignedOut();
         case AuthBootstrapping():
+          _sessionGeneration++;
           state = const BootState.loading();
       }
     });
     return const BootState.loading();
+  }
+
+  void _beginInteractiveBootstrap(AuthUser user) {
+    final generation = ++_sessionGeneration;
+    state = const BootState.loading();
+    unawaited(_runInteractiveBootstrap(generation, user));
+  }
+
+  Future<void> _runInteractiveBootstrap(int generation, AuthUser user) async {
+    try {
+      await ref.read(bootstrapRunnerProvider)();
+      if (_disposed || generation != _sessionGeneration) {
+        return;
+      }
+      final auth = ref.read(authControllerProvider);
+      if (auth is! AuthSignedIn || auth.userId != user.userId) {
+        return;
+      }
+      state = BootState.readyAuthenticated(user);
+    } on Object catch (error) {
+      if (_disposed || generation != _sessionGeneration) {
+        return;
+      }
+      _debugLog('bootstrap failed (${error.runtimeType})');
+      state = BootState.serverUnreachable(error);
+    }
   }
 
   /// Runs the boot order: server URL → config → gateway → session → bootstrap.

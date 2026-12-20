@@ -94,20 +94,19 @@ final Provider<BootstrapEngine> bootstrapEngineProvider =
 /// Provides the pull engine for the signed-in user.
 final Provider<PullEngine> pullEngineProvider =
     Provider.autoDispose<PullEngine>((ref) {
+      final noticeController = ref.read(noticeControllerProvider.notifier);
       return PullEngine(
         db: ref.watch(appDatabaseProvider),
         api: ref.watch(syncApiClientProvider),
         userId: ref.watch(syncUserIdProvider),
         snapshotLoader: ref.watch(snapshotLoaderProvider),
         clock: ref.watch(syncClockProvider),
-        onNotice: (event) {
-          ref.read(noticeControllerProvider.notifier).enqueue(event);
-        },
+        onNotice: noticeController.enqueue,
       );
     });
 
-Future<void> _recoverAuth(Ref ref) async {
-  final tokens = ref.read(authControllerProvider.notifier).tokenProvider();
+Future<void> _recoverAuth(AuthController auth) async {
+  final tokens = auth.tokenProvider();
   if (tokens == null) {
     return;
   }
@@ -120,28 +119,29 @@ Future<void> _recoverAuth(Ref ref) async {
 /// Provides the push engine wired to notices, auth recovery and snapshots.
 final Provider<PushEngine> pushEngineProvider =
     Provider.autoDispose<PushEngine>((ref) {
+      final noticeController = ref.read(noticeControllerProvider.notifier);
+      final authController = ref.read(authControllerProvider.notifier);
       return PushEngine(
         db: ref.watch(appDatabaseProvider),
         api: ref.watch(syncApiClientProvider),
         userId: ref.watch(syncUserIdProvider),
         refresher: ref.watch(groupSnapshotRefresherProvider),
         clock: ref.watch(syncClockProvider),
-        onNotice: (event) {
-          ref.read(noticeControllerProvider.notifier).enqueue(event);
-        },
-        onAuthRequired: () => _recoverAuth(ref),
+        onNotice: noticeController.enqueue,
+        onAuthRequired: () => _recoverAuth(authController),
       );
     });
 
 /// Provides the local-first mutation writer wired to kick the sync controller.
 final Provider<MutationWriter> mutationWriterProvider =
     Provider.autoDispose<MutationWriter>((ref) {
+      final syncController = ref.read(syncControllerProvider.notifier);
       return MutationWriter(
         db: ref.watch(appDatabaseProvider),
         userId: ref.watch(syncUserIdProvider),
         clock: ref.watch(syncClockProvider),
         kickSync: () {
-          unawaited(ref.read(syncControllerProvider.notifier).kick());
+          unawaited(syncController.kick());
         },
       );
     });

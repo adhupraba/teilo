@@ -25,6 +25,29 @@ void main() {
       await gateway.dispose();
     });
 
+    test('uses a scripted session for password sign-in', () async {
+      const session = AuthSession(
+        userId: 'user-9',
+        accessToken: 'access-token-9',
+        refreshToken: 'refresh-token-9',
+        email: 'demo@example.com',
+      );
+      final gateway = FakeAuthGateway(signInSession: session);
+      final events = <AuthSession?>[];
+      gateway.authStateChanges().listen(events.add);
+
+      await gateway.signInWithPassword(
+        'demo@example.com',
+        'synthetic-password',
+      );
+      await pumpEventQueue();
+
+      expect(events.single, session);
+      expect(gateway.restoredSession, same(session));
+      expect(gateway.currentSession, same(session));
+      await gateway.dispose();
+    });
+
     test('sign-up reports email confirmation vs immediate session', () async {
       final confirmationGateway = FakeAuthGateway(
         signUpResult: const SignUpResult(requiresEmailConfirmation: true),

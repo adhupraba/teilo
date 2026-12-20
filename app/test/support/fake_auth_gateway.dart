@@ -14,6 +14,7 @@ class FakeAuthGateway implements AuthGateway {
     this.restoredSession,
     this.refreshedSession,
     this.signUpResult = const SignUpResult(requiresEmailConfirmation: false),
+    this.signInSession,
     this.signInError,
     this.signUpError,
     this.refreshError,
@@ -31,6 +32,11 @@ class FakeAuthGateway implements AuthGateway {
 
   /// Result returned by [signUp].
   SignUpResult signUpResult;
+
+  /// Optional scripted session emitted and persisted by [signInWithPassword].
+  ///
+  /// When `null`, a synthetic session is built from the supplied email.
+  AuthSession? signInSession;
 
   /// Optional error thrown by [signInWithPassword].
   Exception? signInError;
@@ -137,12 +143,14 @@ class FakeAuthGateway implements AuthGateway {
       throw error;
     }
     onSignIn?.call(email, password);
-    final session = AuthSession(
-      userId: 'user-1',
-      accessToken: 'access-token-1',
-      refreshToken: 'refresh-token-1',
-      email: email,
-    );
+    final session =
+        signInSession ??
+        AuthSession(
+          userId: 'user-1',
+          accessToken: 'access-token-1',
+          refreshToken: 'refresh-token-1',
+          email: email,
+        );
     restoredSession = session;
     emitAuthState(session);
   }
