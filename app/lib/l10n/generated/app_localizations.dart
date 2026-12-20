@@ -2249,6 +2249,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label} {value}'**
   String recordPaymentDateAria(String label, String value);
+
+  /// Title of the Add expense full sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'New expense'**
+  String get expenseNewTitle;
+
+  /// Title of the Edit expense full sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit expense'**
+  String get expenseEditTitle;
+
+  /// Edit key label on Expense detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get expenseEditAction;
+
+  /// Mono label on the amount paper tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get expenseAmountLabel;
+
+  /// Currency chip on the amount tile for decimal currencies.
+  ///
+  /// In en, this message translates to:
+  /// **'{currency} · exact cents'**
+  String expenseAmountChipCents(String currency);
+
+  /// Currency chip on the amount tile for zero-decimal currencies.
+  ///
+  /// In en, this message translates to:
+  /// **'{currency} · whole yen'**
+  String expenseAmountChipWhole(String currency);
+
+  /// Accessibility label for the amount tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount, {amount}'**
+  String expenseAmountAria(String amount);
+
+  /// Label above the expense title field.
+  ///
+  /// In en, this message translates to:
+  /// **'For'**
+  String get expenseTitleLabel;
+
+  /// Placeholder for the expense title field.
+  ///
+  /// In en, this message translates to:
+  /// **'What was it for?'**
+  String get expenseTitlePlaceholder;
+
+  /// Inline error when the expense title is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter what this was for.'**
+  String get expenseTitleErrorRequired;
+
+  /// Inline error when the expense title exceeds 200 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 200 characters or fewer.'**
+  String get expenseTitleErrorTooLong;
+
+  /// Label on the Paid by meta tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by'**
+  String get expensePaidByLabel;
+
+  /// Title of the multiple payers toggle row and Paid by tile value when enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple payers'**
+  String get expenseMultiplePayers;
+
+  /// Subtitle of the multiple payers toggle row.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by more than one person'**
+  String get expenseMultiplePayersSubtitle;
+
+  /// Label on the Category meta tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get expenseCategoryLabel;
+
+  /// Label on the Date meta tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get expenseDateLabel;
+
+  /// Section header above the split mode segmented control.
+  ///
+  /// In en, this message translates to:
+  /// **'Split'**
+  String get expenseSplitHeader;
+
+  /// Selected participant count beside the Split header.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String expenseSplitPersonCount(int count);
+
+  /// Equal split mode option label.
+  ///
+  /// In en, this message translates to:
+  /// **'Equally'**
+  String get expenseSplitEqual;
+
+  /// Percent split mode option label.
+  ///
+  /// In en, this message translates to:
+  /// **'Percent'**
+  String get expenseSplitPercent;
+
+  /// Shares split mode option label.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares'**
+  String get expenseSplitShares;
+
+  /// Exact amounts split mode option label.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact'**
+  String get expenseSplitExact;
+
+  /// Validation note when the expense amount is zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount'**
+  String get expenseSplitErrorAmount;
+
+  /// Validation note when the expense amount exceeds the contract limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount is too large'**
+  String get expenseSplitErrorAmountTooLarge;
+
+  /// Validation note when no split participant is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least one person'**
+  String get expenseSplitErrorNoParticipants;
+
+  /// Validation note when percent weights sum below 100%.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} left to assign'**
+  String expenseSplitErrorPercentLeft(String value);
+
+  /// Validation note when percent weights sum above 100%.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} over 100%'**
+  String expenseSplitErrorPercentOver(String value);
+
+  /// Validation note when all share weights are zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Give someone at least one share'**
+  String get expenseSplitErrorSharesZero;
+
+  /// Validation note when exact split amounts sum below the total.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left to assign'**
+  String expenseSplitErrorExactLeft(String amount);
+
+  /// Validation note when exact split amounts sum above the total.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} over the total'**
+  String expenseSplitErrorExactOver(String amount);
+
+  /// Validation note when multi-payer amounts sum below the total.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left to assign to payers'**
+  String expenseSplitErrorPayerLeft(String amount);
+
+  /// Validation note when multi-payer amounts sum above the total.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} over the total in payers'**
+  String expenseSplitErrorPayerOver(String amount);
+
+  /// Fallback validation note for out-of-range split values.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the split values'**
+  String get expenseSplitErrorInvalid;
+
+  /// Acid validation note when a decimal-currency expense split is valid.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds up to {amount} · exact to the cent'**
+  String expenseSplitOkSingleCents(String amount);
+
+  /// Acid validation note when a zero-decimal expense split is valid.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds up to {amount} · exact to the yen'**
+  String expenseSplitOkSingleWhole(String amount);
+
+  /// Acid validation note when a multi-payer expense split is valid.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds up to {amount} · {count, plural, =1{1 payer} other{{count} payers}}'**
+  String expenseSplitOkMulti(String amount, int count);
+
+  /// Primary CTA on the Add expense sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Save expense'**
+  String get expenseSaveExpense;
+
+  /// Busy CTA label while saving an expense locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get expenseSaving;
+
+  /// Saved CTA label after an expense is written locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get expenseSaved;
+
+  /// Mono footer note at the bottom of the Add/Edit expense sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device instantly · syncs in the background'**
+  String get expenseFooterNote;
+
+  /// Semantic label for decreasing a payer amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Less from {name}'**
+  String expensePayerDecAria(String name);
+
+  /// Semantic label for increasing a payer amount.
+  ///
+  /// In en, this message translates to:
+  /// **'More from {name}'**
+  String expensePayerIncAria(String name);
+
+  /// Semantic label for decreasing a participant split value.
+  ///
+  /// In en, this message translates to:
+  /// **'Less for {name}'**
+  String expenseParticipantDecAria(String name);
+
+  /// Semantic label for increasing a participant split value.
+  ///
+  /// In en, this message translates to:
+  /// **'More for {name}'**
+  String expenseParticipantIncAria(String name);
 }
 
 class _AppLocalizationsDelegate

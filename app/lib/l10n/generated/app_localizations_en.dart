@@ -1313,4 +1313,183 @@ class AppLocalizationsEn extends AppLocalizations {
   String recordPaymentDateAria(String label, String value) {
     return '$label $value';
   }
+
+  @override
+  String get expenseNewTitle => 'New expense';
+
+  @override
+  String get expenseEditTitle => 'Edit expense';
+
+  @override
+  String get expenseEditAction => 'Edit';
+
+  @override
+  String get expenseAmountLabel => 'Amount';
+
+  @override
+  String expenseAmountChipCents(String currency) {
+    return '$currency · exact cents';
+  }
+
+  @override
+  String expenseAmountChipWhole(String currency) {
+    return '$currency · whole yen';
+  }
+
+  @override
+  String expenseAmountAria(String amount) {
+    return 'Amount, $amount';
+  }
+
+  @override
+  String get expenseTitleLabel => 'For';
+
+  @override
+  String get expenseTitlePlaceholder => 'What was it for?';
+
+  @override
+  String get expenseTitleErrorRequired => 'Enter what this was for.';
+
+  @override
+  String get expenseTitleErrorTooLong => 'Use 200 characters or fewer.';
+
+  @override
+  String get expensePaidByLabel => 'Paid by';
+
+  @override
+  String get expenseMultiplePayers => 'Multiple payers';
+
+  @override
+  String get expenseMultiplePayersSubtitle => 'Paid by more than one person';
+
+  @override
+  String get expenseCategoryLabel => 'Category';
+
+  @override
+  String get expenseDateLabel => 'Date';
+
+  @override
+  String get expenseSplitHeader => 'Split';
+
+  @override
+  String expenseSplitPersonCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get expenseSplitEqual => 'Equally';
+
+  @override
+  String get expenseSplitPercent => 'Percent';
+
+  @override
+  String get expenseSplitShares => 'Shares';
+
+  @override
+  String get expenseSplitExact => 'Exact';
+
+  @override
+  String get expenseSplitErrorAmount => 'Enter an amount';
+
+  @override
+  String get expenseSplitErrorAmountTooLarge => 'Amount is too large';
+
+  @override
+  String get expenseSplitErrorNoParticipants => 'Pick at least one person';
+
+  @override
+  String expenseSplitErrorPercentLeft(String value) {
+    return '$value left to assign';
+  }
+
+  @override
+  String expenseSplitErrorPercentOver(String value) {
+    return '$value over 100%';
+  }
+
+  @override
+  String get expenseSplitErrorSharesZero => 'Give someone at least one share';
+
+  @override
+  String expenseSplitErrorExactLeft(String amount) {
+    return '$amount left to assign';
+  }
+
+  @override
+  String expenseSplitErrorExactOver(String amount) {
+    return '$amount over the total';
+  }
+
+  @override
+  String expenseSplitErrorPayerLeft(String amount) {
+    return '$amount left to assign to payers';
+  }
+
+  @override
+  String expenseSplitErrorPayerOver(String amount) {
+    return '$amount over the total in payers';
+  }
+
+  @override
+  String get expenseSplitErrorInvalid => 'Check the split values';
+
+  @override
+  String expenseSplitOkSingleCents(String amount) {
+    return 'Adds up to $amount · exact to the cent';
+  }
+
+  @override
+  String expenseSplitOkSingleWhole(String amount) {
+    return 'Adds up to $amount · exact to the yen';
+  }
+
+  @override
+  String expenseSplitOkMulti(String amount, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payers',
+      one: '1 payer',
+    );
+    return 'Adds up to $amount · $_temp0';
+  }
+
+  @override
+  String get expenseSaveExpense => 'Save expense';
+
+  @override
+  String get expenseSaving => 'Saving…';
+
+  @override
+  String get expenseSaved => 'Saved';
+
+  @override
+  String get expenseFooterNote =>
+      'Saved on this device instantly · syncs in the background';
+
+  @override
+  String expensePayerDecAria(String name) {
+    return 'Less from $name';
+  }
+
+  @override
+  String expensePayerIncAria(String name) {
+    return 'More from $name';
+  }
+
+  @override
+  String expenseParticipantDecAria(String name) {
+    return 'Less for $name';
+  }
+
+  @override
+  String expenseParticipantIncAria(String name) {
+    return 'More for $name';
+  }
 }

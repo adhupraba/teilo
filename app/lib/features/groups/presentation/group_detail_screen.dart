@@ -11,6 +11,7 @@ import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
+import 'package:teilo/features/expenses/presentation/add_expense_sheet.dart';
 import 'package:teilo/features/groups/data/group_detail_repository.dart';
 import 'package:teilo/features/groups/presentation/expenses_tab.dart';
 import 'package:teilo/features/groups/presentation/widgets/balance_hero.dart';
@@ -76,6 +77,26 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     }
     final encoded = Uri.encodeComponent(widget.groupId);
     unawaited(router.push('${TeiloRoutes.groups}/$encoded/$segment'));
+  }
+
+  Future<void> _openAddExpense(GroupDetailData data) async {
+    final result = await showAddExpenseSheet(
+      context,
+      groupId: data.group.id,
+      groupName: data.group.name,
+      currency: data.currency,
+      memberIds: data.members
+          .where((member) => member.leftAt == null)
+          .map((member) => member.userId)
+          .toList(),
+      profiles: data.profiles,
+      currentUserId: data.currentUserId,
+    );
+    if (result != null && mounted && _tab != 'expenses') {
+      setState(() {
+        _tab = 'expenses';
+      });
+    }
   }
 
   @override
@@ -209,7 +230,11 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
               bottom: isIos
                   ? TeiloSizes.fabIosBottom
                   : TeiloSizes.fabAndroidBottom,
-              child: _AddExpenseFab(key: const Key('group-fab'), isIos: isIos),
+              child: _AddExpenseFab(
+                key: const Key('group-fab'),
+                isIos: isIos,
+                onTap: () => unawaited(_openAddExpense(data)),
+              ),
             ),
         ],
       ),
@@ -483,9 +508,10 @@ class _UnknownGroupErrorCard extends StatelessWidget {
 }
 
 class _AddExpenseFab extends StatefulWidget {
-  const new({super.key, required this.isIos});
+  const new({super.key, required this.isIos, required this.onTap});
 
   final bool isIos;
+  final VoidCallback onTap;
 
   @override
   State<_AddExpenseFab> createState() => _AddExpenseFabState();
@@ -536,7 +562,7 @@ class _AddExpenseFabState extends State<_AddExpenseFab>
         ? TeiloBorders.all(TeiloRadii.pill)
         : TeiloBorders.all(TeiloRadii.groupTileLarge);
     final button = TeiloInteractive(
-      onTap: () {},
+      onTap: widget.onTap,
       semanticLabel: l10n.groupAddExpense,
       borderRadius: radius,
       pressedScale: TeiloComponentMetrics.pressedScaleCta,

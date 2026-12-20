@@ -48,6 +48,9 @@ abstract final class OperationalTimings {
     milliseconds: 1350,
   );
 
+  /// Hold showing the expense sheet saved check before it closes.
+  static const Duration expenseSavedSheetHold = Duration(milliseconds: 620);
+
   /// Converts a server-provided number of seconds into a [Duration].
   ///
   /// Used for `Retry-After` headers while keeping raw `Duration` constructors

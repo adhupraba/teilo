@@ -17,6 +17,7 @@ class TeiloField extends StatefulWidget {
     this.autofillHints,
     this.errorText,
     this.helperText,
+    this.onFocusChanged,
   });
 
   /// Field label rendered as an uppercase mono kicker above the value.
@@ -46,6 +47,9 @@ class TeiloField extends StatefulWidget {
   /// Supporting helper text shown below the field.
   final String? helperText;
 
+  /// Optional callback invoked when focus enters or leaves the field.
+  final ValueChanged<bool>? onFocusChanged;
+
   @override
   State<TeiloField> createState() => _TeiloFieldState();
 }
@@ -71,6 +75,7 @@ class _TeiloFieldState extends State<TeiloField> {
     if (mounted) {
       setState(() {});
     }
+    widget.onFocusChanged?.call(_focusNode.hasFocus);
   }
 
   @override

@@ -17,6 +17,8 @@ import 'package:teilo/features/auth/presentation/server_address_screen.dart';
 import 'package:teilo/features/auth/presentation/sign_in_screen.dart';
 import 'package:teilo/features/auth/presentation/sign_up_screen.dart';
 import 'package:teilo/features/auth/presentation/welcome_screen.dart';
+import 'package:teilo/features/expenses/presentation/add_expense_sheet.dart'
+    show ExpenseEditRoute;
 import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
@@ -102,6 +104,12 @@ abstract final class TeiloRoutes {
   static String expense(String groupId, String expenseId) {
     return '$groups/${Uri.encodeComponent(groupId)}/expenses/'
         '${Uri.encodeComponent(expenseId)}';
+  }
+
+  /// Returns the edit-expense modal route location for [groupId] and
+  /// [expenseId].
+  static String expenseEdit(String groupId, String expenseId) {
+    return '${expense(groupId, expenseId)}/edit';
   }
 
   /// Returns the friend detail location for [userId].
@@ -268,6 +276,17 @@ List<RouteBase> buildTeiloRoutes() {
                           kind: TeiloTransitionKind.push,
                         );
                       },
+                    ),
+                    GoRoute(
+                      path: 'expenses/:expenseId/edit',
+                      pageBuilder: (context, state) => _teiloRoutePage(
+                        state,
+                        ExpenseEditRoute(
+                          groupId: state.pathParameters['groupId']!,
+                          expenseId: state.pathParameters['expenseId']!,
+                        ),
+                        kind: TeiloTransitionKind.push,
+                      ),
                     ),
                     GoRoute(
                       path: 'expenses/:expenseId',

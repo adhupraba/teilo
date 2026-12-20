@@ -9,8 +9,10 @@ import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/ledger/balance_calculator.dart';
 import 'package:teilo/core/ledger/group_ledger.dart';
+import 'package:teilo/core/sync/mutation_writer.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/time/clock.dart';
+import 'package:teilo/features/expenses/domain/expense_draft.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// One expense row in a group, with payer/split maps and viewer effect.
@@ -24,6 +26,7 @@ class GroupExpenseRowData {
     required this.payerIds,
     required this.yourEffectMinor,
     required this.pending,
+    this.splitInputValues = const <String, int?>{},
   });
 
   /// Underlying expense row.
@@ -43,6 +46,9 @@ class GroupExpenseRowData {
 
   /// Whether an outbox row is pending for this expense.
   final bool pending;
+
+  /// Raw split input values keyed by participant user id.
+  final Map<String, int?> splitInputValues;
 }
 
 /// One or more expense rows sharing a local calendar date.
@@ -61,15 +67,40 @@ class ExpenseDaySection {
   final List<GroupExpenseRowData> rows;
 }
 
-/// Provider for the read-only expenses repository.
+/// Provider for the expenses read/mutation repository.
 final Provider<ExpensesRepository> expensesRepositoryProvider =
     Provider.autoDispose<ExpensesRepository>((ref) {
       return ExpensesRepository(
         db: ref.watch(appDatabaseProvider),
         userId: ref.watch(syncUserIdProvider),
         clock: ref.watch(syncClockProvider),
+        writer: ref.watch(mutationWriterProvider),
       );
     });
+
+/// Recently saved or edited expense ids awaiting a row flash.
+final NotifierProvider<ExpenseFlashController, Set<String>>
+expenseFlashProvider = NotifierProvider<ExpenseFlashController, Set<String>>(
+  ExpenseFlashController.new,
+);
+
+/// Stores expense ids that Expenses should flash once on mount or update.
+class ExpenseFlashController extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  /// Replaces the pending flash ids with [ids].
+  void flash(Iterable<String> ids) {
+    state = Set<String>.unmodifiable(ids);
+  }
+
+  /// Clears pending flash ids after Expenses consumes them.
+  void clear() {
+    if (state.isNotEmpty) {
+      state = const <String>{};
+    }
+  }
+}
 
 /// Watches expense rows for a group id, including payers, splits and pending.
 final StreamProviderFamily<List<GroupExpenseRowData>, String>
@@ -78,31 +109,56 @@ groupExpensesProvider = StreamProvider.autoDispose
       return ref.watch(expensesRepositoryProvider).watchExpenseRows(groupId);
     });
 
-/// Read-only access to group expense rows, filtering and day grouping.
-///
-/// Task 5 extends this repository with create, update and delete mutations.
+/// Group expense reads plus local-first create, update and delete mutations.
 class ExpensesRepository {
-  /// Creates a repository over the database for a user and clock.
-  new({required this._db, required this._userId, required this._clock});
+  /// Creates a repository over the database, writer, user and clock.
+  new({
+    required this.db,
+    required this.userId,
+    required this.clock,
+    required this.writer,
+  });
 
-  final AppDatabase _db;
-  final String _userId;
-  final TeiloClock _clock;
+  /// Underlying database.
+  final AppDatabase db;
 
-  /// Current clock used for local-calendar grouping.
-  TeiloClock get clock => _clock;
+  /// Signed-in viewer user id.
+  final String userId;
+
+  /// Clock used for local-calendar grouping.
+  final TeiloClock clock;
+
+  /// Local-first mutation writer.
+  final MutationWriter writer;
+
+  /// Creates an expense locally with payers, splits and outbox create.
+  Future<String> create(ExpenseDraft draft) async {
+    final request = draft.toCreateRequest();
+    await writer.createExpense(request);
+    return request.id;
+  }
+
+  /// Updates [id] locally with a version-gated outbox update.
+  Future<void> update(String id, ExpenseDraft draft, int baseVersion) {
+    return writer.updateExpense(id, draft.toUpdateRequest(baseVersion));
+  }
+
+  /// Soft-deletes [id] locally and queues a version-gated delete.
+  Future<void> delete(String id, int baseVersion) {
+    return writer.deleteExpense(id, baseVersion);
+  }
 
   /// Watches non-deleted expenses of [groupId].
   Stream<List<Expense>> watchExpenses(String groupId) {
-    return _db.expensesDao.watchExpenses(groupId);
+    return db.expensesDao.watchExpenses(groupId);
   }
 
   /// Watches expense rows with payers, splits, viewer effect and pending flags.
   Stream<List<GroupExpenseRowData>> watchExpenseRows(String groupId) {
-    final expensesStream = _db.expensesDao.watchExpenses(groupId);
-    final payersStream = _db.select(_db.expensePayers).watch();
-    final splitsStream = _db.select(_db.expenseSplits).watch();
-    final outboxStream = _db.outboxDao.watchAll();
+    final expensesStream = db.expensesDao.watchExpenses(groupId);
+    final payersStream = db.select(db.expensePayers).watch();
+    final splitsStream = db.select(db.expenseSplits).watch();
+    final outboxStream = db.outboxDao.watchAll();
     return _combineLatest<List<GroupExpenseRowData>>(
       <Stream<Object?>>[
         expensesStream,
@@ -135,11 +191,16 @@ class ExpensesRepository {
       )[payer.userId] = payer.amountMinor;
     }
     final splitsByExpense = <String, Map<String, int>>{};
+    final splitInputsByExpense = <String, Map<String, int?>>{};
     for (final split in splits) {
       splitsByExpense.putIfAbsent(
         split.expenseId,
         () => <String, int>{},
       )[split.userId] = split.amountMinor;
+      splitInputsByExpense.putIfAbsent(
+        split.expenseId,
+        () => <String, int?>{},
+      )[split.userId] = split.inputValue;
     }
     final pendingIds = <String>{
       for (final row in outbox)
@@ -161,10 +222,10 @@ class ExpensesRepository {
               .map((entry) => entry.key)
               .toList()
             ..sort((first, second) {
-              if (first == _userId && second != _userId) {
+              if (first == userId && second != userId) {
                 return -1;
               }
-              if (second == _userId && first != _userId) {
+              if (second == userId && first != userId) {
                 return 1;
               }
               return first.compareTo(second);
@@ -176,7 +237,7 @@ class ExpensesRepository {
       final effect = GroupLedger(
         members: const <String>[],
         expenses: <ExpenseLedgerRow>[ledgerRow],
-        currentUserId: _userId,
+        currentUserId: userId,
       ).yourEffect(ledgerRow);
       rows.add(
         GroupExpenseRowData(
@@ -186,6 +247,9 @@ class ExpensesRepository {
           payerIds: List<String>.unmodifiable(payerIds),
           yourEffectMinor: effect,
           pending: pendingIds.contains(expense.id),
+          splitInputValues: Map<String, int?>.unmodifiable(
+            splitInputsByExpense[expense.id] ?? const <String, int?>{},
+          ),
         ),
       );
     }
