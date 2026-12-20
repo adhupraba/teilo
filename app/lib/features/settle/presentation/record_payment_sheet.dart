@@ -131,6 +131,7 @@ class _RecordOnePaymentSheetState extends ConsumerState<RecordOnePaymentSheet> {
   bool _busy = false;
   bool _done = false;
   String? _error;
+  String? _recordedId;
   Timer? _closeTimer;
 
   @override
@@ -139,11 +140,11 @@ class _RecordOnePaymentSheetState extends ConsumerState<RecordOnePaymentSheet> {
     super.dispose();
   }
 
-  void _close() {
+  void _close([String? result]) {
     _closeTimer?.cancel();
     final navigator = Navigator.maybeOf(context);
     if (navigator != null && navigator.canPop()) {
-      navigator.pop();
+      navigator.pop(result);
     }
   }
 
@@ -156,7 +157,7 @@ class _RecordOnePaymentSheetState extends ConsumerState<RecordOnePaymentSheet> {
       _error = null;
     });
     try {
-      await ref
+      final id = await ref
           .read(settleRepositoryProvider)
           .recordOne(widget.groupId, widget.transfer);
       if (!mounted) {
@@ -165,10 +166,11 @@ class _RecordOnePaymentSheetState extends ConsumerState<RecordOnePaymentSheet> {
       setState(() {
         _busy = false;
         _done = true;
+        _recordedId = id;
       });
       _closeTimer = Timer(OperationalTimings.settleRecordedSheetHold, () {
         if (mounted) {
-          _close();
+          _close(_recordedId);
         }
       });
     } on Object {
@@ -208,7 +210,7 @@ class _RecordOnePaymentSheetState extends ConsumerState<RecordOnePaymentSheet> {
       key: const Key('record-one-sheet'),
       title: _done ? null : l10n.recordPaymentTitle,
       meta: _done ? null : widget.currency.code,
-      onDismiss: _close,
+      onDismiss: () => _close(_done ? _recordedId : null),
       dismissSemanticLabel: l10n.dismiss,
       child: _done
           ? Column(
@@ -286,8 +288,8 @@ class _RecordOnePaymentSheetState extends ConsumerState<RecordOnePaymentSheet> {
   }
 }
 
-/// Shows the compact record-one payment sheet and waits for dismissal.
-Future<void> showRecordOnePaymentSheet(
+/// Shows the compact record-one payment sheet and returns the recorded id.
+Future<String?> showRecordOnePaymentSheet(
   BuildContext context, {
   required String groupId,
   required Transfer transfer,
@@ -296,7 +298,7 @@ Future<void> showRecordOnePaymentSheet(
   required Map<String, Profile> profiles,
   required String currentUserId,
 }) {
-  return showGeneralDialog<void>(
+  return showGeneralDialog<String>(
     context: context,
     barrierColor: TeiloColors.graphite.withValues(alpha: TeiloAlphas.none),
     transitionDuration: TeiloMotion.resolve(context).standard,

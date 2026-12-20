@@ -1257,7 +1257,7 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other: 'Record all $count payments',
-      one: 'Record all 1 payment',
+      one: 'Record 1 payment',
     );
     return '$_temp0';
   }
@@ -1304,5 +1304,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settleStandAria(String head, String amount) {
     return '$head, $amount';
+  }
+
+  @override
+  String get recordPaymentAmountPlaceholder => '0.00';
+
+  @override
+  String recordPaymentDateAria(String label, String value) {
+    return '$label $value';
   }
 }

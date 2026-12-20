@@ -344,6 +344,68 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('record-one-sheet')), findsNothing);
     });
+    testWidgets('custom sheet renders at 200% text scale without overflow', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedGroupDetailFixture(db);
+      final profiles = goldenLisbonDetail(catalog).profiles;
+      await pumpDialogLauncher(
+        tester,
+        db: db,
+        catalog: catalog,
+        textScale: 2,
+        onOpen: (context) => showCustomPaymentSheet(
+          context,
+          groupId: 'g-eur',
+          groupName: 'Lisbon Weekend',
+          currency: catalog.lookup('EUR')!,
+          memberIds: const <String>['user-1', 'bob', 'meera'],
+          profiles: profiles,
+          currentUserId: 'user-1',
+        ),
+      );
+
+      expect(find.byKey(const Key('custom-payment-sheet')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('edit sheet renders at 200% text scale without overflow', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedGroupDetailFixture(db);
+      await seedSettlement(
+        db,
+        id: 's-scale-edit',
+        groupId: 'g-eur',
+        fromUserId: 'bob',
+        toUserId: 'user-1',
+        amountMinor: 1500,
+      );
+      final row = (await db.settlementsDao.getSettlements('g-eur')).single;
+      final profiles = goldenLisbonDetail(catalog).profiles;
+      await pumpDialogLauncher(
+        tester,
+        db: db,
+        catalog: catalog,
+        textScale: 2,
+        onOpen: (context) => showSettlementEditSheet(
+          context,
+          groupId: 'g-eur',
+          groupName: 'Lisbon Weekend',
+          currency: catalog.lookup('EUR')!,
+          memberIds: const <String>['user-1', 'bob', 'meera'],
+          profiles: profiles,
+          currentUserId: 'user-1',
+          settlement: row,
+          pending: false,
+        ),
+      );
+
+      expect(find.byKey(const Key('settlement-edit-sheet')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Payment sheet goldens', () {
@@ -428,9 +490,26 @@ void main() {
       'settlement_edit_sheet',
       (context) {
         final detail = goldenLisbonDetail(catalog);
+        final settlement = Settlement(
+          id: 's-edit',
+          groupId: 'g-eur',
+          fromUserId: 'bob',
+          toUserId: 'user-1',
+          amountMinor: 1500,
+          currency: 'EUR',
+          settlementDate: '2026-12-19',
+          note: 'Cash',
+          createdBy: 'user-1',
+          serverVersion: 1,
+          updatedAt: DateTime.utc(2026, 12, 19, 9),
+          deleted: false,
+        );
         return goldenSettleHost(
           catalog: catalog,
           detail: detail,
+          payments: <PaymentRowData>[
+            PaymentRowData(settlement: settlement, pending: true),
+          ],
           child: Scaffold(
             backgroundColor: TeiloColors.graphite,
             body: SettlementEditSheet(
@@ -441,20 +520,7 @@ void main() {
               profiles: detail.profiles,
               currentUserId: 'user-1',
               pending: true,
-              settlement: Settlement(
-                id: 's-edit',
-                groupId: 'g-eur',
-                fromUserId: 'bob',
-                toUserId: 'user-1',
-                amountMinor: 1500,
-                currency: 'EUR',
-                settlementDate: '2026-12-19',
-                note: 'Cash',
-                createdBy: 'user-1',
-                serverVersion: 1,
-                updatedAt: DateTime.utc(2026, 12, 19, 9),
-                deleted: false,
-              ),
+              settlement: settlement,
             ),
           ),
         );

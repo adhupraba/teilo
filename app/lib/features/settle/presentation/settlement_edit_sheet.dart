@@ -260,9 +260,23 @@ class _SettlementEditSheetState extends ConsumerState<SettlementEditSheet> {
     }
   }
 
+  bool _isPending() {
+    final rows = ref.watch(paymentsProvider(widget.groupId)).value;
+    if (rows == null) {
+      return widget.pending;
+    }
+    for (final row in rows) {
+      if (row.settlement.id == widget.settlement.id) {
+        return row.pending;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final pending = _isPending();
     final now = ref.watch(groupsClockProvider).now().toLocal();
     final minor = _parsedMinor;
     final preview = paymentPreviewAmount(minor ?? 0, widget.currency);
@@ -284,7 +298,7 @@ class _SettlementEditSheetState extends ConsumerState<SettlementEditSheet> {
             l10n.paymentsEditLede(widget.groupName),
             style: TeiloTypography.bodyLede,
           ),
-          if (widget.pending) ...<Widget>[
+          if (pending) ...<Widget>[
             const SizedBox(height: TeiloSpacing.x4),
             Row(
               key: const Key('settlement-edit-pending'),
@@ -316,7 +330,7 @@ class _SettlementEditSheetState extends ConsumerState<SettlementEditSheet> {
             key: const Key('edit-payment-amount'),
             l10n.recordPaymentAmountLabel(widget.currency.code),
             _amountController,
-            placeholder: '0.00',
+            placeholder: l10n.recordPaymentAmountPlaceholder,
             keyboardType: TextInputType.numberWithOptions(
               decimal: widget.currency.exponent > 0,
             ),

@@ -7,6 +7,7 @@ import 'package:teilo/core/money/currency.dart';
 import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/core/sync/push_engine.dart';
 import 'package:teilo/design/components/components.dart';
+import 'package:teilo/design/motion/flash.dart';
 import 'package:teilo/features/common/presentation/confirm_sheet.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/settle/data/settle_repository.dart';
@@ -270,6 +271,7 @@ void main() {
       await tester.enterText(amountField, '25.00');
       await tester.pump();
       await tester.tap(find.byKey(const Key('edit-payment-submit')));
+      expect(await pumpUntilWidgetFlash(tester), isTrue);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('settlement-edit-sheet')), findsNothing);
@@ -452,12 +454,83 @@ void main() {
         reducedMotion: true,
       );
       expect(find.text('Syncing · '), findsOneWidget);
+      final rowFlash = find.descendant(
+        of: find.byType(SettlementRow),
+        matching: find.byType(FlashOnChange),
+      );
+      final beforeFlash = tester.widget<FlashOnChange>(rowFlash);
+      expect(beforeFlash.highlight, isFalse);
       await tester.tap(
         find.byKey(const ValueKey<String>('settlement-row-s-pending')),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settlement-edit-pending')), findsOneWidget);
       expect(find.text('Syncing · saved on this device'), findsOneWidget);
+
+      await db.outboxDao.deleteByScopeKey(
+        OutboxScopeKeys.settlement('g-eur', 's-pending'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settlement-edit-pending')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(SettlementRow),
+          matching: find.text('Syncing · '),
+        ),
+        findsNothing,
+      );
+      final afterFlash = tester.widget<FlashOnChange>(rowFlash);
+      expect(afterFlash.highlight, isFalse);
+      expect(afterFlash.trigger, beforeFlash.trigger);
+    });
+
+    testWidgets('left group payments are read-only and do not open edit', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedLeftGroupFixture(db);
+      await pumpGroupDetailScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        groupId: 'g-left',
+        initialTab: 'payments',
+        reducedMotion: true,
+      );
+
+      expect(find.byType(SettlementRow), findsOneWidget);
+      final row = tester.widget<SettlementRow>(find.byType(SettlementRow));
+      expect(row.readOnly, isTrue);
+      expect(row.highlight, isFalse);
+      await tester.tap(find.byType(SettlementRow));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settlement-edit-sheet')), findsNothing);
+      expect(find.byKey(const Key('group-fab')), findsNothing);
+    });
+
+    testWidgets('renders at 200% text scale without overflow', (tester) async {
+      final db = openGroupsTestDb();
+      await _seedPaymentFixture(db);
+      await seedSettlement(
+        db,
+        id: 's-scale',
+        groupId: 'g-eur',
+        fromUserId: 'bob',
+        toUserId: 'user-1',
+        amountMinor: 1500,
+      );
+      await pumpGroupDetailScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        groupId: 'g-eur',
+        initialTab: 'payments',
+        reducedMotion: true,
+        textScale: 2,
+      );
+
+      expect(find.byType(SettlementRow), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     test(

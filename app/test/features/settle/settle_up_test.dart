@@ -1,12 +1,17 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:teilo/core/api/api.dart' as api;
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/ledger/debt_simplifier.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/sync/push_engine.dart';
+import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
+import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/settle/data/settle_repository.dart';
@@ -16,6 +21,10 @@ import 'package:teilo/features/settle/presentation/widgets/payment_lane.dart';
 import 'package:teilo/features/settle/presentation/widgets/settlement_row.dart';
 import 'package:teilo/features/settle/presentation/widgets/stand_where_card.dart';
 
+import '../../core/sync/sync_test_helpers.dart'
+    show FakeGroupSnapshotRefresher, testGroupDto, testSettlementDto;
+import '../../support/fake_api.dart';
+import '../../support/fake_clock.dart';
 import '../../support/golden.dart';
 import 'settle_test_helpers.dart';
 
@@ -212,6 +221,142 @@ void main() {
         expect(outbox!.op, 'create');
       },
     );
+    test('editing a pending-create settlement drains as one create', () async {
+      final db = openGroupsTestDb();
+      await seedGroupDetailFixture(db);
+      final fakeApi = FakeApi();
+      final clock = FakeClock(initialTime: DateTime.utc(2026, 12, 19, 12));
+      final refresher = FakeGroupSnapshotRefresher();
+      final container = createGroupDetailContainer(
+        db: db,
+        catalog: catalog,
+        clock: clock,
+        apiClient: fakeApi,
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(settleRepositoryProvider);
+      final id = await repository.recordOne(
+        'g-eur',
+        const Transfer(from: 'meera', to: 'user-1', amountMinor: 1000),
+      );
+      await repository.updateSettlement(
+        id: id,
+        groupId: 'g-eur',
+        fromUserId: 'bob',
+        toUserId: 'user-1',
+        amountMinor: 2500,
+        settlementDate: '2026-12-19',
+        note: 'Updated',
+        baseVersion: 1,
+      );
+      final queued = await db.outboxDao.get(
+        OutboxScopeKeys.settlement('g-eur', id),
+      );
+      expect(queued!.op, 'create');
+      expect(queued.baseVersion, isNull);
+      final queuedPayload = jsonDecode(queued.payload!) as Map<String, dynamic>;
+      expect(queuedPayload['id'], id);
+      expect(queuedPayload.containsKey('base_version'), isFalse);
+
+      fakeApi.enqueueResult(
+        'createSettlement',
+        testSettlementDto(
+          id: id,
+          groupId: 'g-eur',
+          fromUserId: 'bob',
+          toUserId: 'user-1',
+          amountMinor: 2500,
+          settlementDate: '2026-12-19',
+          note: 'Updated',
+        ),
+      );
+      final engine = PushEngine(
+        db: db,
+        api: fakeApi,
+        userId: 'user-1',
+        clock: clock,
+        refresher: refresher,
+      );
+      await engine.drain();
+
+      expect(await db.outboxDao.getAll(), isEmpty);
+      final call = fakeApi.calls.single;
+      expect(call.operation, 'createSettlement');
+      final body = call.body! as api.CreateSettlementRequest;
+      expect(body.id, id);
+      expect(body.fromUserId, 'bob');
+      expect(body.toUserId, 'user-1');
+      expect(body.amountMinor, 2500);
+      expect(body.note, 'Updated');
+      final row = (await db.settlementsDao.getSettlements('g-eur')).single;
+      expect(row.amountMinor, 2500);
+      expect(row.fromUserId, 'bob');
+    });
+
+    test(
+      'toggle simplify on a pending-create group drains as one create',
+      () async {
+        final db = openGroupsTestDb();
+        await seedProfile(db, id: 'user-1', displayName: 'Alice');
+        final fakeApi = FakeApi();
+        final clock = FakeClock(initialTime: DateTime.utc(2026, 12, 19, 12));
+        final refresher = FakeGroupSnapshotRefresher();
+        final container = createGroupDetailContainer(
+          db: db,
+          catalog: catalog,
+          clock: clock,
+          apiClient: fakeApi,
+        );
+        addTearDown(container.dispose);
+        final groups = container.read(groupsRepositoryProvider);
+        await groups.createGroup(
+          const api.CreateGroupRequest(
+            id: 'g-new',
+            name: 'New Trip',
+            currency: 'EUR',
+            icon: '',
+            color: 1,
+            simplifyDebts: true,
+          ),
+        );
+        await groups.setSimplify('g-new', false);
+        final queued = await db.outboxDao.get(OutboxScopeKeys.group('g-new'));
+        expect(queued!.op, 'create');
+        expect(queued.baseVersion, isNull);
+        final queuedPayload =
+            jsonDecode(queued.payload!) as Map<String, dynamic>;
+        expect(queuedPayload['id'], 'g-new');
+        expect(queuedPayload['simplify_debts'], isFalse);
+        expect(queuedPayload.containsKey('base_version'), isFalse);
+
+        fakeApi.enqueueResult(
+          'createGroup',
+          testGroupDto(
+            id: 'g-new',
+            name: 'New Trip',
+            icon: '',
+            color: 1,
+            simplifyDebts: false,
+            createdBy: 'user-1',
+          ),
+        );
+        final engine = PushEngine(
+          db: db,
+          api: fakeApi,
+          userId: 'user-1',
+          clock: clock,
+          refresher: refresher,
+        );
+        await engine.drain();
+
+        expect(await db.outboxDao.getAll(), isEmpty);
+        final call = fakeApi.calls.single;
+        expect(call.operation, 'createGroup');
+        final body = call.body! as api.CreateGroupRequest;
+        expect(body.id, 'g-new');
+        expect(body.simplifyDebts, isFalse);
+      },
+    );
   });
 
   group('SettleUpScreen', () {
@@ -247,6 +392,10 @@ void main() {
       expect(lanes[0].transfer.amountMinor, 2070);
       expect(lanes[1].transfer.to, 'bob');
       expect(lanes[1].transfer.amountMinor, 1860);
+      expect(
+        tester.getSize(find.byType(PaymentLane).first).height,
+        greaterThanOrEqualTo(TeiloSizes.minTouchTarget),
+      );
       expect(find.text('€20.70'), findsWidgets);
       expect(find.text('€18.60'), findsWidgets);
       expect(find.text('Record a payment…'), findsOneWidget);
@@ -322,6 +471,8 @@ void main() {
 
       expect(find.text('1 PAYMENT · ALREADY MINIMAL'), findsOneWidget);
       expect(find.byType(PaymentLane), findsOneWidget);
+      expect(find.text('RECORD 1 PAYMENT'), findsOneWidget);
+      expect(find.text('RECORD ALL 1 PAYMENT'), findsNothing);
       await tester.tap(find.text('DIRECT'));
       await tester.pumpAndSettle();
       expect(find.text('1 DIRECT IOU · PAID AS THEY STAND'), findsOneWidget);
@@ -360,6 +511,7 @@ void main() {
         expect(find.text('2 payments · Lisbon Weekend'), findsOneWidget);
 
         await tester.pump(const Duration(milliseconds: 1400));
+        expect(await pumpUntilWidgetFlash(tester), isTrue);
         await tester.pumpAndSettle();
 
         expect(await db.settlementsDao.getSettlements('g-eur'), hasLength(2));
@@ -372,45 +524,50 @@ void main() {
       },
     );
 
-    testWidgets('record one lane sheet records and stays on Settle up', (
-      tester,
-    ) async {
-      final db = openGroupsTestDb();
-      await seedGroupDetailFixture(db);
-      await pumpAtLocation(tester, db: db);
+    testWidgets(
+      'record one lane sheet records and returns to Payments flashed',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await seedGroupDetailFixture(db);
+        final harness = await pumpAtLocation(tester, db: db);
 
-      await tester.tap(find.byType(PaymentLane).first);
-      await tester.pumpAndSettle();
-      expect(find.byType(RecordOnePaymentSheet), findsOneWidget);
-      expect(find.text('Record a payment'), findsOneWidget);
-      expect(find.byKey(const Key('record-one-amount')), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.byKey(const Key('record-one-amount'))).data,
-        '€20.70',
-      );
-      expect(find.text('SUGGESTED BY SIMPLIFY DEBTS'), findsOneWidget);
-      expect(find.text('RECORD €20.70'), findsOneWidget);
+        await tester.tap(find.byType(PaymentLane).first);
+        await tester.pumpAndSettle();
+        expect(find.byType(RecordOnePaymentSheet), findsOneWidget);
+        expect(find.text('Record a payment'), findsOneWidget);
+        expect(find.byKey(const Key('record-one-amount')), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(const Key('record-one-amount'))).data,
+          '€20.70',
+        );
+        expect(find.text('SUGGESTED BY SIMPLIFY DEBTS'), findsOneWidget);
+        expect(find.text('RECORD €20.70'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('record-one-submit')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('record-one-done')), findsOneWidget);
-      expect(find.text('Recorded'), findsOneWidget);
-      expect(find.text('Meera → you · €20.70'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('record-one-submit')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('record-one-done')), findsOneWidget);
+        expect(find.text('Recorded'), findsOneWidget);
+        expect(find.text('Meera → you · €20.70'), findsOneWidget);
 
-      await tester.pump(const Duration(milliseconds: 1300));
-      await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 1300));
+        expect(await pumpUntilWidgetFlash(tester), isTrue);
+        await tester.pumpAndSettle();
 
-      expect(find.byType(RecordOnePaymentSheet), findsNothing);
-      expect(find.byType(SettleUpScreen), findsOneWidget);
-      final rows = await db.settlementsDao.getSettlements('g-eur');
-      expect(rows, hasLength(1));
-      expect(rows.single.fromUserId, 'meera');
-      expect(rows.single.toUserId, 'user-1');
-      expect(rows.single.amountMinor, 2070);
-      expect(rows.single.settlementDate, '2026-12-19');
-      expect(find.byType(PaymentLane), findsOneWidget);
-      expect(find.text('1 PAYMENT · SAVES 2'), findsOneWidget);
-    });
+        expect(find.byType(RecordOnePaymentSheet), findsNothing);
+        expect(find.byType(SettleUpScreen), findsNothing);
+        expect(harness.uri.queryParameters['tab'], 'payments');
+        expect(find.byType(GroupDetailScreen), findsOneWidget);
+        expect(find.byType(SettlementRow), findsOneWidget);
+        expect(find.text('Syncing · '), findsOneWidget);
+        final rows = await db.settlementsDao.getSettlements('g-eur');
+        expect(rows, hasLength(1));
+        expect(rows.single.fromUserId, 'meera');
+        expect(rows.single.toUserId, 'user-1');
+        expect(rows.single.amountMinor, 2070);
+        expect(rows.single.settlementDate, '2026-12-19');
+        expect(find.byKey(const Key('group-fab')), findsNothing);
+      },
+    );
 
     testWidgets('custom payment link records and returns to Payments', (
       tester,
@@ -430,6 +587,7 @@ void main() {
       await tester.enterText(amountField, '10.00');
       await tester.pump();
       await tester.tap(find.byKey(const Key('custom-payment-submit')));
+      expect(await pumpUntilWidgetFlash(tester), isTrue);
       await tester.pumpAndSettle();
 
       final rows = await db.settlementsDao.getSettlements('g-eur');
@@ -461,17 +619,44 @@ void main() {
       expect(find.byKey(const Key('group-fab')), findsNothing);
     });
 
-    testWidgets('missing group shows inline error with retry', (tester) async {
+    testWidgets('missing group shows error and Retry recovers', (tester) async {
       final db = openGroupsTestDb();
+      final refresher = TestSnapshotRefresher();
       await pumpAtLocation(
         tester,
         db: db,
         location: '/groups/g-missing/settle',
+        extraOverrides: <Override>[
+          groupSnapshotRefresherProvider.overrideWithValue(refresher),
+        ],
       );
 
       expect(find.byType(SettleUpScreen), findsOneWidget);
       expect(find.byKey(const Key('settle-error')), findsOneWidget);
       expect(find.byKey(const Key('settle-retry')), findsOneWidget);
+      expect(refresher.calls, <String>['g-missing']);
+
+      refresher.handler = (groupId) async {
+        await seedProfile(db, id: 'user-1', displayName: 'Alice');
+        await seedGroup(db, id: groupId, name: 'Recovered Group');
+        await seedMember(db, groupId: groupId, userId: 'user-1', role: 'owner');
+      };
+      await tester.tap(find.byKey(const Key('settle-retry')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('settle-error')), findsNothing);
+      expect(find.text('RECOVERED GROUP · EUR'), findsOneWidget);
+      expect(find.byKey(const Key('settle-plan-card')), findsOneWidget);
+      expect(refresher.calls, <String>['g-missing', 'g-missing']);
+    });
+
+    testWidgets('renders at 200% text scale without overflow', (tester) async {
+      final db = openGroupsTestDb();
+      await seedGroupDetailFixture(db);
+      await pumpAtLocation(tester, db: db, textScale: 2);
+
+      expect(find.byType(SettleUpScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

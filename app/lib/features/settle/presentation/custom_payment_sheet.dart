@@ -227,9 +227,10 @@ class PaymentDateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return TeiloInteractive(
       onTap: onTap,
-      semanticLabel: '$label $value',
+      semanticLabel: l10n.recordPaymentDateAria(label, value),
       borderRadius: TeiloBorders.all(TeiloRadii.key),
       pressedScale: TeiloComponentMetrics.pressedScaleTile,
       child: Container(
@@ -517,7 +518,7 @@ class _CustomPaymentSheetState extends ConsumerState<CustomPaymentSheet> {
             key: const Key('custom-payment-amount'),
             l10n.recordPaymentAmountLabel(widget.currency.code),
             _amountController,
-            placeholder: '0.00',
+            placeholder: l10n.recordPaymentAmountPlaceholder,
             keyboardType: TextInputType.numberWithOptions(
               decimal: widget.currency.exponent > 0,
             ),

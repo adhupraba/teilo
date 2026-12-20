@@ -69,8 +69,8 @@ class _SettleUpScreenState extends ConsumerState<SettleUpScreen> {
     }
   }
 
-  Future<void> _openLane(Transfer transfer, BalancesData balances) {
-    return showRecordOnePaymentSheet(
+  Future<void> _openLane(Transfer transfer, BalancesData balances) async {
+    final id = await showRecordOnePaymentSheet(
       context,
       groupId: widget.groupId,
       transfer: transfer,
@@ -79,6 +79,11 @@ class _SettleUpScreenState extends ConsumerState<SettleUpScreen> {
       profiles: balances.profiles,
       currentUserId: balances.currentUserId,
     );
+    if (id == null || !mounted) {
+      return;
+    }
+    ref.read(paymentFlashProvider.notifier).flash(<String>[id]);
+    _returnToPayments();
   }
 
   Future<void> _openCustom(BalancesData balances) async {

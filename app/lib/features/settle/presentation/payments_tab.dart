@@ -31,26 +31,48 @@ class _PaymentsTabState extends ConsumerState<PaymentsTab> {
   final Set<String> _seenIds = <String>{};
   final Set<String> _newIds = <String>{};
   bool _seenInitialized = false;
+  Timer? _pruneTimer;
 
-  void _syncSeen(List<PaymentRowData> rows, Set<String> flashIds) {
+  @override
+  void dispose() {
+    _pruneTimer?.cancel();
+    super.dispose();
+  }
+
+  bool _syncSeen(List<PaymentRowData> rows, Set<String> flashIds) {
+    var added = false;
     if (!_seenInitialized) {
       _seenInitialized = true;
       for (final row in rows) {
         _seenIds.add(row.settlement.id);
         if (flashIds.contains(row.settlement.id)) {
-          _newIds.add(row.settlement.id);
+          added = _newIds.add(row.settlement.id) || added;
         }
       }
-      return;
+      return added;
     }
     for (final row in rows) {
       if (_seenIds.add(row.settlement.id)) {
-        _newIds.add(row.settlement.id);
+        added = _newIds.add(row.settlement.id) || added;
       }
       if (flashIds.contains(row.settlement.id)) {
-        _newIds.add(row.settlement.id);
+        added = _newIds.add(row.settlement.id) || added;
       }
     }
+    return added;
+  }
+
+  void _schedulePrune() {
+    if (_newIds.isEmpty || (_pruneTimer?.isActive ?? false)) {
+      return;
+    }
+    final duration = TeiloMotion.resolve(context).flash;
+    _pruneTimer = Timer(duration, () {
+      _pruneTimer = null;
+      if (mounted && _newIds.isNotEmpty) {
+        setState(_newIds.clear);
+      }
+    });
   }
 
   Future<void> _openEdit(PaymentRowData row) {
@@ -77,10 +99,16 @@ class _PaymentsTabState extends ConsumerState<PaymentsTab> {
     if (rows == null) {
       return const SizedBox.shrink(key: Key('payments-tab'));
     }
-    _syncSeen(rows, flashIds);
+    final addedFlash = _syncSeen(rows, flashIds);
+    if (addedFlash || (_newIds.isNotEmpty && _pruneTimer == null)) {
+      _schedulePrune();
+    }
     if (flashIds.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
+        if (!mounted) {
+          return;
+        }
+        if (ref.read(paymentFlashProvider).isNotEmpty) {
           ref.read(paymentFlashProvider.notifier).clear();
         }
       });

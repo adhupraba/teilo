@@ -1072,7 +1072,7 @@
   "@settleLede": {"description": "Intro copy under the Settle up title."},
   "settleWhoStandsWhere": "Who stands where",
   "@settleWhoStandsWhere": {"description": "Section header above the Who stands where cards."},
-  "settleRecordAllCta": "{count, plural, =1{Record all 1 payment} other{Record all {count} payments}}",
+  "settleRecordAllCta": "{count, plural, =1{Record 1 payment} other{Record all {count} payments}}",
   "@settleRecordAllCta": {"description": "Primary dock CTA on Settle up recording every plan payment.", "placeholders": {"count": {"type": "int", "example": "2"}}},
   "settleNothingToRecord": "Nothing to record",
   "@settleNothingToRecord": {"description": "Disabled dock CTA on Settle up when the plan is empty."},
@@ -1093,5 +1093,9 @@
   "settleToLine": "to {name}",
   "@settleToLine": {"description": "Payment line label naming the recipient in a Who stands where card.", "placeholders": {"name": {"type": "String", "example": "you"}}},
   "settleStandAria": "{head}, {amount}",
-  "@settleStandAria": {"description": "Accessibility label for a Who stands where card.", "placeholders": {"head": {"type": "String", "example": "You get back"}, "amount": {"type": "String", "example": "+€20.70"}}}
+  "@settleStandAria": {"description": "Accessibility label for a Who stands where card.", "placeholders": {"head": {"type": "String", "example": "You get back"}, "amount": {"type": "String", "example": "+€20.70"}}},
+  "recordPaymentAmountPlaceholder": "0.00",
+  "@recordPaymentAmountPlaceholder": {"description": "Placeholder for the payment amount field on custom and edit payment sheets."},
+  "recordPaymentDateAria": "{label} {value}",
+  "@recordPaymentDateAria": {"description": "Accessibility label for the payment date field combining label and displayed date.", "placeholders": {"label": {"type": "String", "example": "Date"}, "value": {"type": "String", "example": "Today"}}}
 }

@@ -304,10 +304,10 @@ class SettlementRow extends StatelessWidget {
 
     return FlashOnChange(
       trigger:
-          '${settlement.updatedAt.microsecondsSinceEpoch}:$pending:'
+          '${settlement.updatedAt.microsecondsSinceEpoch}:'
           '${settlement.settlementDate}:${settlement.amountMinor}:'
           '${settlement.fromUserId}:${settlement.toUserId}',
-      highlight: highlight || pending,
+      highlight: highlight,
       borderRadius: TeiloBorders.all(TeiloRadii.xl),
       child: TeiloInteractive(
         onTap: readOnly ? null : onTap,

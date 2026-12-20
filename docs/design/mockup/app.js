@@ -695,9 +695,11 @@ class Component extends DCLogic {
     const s = this.state.settle;
     const gid = this.state.gid;
     this.setState({ settle: Object.assign({}, s, { step: 'done' }) });
-    this.later(() => this.setState({ settle: Object.assign({}, this.state.settle, { out: true }) }), 1250);
-    this.later(() => { const made = this.addSettlements(gid, [s]); this.setState({ settle: null, flashId: made[0].id }); }, 1580);
-    this.later(() => this.runSync(), 3200);
+    this.later(() => {
+      const made = this.addSettlements(gid, [s]);
+      this.setState(Object.assign({ settle: null, flashId: made[0].id, stack: this.state.stack.slice(0, -1), anim: 'a-pop', gtab: 'settlements' }, this.resetScroll()));
+    }, 1250);
+    this.later(() => this.runSync(), 3000);
   }
   recordAll() {
     const g = this.grp0(this.state);
@@ -1471,7 +1473,7 @@ class Component extends DCLogic {
         return { ini: P[i].ini, tone: P[i].tone, head: v > 0 ? (i === 'a' ? 'You get back' : P[i].name + ' gets back') : (i === 'a' ? 'You pay' : P[i].name + ' pays'), cls: 'pamt ' + (v > 0 ? 'pos' : 'neg'), amt: this.fmt(Math.abs(v), g.cur), lines: lines };
       }),
       allCtaCls: 'cta' + (plan.length ? '' : ' off'), allOff: !plan.length,
-      allCtaLbl: plan.length ? 'Record all ' + plan.length + (plan.length === 1 ? ' payment' : ' payments') : 'Nothing to record',
+      allCtaLbl: plan.length ? (plan.length === 1 ? 'Record 1 payment' : 'Record all ' + plan.length + ' payments') : 'Nothing to record',
       recordAll: () => this.recordAll(), allDone: !!st.all, allDoneLbl: st.all ? st.all.n + (st.all.n === 1 ? ' payment' : ' payments') + ' · ' + g.name : '',
 
       stTotal: this.fmt(total, g.cur),

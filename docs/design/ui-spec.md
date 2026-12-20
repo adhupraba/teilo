@@ -793,8 +793,8 @@ are from `theme-tokens.md`.
   `Clears this direct IOU` in Direct); CTA `Record €25.70` (signal); footer note "Records the
   payment · Teilo never moves money".
 - **Success state:** acid check circle pop + draw, title `Recorded`, mono `Bob → you · €25.70`;
-  auto-closes after ~1.25 s and returns to group with settlement row flashed/pending; sync
-  kicks.
+  auto-closes after ~1.25 s and returns to the group's Payments tab with the settlement row
+  flashed/pending; sync kicks.
 - **States:** ask, done, exit; offline saves pending; reduced motion instant.
 - **Motion:** hsheet up spring 600 ms / out 320 ms; check pop/draw; scrim fade.
 
@@ -1164,8 +1164,8 @@ dismiss.
 - **Delete payment:** title `Delete this payment?`; body "The payment disappears from lists and
   balances for everyone. Its history entry stays as deleted."; CTA `Delete payment`; opened from
   **Delete payment** in the Edit payment sheet (§5.11), soft deletes the settlement locally, closes
-  the edit sheet and returns to Payments with the row removed. Counts toward balances and activity
-  immediately; its deleted history entry stays.
+  the edit sheet and returns to Payments with the row removed. Balances update immediately from the
+  local rows; the deleted history entry stays and activity reflects the delete after sync.
 - **Delete account:** title `Delete your account?`; body "This is permanent. Your profile is
   anonymised to “Deleted user”, your email and devices are removed, and historical expenses stay
   correct for other members."; CTA `Delete account`; calls DELETE /v1/me, wipes local DB,

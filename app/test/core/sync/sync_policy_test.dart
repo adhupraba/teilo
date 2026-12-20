@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teilo/core/api/api.dart';
 import 'package:teilo/core/sync/conflict.dart';
@@ -121,6 +123,52 @@ void main() {
       expect(row.opId, 'op-new');
       expect(row.localSeq, 2);
       expect(row.attempt, isNull);
+    });
+
+    test('update onto create preserves id and strips base_version', () {
+      final existing = entry(
+        op: OutboxOp.create,
+        payload: jsonEncode(<String, dynamic>{
+          'id': 's1',
+          'group_id': 'g1',
+          'from_user_id': 'u1',
+          'to_user_id': 'u2',
+          'amount_minor': 1000,
+          'settlement_date': '2026-01-01',
+          'note': 'old',
+        }),
+        baseVersion: null,
+        opId: 'op-old',
+        localSeq: 1,
+      );
+      final action = coalesceOutbox(
+        existing: existing,
+        incoming: const OutboxMutation(
+          scopeKey: 'settlement:g1:s1',
+          entityType: 'settlement',
+          entityId: 's1',
+          groupId: 'g1',
+          op: OutboxOp.update,
+          payload:
+              '{"group_id":"g1","from_user_id":"u1","to_user_id":"u2",'
+              '"amount_minor":2500,"settlement_date":"2026-01-02",'
+              '"base_version":1,"note":"new"}',
+          baseVersion: 1,
+        ),
+        localSeq: 2,
+        freshOpId: 'op-new',
+      );
+
+      expect(action.kind, OutboxCoalesceKind.update);
+      final row = action.entry!;
+      expect(row.op, OutboxOp.create);
+      expect(row.baseVersion, isNull);
+      final payload = jsonDecode(row.payload!) as Map<String, dynamic>;
+      expect(payload['id'], 's1');
+      expect(payload['amount_minor'], 2500);
+      expect(payload['settlement_date'], '2026-01-02');
+      expect(payload['note'], 'new');
+      expect(payload.containsKey('base_version'), isFalse);
     });
 
     test('acknowledged create keeps server baseVersion on newer edit', () {

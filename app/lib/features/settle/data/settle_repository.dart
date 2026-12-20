@@ -104,9 +104,6 @@ class BalancesData {
 
   /// Active plan according to [simplify].
   final List<Transfer> plan;
-
-  /// Whether the group has any non-deleted expense or settlement rows.
-  bool get hasRows => expenseCount > 0 || plan.isNotEmpty;
 }
 
 /// One recorded settlement row with its pending outbox marker.

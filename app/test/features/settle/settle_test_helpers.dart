@@ -16,6 +16,7 @@ import 'package:teilo/core/sync/outbox.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
+import 'package:teilo/design/motion/flash.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/groups/data/group_detail_repository.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
@@ -31,6 +32,7 @@ import '../groups/groups_test_helpers.dart';
 
 export '../groups/groups_test_helpers.dart'
     show
+        TestSnapshotRefresher,
         TestSyncController,
         createGroupDetailContainer,
         groupDetailOverrides,
@@ -124,6 +126,8 @@ Future<RouterHarness> pumpAtLocation(
   required AppDatabase db,
   String location = '/groups/g-eur/settle',
   bool reducedMotion = true,
+  double textScale = 1,
+  bool settleAfterGo = true,
   List<Override> extraOverrides = const <Override>[],
   SyncState syncState = const SyncState(),
 }) async {
@@ -133,11 +137,16 @@ Future<RouterHarness> pumpAtLocation(
     bootState: const BootState.readyAuthenticated(testAuthUser),
     database: db,
     reducedMotion: reducedMotion,
+    textScale: textScale,
     syncState: syncState,
     extraOverrides: extraOverrides,
   );
   harness.router.go(location);
-  await tester.pumpAndSettle();
+  if (settleAfterGo) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   return harness;
 }
 
@@ -149,6 +158,7 @@ Future<void> pumpDialogLauncher(
   required Future<void> Function(BuildContext context) onOpen,
   FakeClock? clock,
   bool reducedMotion = true,
+  double textScale = 1,
   ApiClient? apiClient,
   InvitesRepository? invitesRepository,
   ClipboardWriter? clipboardWriter,
@@ -178,6 +188,7 @@ Future<void> pumpDialogLauncher(
       container: container,
       child: TeiloTestHost(
         reducedMotion: reducedMotion,
+        textScale: textScale,
         child: Builder(
           builder: (context) {
             return Scaffold(
@@ -392,9 +403,11 @@ Widget goldenSettleHost({
       if (balances != null)
         balancesProvider(groupId)
             .overrideWithValue(AsyncValue<BalancesData?>.data(balances)),
-      if (payments != null)
-        paymentsProvider(groupId)
-            .overrideWithValue(AsyncValue<List<PaymentRowData>>.data(payments)),
+      paymentsProvider(groupId).overrideWithValue(
+        AsyncValue<List<PaymentRowData>>.data(
+          payments ?? const <PaymentRowData>[],
+        ),
+      ),
       syncControllerProvider.overrideWith(
         () => TestSyncController(const SyncState()),
       ),
@@ -403,6 +416,23 @@ Widget goldenSettleHost({
     ],
     child: child,
   );
+}
+
+/// Pumps short frames until any [FlashOnChange] widget is highlighted.
+Future<bool> pumpUntilWidgetFlash(
+  WidgetTester tester, {
+  int maxFrames = 100,
+}) async {
+  for (var frame = 0; frame < maxFrames; frame++) {
+    await tester.pump(const Duration(milliseconds: 5));
+    final highlighted = find.byWidgetPredicate(
+      (widget) => widget is FlashOnChange && widget.highlight,
+    );
+    if (highlighted.evaluate().isNotEmpty) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// Localization for golden/direct widgets wanting English strings in tests.

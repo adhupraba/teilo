@@ -2175,7 +2175,7 @@ abstract class AppLocalizations {
   /// Primary dock CTA on Settle up recording every plan payment.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Record all 1 payment} other{Record all {count} payments}}'**
+  /// **'{count, plural, =1{Record 1 payment} other{Record all {count} payments}}'**
   String settleRecordAllCta(int count);
 
   /// Disabled dock CTA on Settle up when the plan is empty.
@@ -2237,6 +2237,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{head}, {amount}'**
   String settleStandAria(String head, String amount);
+
+  /// Placeholder for the payment amount field on custom and edit payment sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'0.00'**
+  String get recordPaymentAmountPlaceholder;
+
+  /// Accessibility label for the payment date field combining label and displayed date.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} {value}'**
+  String recordPaymentDateAria(String label, String value);
 }
 
 class _AppLocalizationsDelegate

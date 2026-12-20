@@ -195,6 +195,7 @@ Future<RouterHarness> pumpTeiloRouter(
   AppDatabase? database,
   SyncState syncState = const SyncState(),
   bool reducedMotion = false,
+  double textScale = 1,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -207,6 +208,10 @@ Future<RouterHarness> pumpTeiloRouter(
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  }
+  if (textScale != 1) {
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   }
   debugDefaultTargetPlatformOverride = platform;
   addTearDown(() {

@@ -242,6 +242,7 @@ class PaymentLane extends StatelessWidget {
       semanticLabel: l10n.settleLaneAria(fromName, toAriaName, amount),
       borderRadius: TeiloBorders.all(TeiloRadii.key),
       pressedScale: TeiloComponentMetrics.pressedScaleTile,
+      minHeight: TeiloSizes.minTouchTarget,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: TeiloSpacing.x5),
         child: Row(

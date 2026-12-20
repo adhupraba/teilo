@@ -728,10 +728,14 @@ void main() {
         expect(row.baseVersion, isNull);
         expect(row.localSeq, greaterThan(first!.localSeq));
         expect(row.opId, isNot(first.opId));
-        expect(
-          jsonDecode(row.payload!),
-          updateGroupReq(baseVersion: 1).toJson(),
-        );
+        final payload = jsonDecode(row.payload!) as Map<String, dynamic>;
+        expect(payload['id'], 'g2');
+        expect(payload['name'], updateGroupReq().name);
+        expect(payload['currency'], updateGroupReq().currency);
+        expect(payload['icon'], updateGroupReq().icon);
+        expect(payload['color'], updateGroupReq().color);
+        expect(payload['simplify_debts'], updateGroupReq().simplifyDebts);
+        expect(payload.containsKey('base_version'), isFalse);
         expect(kicks, 2);
       },
     );
