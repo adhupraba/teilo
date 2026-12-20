@@ -35,17 +35,18 @@ final syncAuthStateProvider = Provider<AuthState>((ref) {
 });
 
 /// Provides the attached [api.ApiClient] for the signed-in session.
-final syncApiClientProvider = Provider<api.ApiClient>((ref) {
-  ref.watch(syncAuthStateProvider);
-  final client = ref.read(authControllerProvider.notifier).apiClient();
-  if (client == null) {
-    throw StateError('API client is not attached.');
-  }
-  return client;
-});
+final Provider<api.ApiClient> syncApiClientProvider =
+    Provider.autoDispose<api.ApiClient>((ref) {
+      ref.watch(syncAuthStateProvider);
+      final client = ref.read(authControllerProvider.notifier).apiClient();
+      if (client == null) {
+        throw StateError('API client is not attached.');
+      }
+      return client;
+    });
 
 /// Provides the signed-in user id required by sync providers.
-final syncUserIdProvider = Provider<String>((ref) {
+final Provider<String> syncUserIdProvider = Provider.autoDispose<String>((ref) {
   final state = ref.watch(syncAuthStateProvider);
   if (state is AuthSignedIn) {
     return state.userId;
@@ -54,51 +55,56 @@ final syncUserIdProvider = Provider<String>((ref) {
 });
 
 /// Provides the SSE cursor connection for the current session.
-final syncSseConnectionProvider = Provider<api.SseConnection>((ref) {
-  final client = ref.watch(syncApiClientProvider);
-  final connection = client.watchSync();
-  ref.onDispose(() {
-    unawaited(connection.dispose());
-  });
-  return connection;
-});
+final Provider<api.SseConnection> syncSseConnectionProvider =
+    Provider.autoDispose<api.SseConnection>((ref) {
+      final client = ref.watch(syncApiClientProvider);
+      final connection = client.watchSync();
+      ref.onDispose(() {
+        unawaited(connection.dispose());
+      });
+      return connection;
+    });
 
 /// Provides the group snapshot loader.
-final snapshotLoaderProvider = Provider<SnapshotLoader>((ref) {
-  return ApiSnapshotLoader(ref.watch(syncApiClientProvider));
-});
+final Provider<SnapshotLoader> snapshotLoaderProvider =
+    Provider.autoDispose<SnapshotLoader>((ref) {
+      return ApiSnapshotLoader(ref.watch(syncApiClientProvider));
+    });
 
 /// Provides the concrete [GroupSnapshotRefresher] implementation.
-final groupSnapshotRefresherProvider = Provider<GroupSnapshotRefresher>((ref) {
-  return ApiGroupSnapshotRefresher(
-    db: ref.watch(appDatabaseProvider),
-    loader: ref.watch(snapshotLoaderProvider),
-    userId: ref.watch(syncUserIdProvider),
-  );
-});
+final Provider<GroupSnapshotRefresher> groupSnapshotRefresherProvider =
+    Provider.autoDispose<GroupSnapshotRefresher>((ref) {
+      return ApiGroupSnapshotRefresher(
+        db: ref.watch(appDatabaseProvider),
+        loader: ref.watch(snapshotLoaderProvider),
+        userId: ref.watch(syncUserIdProvider),
+      );
+    });
 
 /// Provides the bootstrap engine for the signed-in user.
-final bootstrapEngineProvider = Provider<BootstrapEngine>((ref) {
-  return BootstrapEngine(
-    db: ref.watch(appDatabaseProvider),
-    api: ref.watch(syncApiClientProvider),
-    userId: ref.watch(syncUserIdProvider),
-  );
-});
+final Provider<BootstrapEngine> bootstrapEngineProvider =
+    Provider.autoDispose<BootstrapEngine>((ref) {
+      return BootstrapEngine(
+        db: ref.watch(appDatabaseProvider),
+        api: ref.watch(syncApiClientProvider),
+        userId: ref.watch(syncUserIdProvider),
+      );
+    });
 
 /// Provides the pull engine for the signed-in user.
-final pullEngineProvider = Provider<PullEngine>((ref) {
-  return PullEngine(
-    db: ref.watch(appDatabaseProvider),
-    api: ref.watch(syncApiClientProvider),
-    userId: ref.watch(syncUserIdProvider),
-    snapshotLoader: ref.watch(snapshotLoaderProvider),
-    clock: ref.watch(syncClockProvider),
-    onNotice: (event) {
-      ref.read(noticeControllerProvider.notifier).enqueue(event);
-    },
-  );
-});
+final Provider<PullEngine> pullEngineProvider =
+    Provider.autoDispose<PullEngine>((ref) {
+      return PullEngine(
+        db: ref.watch(appDatabaseProvider),
+        api: ref.watch(syncApiClientProvider),
+        userId: ref.watch(syncUserIdProvider),
+        snapshotLoader: ref.watch(snapshotLoaderProvider),
+        clock: ref.watch(syncClockProvider),
+        onNotice: (event) {
+          ref.read(noticeControllerProvider.notifier).enqueue(event);
+        },
+      );
+    });
 
 Future<void> _recoverAuth(Ref ref) async {
   final tokens = ref.read(authControllerProvider.notifier).tokenProvider();
@@ -112,36 +118,42 @@ Future<void> _recoverAuth(Ref ref) async {
 }
 
 /// Provides the push engine wired to notices, auth recovery and snapshots.
-final pushEngineProvider = Provider<PushEngine>((ref) {
-  return PushEngine(
-    db: ref.watch(appDatabaseProvider),
-    api: ref.watch(syncApiClientProvider),
-    userId: ref.watch(syncUserIdProvider),
-    refresher: ref.watch(groupSnapshotRefresherProvider),
-    clock: ref.watch(syncClockProvider),
-    onNotice: (event) {
-      ref.read(noticeControllerProvider.notifier).enqueue(event);
-    },
-    onAuthRequired: () => _recoverAuth(ref),
-  );
-});
+final Provider<PushEngine> pushEngineProvider =
+    Provider.autoDispose<PushEngine>((ref) {
+      return PushEngine(
+        db: ref.watch(appDatabaseProvider),
+        api: ref.watch(syncApiClientProvider),
+        userId: ref.watch(syncUserIdProvider),
+        refresher: ref.watch(groupSnapshotRefresherProvider),
+        clock: ref.watch(syncClockProvider),
+        onNotice: (event) {
+          ref.read(noticeControllerProvider.notifier).enqueue(event);
+        },
+        onAuthRequired: () => _recoverAuth(ref),
+      );
+    });
 
 /// Provides the local-first mutation writer wired to kick the sync controller.
-final mutationWriterProvider = Provider<MutationWriter>((ref) {
-  return MutationWriter(
-    db: ref.watch(appDatabaseProvider),
-    userId: ref.watch(syncUserIdProvider),
-    clock: ref.watch(syncClockProvider),
-    kickSync: () {
-      unawaited(ref.read(syncControllerProvider.notifier).kick());
-    },
-  );
-});
+final Provider<MutationWriter> mutationWriterProvider =
+    Provider.autoDispose<MutationWriter>((ref) {
+      return MutationWriter(
+        db: ref.watch(appDatabaseProvider),
+        userId: ref.watch(syncUserIdProvider),
+        clock: ref.watch(syncClockProvider),
+        kickSync: () {
+          unawaited(ref.read(syncControllerProvider.notifier).kick());
+        },
+      );
+    });
 
 /// Riverpod controller coordinating bootstrap, push, pull, triggers and status.
 class SyncController extends Notifier<SyncState> {
   TeiloClock? _clock;
   ClockTimers? _timers;
+  String? _userId;
+  api.SseConnection? _sseConnection;
+  bool _bootstrapped = false;
+  bool _sseStarted = false;
   // Cancelled in _dispose() before the provider state is discarded.
   // ignore: cancel_subscriptions
   StreamSubscription<bool>? _connectivitySubscription;
@@ -173,9 +185,13 @@ class SyncController extends Notifier<SyncState> {
     _bootstrapInFlight = null;
     _followUpRequested = false;
     _sseConnected = false;
+    _bootstrapped = false;
+    _sseStarted = false;
+    _sseConnection = null;
 
     final auth = ref.watch(syncAuthStateProvider);
     _signedIn = auth is AuthSignedIn;
+    _userId = auth is AuthSignedIn ? auth.userId : null;
     _clock = ref.watch(syncClockProvider);
     _timers = ref.watch(syncTimersProvider);
 
@@ -191,19 +207,38 @@ class SyncController extends Notifier<SyncState> {
 
     if (_signedIn) {
       final sse = ref.watch(syncSseConnectionProvider);
+      _sseConnection = sse;
       _cursorSubscription = sse.cursorEvents.listen((_) {
         unawaited(kick());
       });
       _sseConnectedSubscription = sse.connected.listen(
         handleSseConnectionChanged,
       );
-      unawaited(sse.start().catchError((Object _) {}));
     }
 
+    ref.listen<AuthState>(syncAuthStateProvider, (previous, next) {
+      if (next is! AuthSignedIn) {
+        _handleSessionEnded();
+      }
+    });
     ref.onDispose(_dispose);
     unawaited(_loadInitialMeta());
     _updateFallbackTimer();
     return const SyncState();
+  }
+
+  void _handleSessionEnded() {
+    _signedIn = false;
+    _userId = null;
+    _bootstrapped = false;
+    _followUpRequested = false;
+    _generation++;
+    _cancelResources();
+    _updateState(
+      _generation,
+      status: const SyncStatus.idle(),
+      bootstrapped: false,
+    );
   }
 
   bool _isCurrent(int generation) {
@@ -232,10 +267,34 @@ class SyncController extends Notifier<SyncState> {
     final generation = _generation;
     final localMeta = ref.read(localMetaDaoProvider);
     final rawLastSync = await localMeta.get(LocalMetaKeys.lastSyncAt);
-    final bootstrapped =
-        await localMeta.get(LocalMetaKeys.bootstrapDone) == 'true';
+    final done = await localMeta.get(LocalMetaKeys.bootstrapDone) == 'true';
+    final storedUser = await localMeta.get(LocalMetaKeys.userId);
+    final cursor = await localMeta.get(LocalMetaKeys.cursor);
     if (!_isCurrent(generation)) {
       return;
+    }
+    var matching =
+        _signedIn &&
+        _userId != null &&
+        done &&
+        storedUser == _userId &&
+        cursor != null &&
+        int.tryParse(cursor) != null;
+    if (matching && _bootstrapInFlight == null) {
+      try {
+        await ref.read(pushEngineProvider).recoverFromRestart();
+      } on Object {
+        // Recovery is retried by ensureBootstrapped before drains.
+      }
+      if (!_isCurrent(generation) || !_signedIn) {
+        return;
+      }
+    } else if (matching) {
+      // Wait for the active ensureBootstrapped call to complete recovery.
+      matching = false;
+    }
+    if (matching) {
+      _bootstrapped = true;
     }
     DateTime? lastSyncedAt;
     if (rawLastSync != null && rawLastSync.isNotEmpty) {
@@ -247,8 +306,22 @@ class SyncController extends Notifier<SyncState> {
     _updateState(
       generation,
       lastSyncedAt: lastSyncedAt,
-      bootstrapped: bootstrapped,
+      bootstrapped: _bootstrapped || matching,
     );
+    _startSseIfReady();
+    _updateFallbackTimer();
+  }
+
+  void _startSseIfReady() {
+    if (_disposed ||
+        !_signedIn ||
+        !_bootstrapped ||
+        _sseStarted ||
+        _sseConnection == null) {
+      return;
+    }
+    _sseStarted = true;
+    unawaited(_sseConnection!.start().catchError((Object _) {}));
   }
 
   void _onPendingCount(int count) {
@@ -320,7 +393,12 @@ class SyncController extends Notifier<SyncState> {
   }
 
   void _updateFallbackTimer() {
-    final shouldPoll = !_disposed && _signedIn && _appResumed && !_sseConnected;
+    final shouldPoll =
+        !_disposed &&
+        _signedIn &&
+        _bootstrapped &&
+        _appResumed &&
+        !_sseConnected;
     final current = _fallbackTimer;
     if (!shouldPoll) {
       current?.cancel();
@@ -338,7 +416,11 @@ class SyncController extends Notifier<SyncState> {
     _fallbackTimer = timers.periodic(
       OperationalTimings.syncFallbackInterval,
       () {
-        if (!_disposed && _signedIn && _appResumed && !_sseConnected) {
+        if (!_disposed &&
+            _signedIn &&
+            _bootstrapped &&
+            _appResumed &&
+            !_sseConnected) {
           unawaited(kick());
         }
       },
@@ -347,6 +429,14 @@ class SyncController extends Notifier<SyncState> {
 
   Future<void> _requestRun() {
     if (_disposed || !_signedIn) {
+      return Future<void>.value();
+    }
+    if (!_bootstrapped) {
+      final bootstrap = _bootstrapInFlight;
+      if (bootstrap != null) {
+        _followUpRequested = true;
+        return bootstrap;
+      }
       return Future<void>.value();
     }
     final active = _runInFlight;
@@ -360,6 +450,14 @@ class SyncController extends Notifier<SyncState> {
       if (identical(_runInFlight, future)) {
         _runInFlight = null;
       }
+      if (_followUpRequested &&
+          _isCurrent(generation) &&
+          _signedIn &&
+          _bootstrapped &&
+          !_disposed) {
+        _followUpRequested = false;
+        unawaited(_requestRun());
+      }
     });
     _runInFlight = future;
     return future;
@@ -372,6 +470,7 @@ class SyncController extends Notifier<SyncState> {
     } while (_followUpRequested &&
         _isCurrent(generation) &&
         _signedIn &&
+        _bootstrapped &&
         !_disposed);
   }
 
@@ -479,20 +578,33 @@ class SyncController extends Notifier<SyncState> {
       throw StateError('Cannot bootstrap while signed out.');
     }
     final generation = _generation;
-    await ref.read(bootstrapEngineProvider).ensureBootstrapped();
-    if (!_isCurrent(generation)) {
-      return;
+    try {
+      await ref.read(bootstrapEngineProvider).ensureBootstrapped();
+      if (!_isCurrent(generation) || !_signedIn) {
+        return;
+      }
+      await ref.read(pushEngineProvider).recoverFromRestart();
+      if (!_isCurrent(generation) || !_signedIn) {
+        return;
+      }
+      _bootstrapped = true;
+      _updateState(
+        generation,
+        bootstrapped: true,
+        status: const SyncStatus.idle(),
+      );
+      _startSseIfReady();
+      _updateFallbackTimer();
+      if (_followUpRequested) {
+        _followUpRequested = false;
+        unawaited(_requestRun());
+      }
+    } on Object {
+      if (_isCurrent(generation)) {
+        _followUpRequested = false;
+      }
+      rethrow;
     }
-    await ref.read(pushEngineProvider).recoverFromRestart();
-    if (!_isCurrent(generation)) {
-      return;
-    }
-    _updateState(
-      generation,
-      bootstrapped: true,
-      status: const SyncStatus.idle(),
-    );
-    _updateFallbackTimer();
   }
 
   void _dispose() {
@@ -521,6 +633,11 @@ class SyncController extends Notifier<SyncState> {
     _pendingSubscription = null;
     if (pending != null) {
       unawaited(pending.cancel());
+    }
+    final sseConnection = _sseConnection;
+    _sseConnection = null;
+    if (sseConnection != null) {
+      unawaited(sseConnection.dispose());
     }
     _fallbackTimer?.cancel();
     _fallbackTimer = null;

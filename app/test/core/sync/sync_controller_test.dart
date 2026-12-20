@@ -57,7 +57,7 @@ final class _Harness {
   int get bootstrapCalls =>
       fakeApi.calls.where((call) => call.operation == 'bootstrap').length;
 
-  void build() {
+  Future<void> build({bool bootstrapped = true}) async {
     _container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
@@ -71,6 +71,15 @@ final class _Harness {
       ],
     );
     controller;
+    if (bootstrapped) {
+      fakeApi.enqueueResult(
+        'bootstrap',
+        testBootstrapResponse(cursor: 0, me: testProfile()),
+      );
+      await controller.ensureBootstrapped();
+      fakeApi.calls.clear();
+    }
+    await _flush();
   }
 
   void queuePull({int cursor = 1}) {
@@ -140,12 +149,40 @@ class _GatedPullFakeApi extends FakeApi {
   }
 }
 
+final _testAuthStateProvider = NotifierProvider<_TestAuthNotifier, AuthState>(
+  _TestAuthNotifier.new,
+);
+
+class _TestAuthNotifier extends Notifier<AuthState> {
+  @override
+  AuthState build() => const AuthSignedIn('u1');
+
+  void signOut() {
+    state = const AuthState.signedOut();
+  }
+}
+
+class _GatedBootstrapFakeApi extends FakeApi {
+  final Completer<void> started = Completer<void>();
+  final Completer<void> release = Completer<void>();
+
+  @override
+  Future<api.BootstrapResponse> bootstrap() async {
+    if (!started.isCompleted) {
+      started.complete();
+    }
+    await release.future;
+    final result = await super.bootstrap();
+    return result;
+  }
+}
+
 void main() {
   group('SyncController triggers', () {
     test('kick triggers a sync run', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       h.queuePull();
 
       await h.controller.kick();
@@ -156,7 +193,7 @@ void main() {
     test('connectivity regained triggers a sync run', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       h.connectivity.emitOffline();
       await _flush();
       h.queuePull();
@@ -170,7 +207,7 @@ void main() {
     test('app resume triggers a sync run', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       h.queuePull();
 
       h.controller.handleAppLifecycleState(AppLifecycleState.resumed);
@@ -182,7 +219,7 @@ void main() {
     test('FCM data sync message triggers a sync run', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       h.queuePull();
 
       h.controller.handleFcmData(const <String, Object?>{'type': 'sync'});
@@ -194,7 +231,7 @@ void main() {
     test('non-sync FCM data does not trigger', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
 
       h.controller.handleFcmData(const <String, Object?>{'type': 'unrelated'});
       await _flush();
@@ -205,7 +242,7 @@ void main() {
     test('SSE cursor event triggers a sync run', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       h.queuePull();
 
       h.sse.emitCursor(9);
@@ -217,7 +254,7 @@ void main() {
     test('manual syncNow triggers a sync run', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       h.queuePull();
 
       await h.controller.syncNow();
@@ -234,7 +271,7 @@ void main() {
         final gated = _GatedPullFakeApi();
         final h = _Harness(fakeApi: gated);
         addTearDown(h.close);
-        h.build();
+        await h.build();
         h.queuePull();
         h.queuePull();
 
@@ -258,13 +295,49 @@ void main() {
         expect(h.state.status, const SyncStatus.idle());
       },
     );
+
+    test(
+      'trigger in completion microtask starts exactly one follow-up run',
+      () async {
+        final h = _Harness();
+        addTearDown(h.close);
+        await h.build();
+        h.queuePull();
+        h.queuePull();
+        var scheduled = false;
+        final subscription = h.container.listen(syncControllerProvider, (
+          previous,
+          next,
+        ) {
+          if (!scheduled &&
+              next.status == const SyncStatus.idle() &&
+              next.lastSyncedAt != null &&
+              previous?.lastSyncedAt != next.lastSyncedAt) {
+            scheduled = true;
+            scheduleMicrotask(() {
+              scheduleMicrotask(() {
+                scheduleMicrotask(() {
+                  unawaited(h.controller.kick());
+                });
+              });
+            });
+          }
+        });
+        addTearDown(subscription.close);
+
+        await h.controller.kick();
+        await _waitFor(() => h.pullCalls == 2);
+
+        expect(h.pullCalls, 2);
+      },
+    );
   });
 
   group('SyncController fallback polling', () {
     test('disconnected foreground polls 2 times in 65 seconds', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       h.queuePull();
       h.queuePull();
 
@@ -278,7 +351,7 @@ void main() {
       final sse = FakeSseConnection(connectOnStart: true);
       final h = _Harness(sse: sse);
       addTearDown(h.close);
-      h.build();
+      await h.build();
       await _flush();
       expect(sse.isConnected, isTrue);
 
@@ -292,7 +365,7 @@ void main() {
     test('background cancels fallback polling', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       expect(h.clock.timers.activeTimerCount, greaterThan(0));
 
       h.controller.handleAppLifecycleState(AppLifecycleState.paused);
@@ -307,7 +380,7 @@ void main() {
     test('SSE connect cancels timer and disconnect reschedules it', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       expect(h.clock.timers.activeTimerCount, greaterThan(0));
 
       h.sse.emitConnected(true);
@@ -325,7 +398,7 @@ void main() {
     test('dispose cancels fallback timer', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       expect(h.clock.timers.activeTimerCount, greaterThan(0));
 
       h.disposeContainer();
@@ -339,8 +412,7 @@ void main() {
     test('starts idle with zero pending and no last synced time', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
-      await _flush();
+      await h.build(bootstrapped: false);
 
       expect(h.state.status, const SyncStatus.idle());
       expect(h.state.pendingCount, 0);
@@ -351,7 +423,7 @@ void main() {
     test('offline connectivity sets offline status without pulling', () async {
       final h = _Harness(initialOnline: false);
       addTearDown(h.close);
-      h.build();
+      await h.build();
 
       await h.controller.syncNow();
 
@@ -364,7 +436,7 @@ void main() {
       () async {
         final h = _Harness();
         addTearDown(h.close);
-        h.build();
+        await h.build();
         h.fakeApi.enqueueError('pullSync', const api.NetworkFailure());
 
         await h.controller.syncNow();
@@ -385,7 +457,7 @@ void main() {
       () async {
         final h = _Harness();
         addTearDown(h.close);
-        h.build();
+        await h.build();
         h.fakeApi.enqueueError(
           'pullSync',
           const api.ServerFailure(statusCode: 503),
@@ -408,7 +480,7 @@ void main() {
       () async {
         final h = _Harness();
         addTearDown(h.close);
-        h.build();
+        await h.build();
         await seedOutboxRow(
           h.db,
           scopeKey: 'group:g1',
@@ -446,7 +518,7 @@ void main() {
     test('pending count updates reactively from the outbox watcher', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       await _flush();
 
       await seedOutboxRow(
@@ -466,7 +538,7 @@ void main() {
     test('last synced is persisted to local_meta', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       clockAdvance(h.clock, const Duration(seconds: 5));
       h.queuePull();
 
@@ -485,7 +557,7 @@ void main() {
       () async {
         final h = _Harness();
         addTearDown(h.close);
-        h.build();
+        await h.build(bootstrapped: false);
         h.fakeApi.enqueueResult(
           'bootstrap',
           testBootstrapResponse(cursor: 12, me: testProfile()),
@@ -530,7 +602,7 @@ void main() {
       () async {
         final h = _Harness();
         addTearDown(h.close);
-        h.build();
+        await h.build(bootstrapped: false);
         h.fakeApi.enqueueError('bootstrap', const api.NetworkFailure());
 
         await expectLater(
@@ -546,10 +618,85 @@ void main() {
       },
     );
 
+    test(
+      'gated bootstrap blocks triggers, fallback, SSE and push until done',
+      () async {
+        final gated = _GatedBootstrapFakeApi();
+        final h = _Harness(fakeApi: gated);
+        addTearDown(h.close);
+        await h.build(bootstrapped: false);
+        await seedOutboxRow(
+          h.db,
+          scopeKey: 'group:g1',
+          entityType: 'group',
+          entityId: 'g1',
+          op: 'update',
+          groupId: 'g1',
+          baseVersion: 1,
+        );
+        gated.enqueueResult(
+          'bootstrap',
+          testBootstrapResponse(cursor: 0, me: testProfile()),
+        );
+        final ensure = h.controller.ensureBootstrapped();
+        await gated.started.future;
+        h.queuePull();
+
+        h.clock.advance(const Duration(seconds: 65));
+        h.connectivity.emitOnline();
+        h.controller.handleAppLifecycleState(AppLifecycleState.resumed);
+        h.controller.handleFcmData(const <String, Object?>{'type': 'sync'});
+        h.sse.emitCursor(5);
+        await _flush();
+
+        expect(h.state.bootstrapped, isFalse);
+        expect(h.pullCalls, 0);
+        expect(
+          h.fakeApi.calls.where((call) => call.operation != 'bootstrap'),
+          isEmpty,
+        );
+        expect(h.clock.timers.activeTimerCount, 0);
+        expect(h.sse.started, isFalse);
+
+        gated.release.complete();
+        await ensure;
+        await _waitFor(() => h.pullCalls == 1);
+
+        expect(h.state.bootstrapped, isTrue);
+        expect(h.sse.started, isTrue);
+        expect(h.clock.timers.activeTimerCount, greaterThan(0));
+      },
+    );
+
+    test(
+      'failed bootstrap rejects later triggers until bootstrap succeeds',
+      () async {
+        final h = _Harness();
+        addTearDown(h.close);
+        await h.build(bootstrapped: false);
+        h.fakeApi.enqueueError('bootstrap', const api.NetworkFailure());
+
+        await expectLater(
+          h.controller.ensureBootstrapped(),
+          throwsA(isA<api.NetworkFailure>()),
+        );
+        h.queuePull();
+        h.connectivity.emitOnline();
+        h.controller.handleAppLifecycleState(AppLifecycleState.resumed);
+        h.controller.handleFcmData(const <String, Object?>{'type': 'sync'});
+        h.sse.emitCursor(3);
+        await _flush();
+
+        expect(h.pullCalls, 0);
+        expect(h.state.bootstrapped, isFalse);
+        expect(h.clock.timers.activeTimerCount, 0);
+      },
+    );
+
     test('drains resync_group_ids and clears each successful id', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       await h.db.localMetaDao.set(LocalMetaKeys.resyncGroupIds, '["g1","g2"]');
       h.queuePull();
 
@@ -563,7 +710,7 @@ void main() {
     test('keeps failed resync id queued for next sync', () async {
       final h = _Harness();
       addTearDown(h.close);
-      h.build();
+      await h.build();
       await h.db.localMetaDao.set(LocalMetaKeys.resyncGroupIds, '["g1"]');
       h.refresher.failures.add(const api.NetworkFailure());
       h.queuePull();
@@ -581,7 +728,7 @@ void main() {
       final gated = _GatedPullFakeApi();
       final h = _Harness(fakeApi: gated);
       addTearDown(h.close);
-      h.build();
+      await h.build();
       h.queuePull();
 
       final run = h.controller.kick();
@@ -593,6 +740,56 @@ void main() {
 
       expect(gated.pullCalls, 1);
     });
+
+    test(
+      'signing out disposes the production SSE connection and timers',
+      () async {
+        final db = openTestDatabase();
+        final clock = FakeClock(initialTime: testNow);
+        final connectivity = FakeConnectivity();
+        final fakeApi = FakeApi();
+        addTearDown(() async {
+          await db.close();
+          await connectivity.dispose();
+        });
+        await db.localMetaDao.set(LocalMetaKeys.bootstrapDone, 'true');
+        await db.localMetaDao.set(LocalMetaKeys.userId, 'u1');
+        await db.localMetaDao.set(LocalMetaKeys.cursor, '0');
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            syncClockProvider.overrideWithValue(clock),
+            syncTimersProvider.overrideWithValue(clock.timers),
+            connectivityGatewayProvider.overrideWithValue(connectivity),
+            syncAuthStateProvider.overrideWith(
+              (ref) => ref.watch(_testAuthStateProvider),
+            ),
+            syncApiClientProvider.overrideWithValue(fakeApi),
+            groupSnapshotRefresherProvider.overrideWithValue(
+              FakeGroupSnapshotRefresher(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final syncSub = container.listen(
+          syncControllerProvider,
+          (previous, next) {},
+          fireImmediately: true,
+        );
+        addTearDown(syncSub.close);
+        await _waitFor(() => fakeApi.sseConnection.started);
+        expect(fakeApi.sseConnection.started, isTrue);
+        expect(fakeApi.sseConnection.disposed, isFalse);
+        expect(clock.timers.activeTimerCount, greaterThan(0));
+
+        container.read(_testAuthStateProvider.notifier).signOut();
+        await _flush();
+
+        expect(fakeApi.sseConnection.disposed, isTrue);
+        expect(clock.timers.activeTimerCount, 0);
+        expect(container.read(syncControllerProvider).bootstrapped, isFalse);
+      },
+    );
 
     test('container disposes the production SSE connection provider', () async {
       final db = openTestDatabase();
