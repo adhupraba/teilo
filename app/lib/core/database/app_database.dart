@@ -93,6 +93,37 @@ class AppDatabase extends _$AppDatabase {
     return transaction(() => action(this));
   }
 
+  /// Deletes all user-scoped rows and outbox entries for sign-out or server
+  /// change while preserving device metadata and cached server configuration.
+  ///
+  /// Preserved `local_meta` keys are [LocalMetaKeys.serverUrl],
+  /// [LocalMetaKeys.installationId], [LocalMetaKeys.cachedConfigServerUrl] and
+  /// [LocalMetaKeys.pushPromptRequested]; `cached_config` is also preserved.
+  Future<void> wipeUserData() {
+    return transaction(() async {
+      await delete(outbox).go();
+      await delete(activities).go();
+      await delete(comments).go();
+      await delete(settlements).go();
+      await delete(expenseSplits).go();
+      await delete(expensePayers).go();
+      await delete(expenses).go();
+      await delete(groupMembers).go();
+      await delete(groups).go();
+      await delete(profiles).go();
+      await (delete(
+        localMeta,
+      )..where((row) => row.key.isNotIn(_preservedLocalMetaKeys))).go();
+    });
+  }
+
+  static const List<String> _preservedLocalMetaKeys = <String>[
+    LocalMetaKeys.serverUrl,
+    LocalMetaKeys.installationId,
+    LocalMetaKeys.cachedConfigServerUrl,
+    LocalMetaKeys.pushPromptRequested,
+  ];
+
   /// Watches active (non-deleted) groups.
   Stream<List<Group>> watchGroups() => groupsDao.watchActiveGroups();
 

@@ -1,0 +1,316 @@
+import 'package:flutter/foundation.dart';
+import 'package:teilo/core/api/token_provider.dart';
+import 'package:teilo/core/config/cached_config.dart';
+
+/// Signed-in session returned by an [AuthGateway].
+@immutable
+class AuthSession {
+  /// Creates an auth session.
+  const new({
+    required this.userId,
+    required this.accessToken,
+    this.refreshToken,
+    this.email,
+  });
+
+  /// Stable user id.
+  final String userId;
+
+  /// Bearer access token for API requests.
+  final String accessToken;
+
+  /// Refresh token, when the provider issued one.
+  final String? refreshToken;
+
+  /// Account email, when available.
+  final String? email;
+
+  @override
+  bool operator ==(Object other) {
+    return other is AuthSession &&
+        other.userId == userId &&
+        other.accessToken == accessToken &&
+        other.refreshToken == refreshToken &&
+        other.email == email;
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, accessToken, refreshToken, email);
+
+  @override
+  String toString() {
+    return 'AuthSession(userId: $userId, accessToken: <redacted>, '
+        'refreshToken: <redacted>, email: <redacted>)';
+  }
+}
+
+/// Signed-in user identity used by boot and router guards.
+@immutable
+class AuthUser {
+  /// Creates an auth user.
+  const new({required this.userId, required this.displayName, this.email});
+
+  /// Builds an auth user from an [AuthSession] when profile data is not yet
+  /// available.
+  factory fromSession(AuthSession session) {
+    return AuthUser(
+      userId: session.userId,
+      email: session.email,
+      displayName: _displayNameFallback(session.email),
+    );
+  }
+
+  /// Stable user id.
+  final String userId;
+
+  /// Account email, when available.
+  final String? email;
+
+  /// Display name shown before profile bootstrap completes.
+  final String displayName;
+
+  @override
+  bool operator ==(Object other) {
+    return other is AuthUser &&
+        other.userId == userId &&
+        other.email == email &&
+        other.displayName == displayName;
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, email, displayName);
+
+  @override
+  String toString() {
+    return 'AuthUser(userId: $userId, email: <redacted>, '
+        'displayName: <redacted>)';
+  }
+}
+
+String _displayNameFallback(String? email) {
+  if (email == null || email.isEmpty) {
+    return '';
+  }
+  final at = email.indexOf('@');
+  return at > 0 ? email.substring(0, at) : email;
+}
+
+/// Outcome of [AuthGateway.signUp].
+@immutable
+class SignUpResult {
+  /// Creates a sign-up result.
+  const new({required this.requiresEmailConfirmation});
+
+  /// Whether the server requires email confirmation before a session exists.
+  final bool requiresEmailConfirmation;
+
+  @override
+  bool operator ==(Object other) {
+    return other is SignUpResult &&
+        other.requiresEmailConfirmation == requiresEmailConfirmation;
+  }
+
+  @override
+  int get hashCode => requiresEmailConfirmation.hashCode;
+}
+
+/// Stable auth error codes safe to map to UI copy without leaking details.
+enum AuthErrorCode {
+  /// Invalid email or password.
+  invalidCredentials,
+
+  /// Account email has not been confirmed yet.
+  emailNotConfirmed,
+
+  /// An account with this email already exists.
+  emailInUse,
+
+  /// Password does not meet the server policy.
+  weakPassword,
+
+  /// Too many auth requests.
+  rateLimited,
+
+  /// The user dismissed an interactive sign-in flow.
+  cancelled,
+
+  /// Network or server transport failure.
+  network,
+
+  /// Unrecognised auth failure.
+  unknown,
+}
+
+/// Safe error surfaced by [AuthGateway] implementations.
+///
+/// Messages and string representations never contain emails, passwords, tokens
+/// or raw provider error text.
+class AuthGatewayException implements Exception {
+  /// Creates an auth gateway error for [code].
+  const new({required this.code});
+
+  /// Creates an auth gateway error from a stable [code].
+  const new fromCode(this.code);
+
+  /// Stable machine-readable error code.
+  final AuthErrorCode code;
+
+  /// Stable localisation key derived from [code].
+  String get messageKey => 'auth.${code.name}';
+
+  @override
+  String toString() => 'AuthGatewayException(${code.name}, $messageKey)';
+}
+
+/// Identity gateway used by boot, auth screens and the sync token provider.
+abstract interface class AuthGateway {
+  /// Emits every session change; `null` means signed out.
+  Stream<AuthSession?> authStateChanges();
+
+  /// Restores a persisted session without user interaction.
+  Future<AuthSession?> restoreSession();
+
+  /// Refreshes the current session once, returning `null` on failure.
+  Future<AuthSession?> refreshSession();
+
+  /// Signs in with email and password.
+  Future<void> signInWithPassword(String email, String password);
+
+  /// Creates an account and reports whether email confirmation is required.
+  Future<SignUpResult> signUp(
+    String email,
+    String password,
+    String displayName,
+  );
+
+  /// Resends the sign-up confirmation email.
+  Future<void> resendVerificationEmail(String email);
+
+  /// Starts Google ID-token sign-in.
+  Future<void> signInWithGoogle();
+
+  /// Starts Apple ID-token sign-in.
+  Future<void> signInWithApple();
+
+  /// Sends a password reset email.
+  Future<void> sendPasswordReset(String email);
+
+  /// Updates the signed-in user's password.
+  Future<void> updatePassword(String newPassword);
+
+  /// Signs out and clears the persisted session.
+  Future<void> signOut();
+
+  /// Releases the underlying client and subscriptions.
+  Future<void> dispose();
+}
+
+/// Creates a fresh [AuthGateway] for the selected server configuration.
+abstract interface class AuthGatewayFactory {
+  /// Creates a gateway for [config], disposing any previously created gateway.
+  Future<AuthGateway> create(ServerConfig config);
+}
+
+/// Apple identity token and its nonce for Supabase ID-token sign-in.
+class AppleIdToken {
+  /// Creates an Apple identity token result.
+  const new({required this.idToken, this.nonce});
+
+  /// Apple identity token (JWT).
+  final String idToken;
+
+  /// Raw nonce embedded in the token request, when used.
+  final String? nonce;
+}
+
+/// Injectable adapter for native Google and Apple sign-in SDKs.
+abstract interface class SocialSignIn {
+  /// Obtains a Google ID token, or `null` when cancelled.
+  Future<String?> googleIdToken();
+
+  /// Obtains an Apple identity token and nonce, or `null` when cancelled.
+  Future<AppleIdToken?> appleIdToken();
+}
+
+/// [TokenProvider] backed by an [AuthGateway] session.
+///
+/// Refreshes at most once through [AuthGateway.refreshSession] and exposes an
+/// idempotent [onSignOut] callback compatible with `DioClient`/`AuthInterceptor`.
+class GatewayTokenProvider implements TokenProvider {
+  /// Creates a token provider for the gateway and the current session.
+  new({required this._gateway, this.currentSession, this._onSignOut});
+
+  final AuthGateway _gateway;
+  final Future<void> Function()? _onSignOut;
+
+  /// The cached session used for access tokens.
+  AuthSession? currentSession;
+
+  Future<bool>? _refreshInFlight;
+  Future<void>? _signOutInFlight;
+
+  /// Callback for `DioClient.onSignOut` after a failed refresh or second 401.
+  Future<void> Function() get onSignOut => notifySignOut;
+
+  @override
+  Future<String?> accessToken() async => currentSession?.accessToken;
+
+  @override
+  Future<bool> refreshSession() {
+    final existing = _refreshInFlight;
+    if (existing != null) {
+      return existing;
+    }
+    late final Future<bool> future;
+    future = _performRefresh().whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
+    _refreshInFlight = future;
+    return future;
+  }
+
+  /// Clears the cached token and invokes the sign-out callback at most once
+  /// for concurrent calls.
+  Future<void> notifySignOut() {
+    currentSession = null;
+    final callback = _onSignOut;
+    if (callback == null) {
+      return Future<void>.value();
+    }
+    final existing = _signOutInFlight;
+    if (existing != null) {
+      return existing;
+    }
+    late final Future<void> future;
+    future = _invokeSignOut(callback).whenComplete(() {
+      if (identical(_signOutInFlight, future)) {
+        _signOutInFlight = null;
+      }
+    });
+    _signOutInFlight = future;
+    return future;
+  }
+
+  Future<bool> _performRefresh() async {
+    try {
+      final refreshed = await _gateway.refreshSession();
+      if (refreshed == null) {
+        return false;
+      }
+      currentSession = refreshed;
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> _invokeSignOut(Future<void> Function() callback) async {
+    try {
+      await callback();
+    } on Object {
+      // Sign-out notification must not mask the auth failure.
+    }
+  }
+}

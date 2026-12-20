@@ -19,6 +19,7 @@ class AuthInterceptor extends Interceptor {
   static const String _retriedKey = 'teilo.auth.retried';
 
   Future<bool>? _refreshInFlight;
+  Future<void>? _signOutInFlight;
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
@@ -121,11 +122,26 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
-  Future<void> _notifySignOut() async {
+  Future<void> _notifySignOut() {
     final callback = _onSignOut;
     if (callback == null) {
-      return;
+      return Future<void>.value();
     }
+    final existing = _signOutInFlight;
+    if (existing != null) {
+      return existing;
+    }
+    late final Future<void> future;
+    future = _performSignOut(callback).whenComplete(() {
+      if (identical(_signOutInFlight, future)) {
+        _signOutInFlight = null;
+      }
+    });
+    _signOutInFlight = future;
+    return future;
+  }
+
+  Future<void> _performSignOut(Future<void> Function() callback) async {
     try {
       await callback();
     } on Object {

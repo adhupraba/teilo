@@ -35,6 +35,9 @@ abstract final class LocalMetaKeys {
 
   /// JSON array of group ids awaiting snapshot resync.
   static const String resyncGroupIds = 'resync_group_ids';
+
+  /// Normalized server URL that owns the cached `/v1/config` row.
+  static const String cachedConfigServerUrl = 'cached_config_server_url';
 }
 
 /// Allowed outbox operation values.
