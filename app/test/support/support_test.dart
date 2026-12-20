@@ -1,13 +1,15 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:teilo/core/time/time.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 import 'fake_clock.dart';
-import 'fake_timers.dart';
 import 'fixtures.dart';
 import 'golden.dart';
 import 'pump.dart';
@@ -82,6 +84,15 @@ void main() {
         () => clock.advance(const Duration(microseconds: -1)),
         throwsArgumentError,
       );
+    });
+
+    test('implements the production time interfaces', () {
+      final clock = FakeClock();
+      expect(clock, isA<TeiloClock>());
+      expect(clock.timers, isA<ClockTimers>());
+      final timer = clock.timers.schedule(const Duration(seconds: 1), () {});
+      expect(timer, isA<ClockTimer>());
+      timer.cancel();
     });
   });
 
@@ -330,6 +341,7 @@ void main() {
     test('disables Ahem blocked-text goldens and uses the dark theme', () {
       expect(teiloAlchemistConfig.platformGoldensConfig.enabled, isTrue);
       expect(teiloAlchemistConfig.platformGoldensConfig.obscureText, isFalse);
+      expect(teiloAlchemistConfig.platformGoldensConfig.renderShadows, isTrue);
       expect(teiloAlchemistConfig.ciGoldensConfig.obscureText, isFalse);
       expect(teiloAlchemistConfig.ciGoldensConfig.enabled, isFalse);
       expect(teiloAlchemistConfig.theme?.brightness, Brightness.dark);
@@ -339,9 +351,21 @@ void main() {
       );
     });
 
-    test('loads the bundled fonts through FontLoader', () async {
-      await ensureTeiloTestFontsLoaded();
-      await ensureTeiloTestFontsLoaded();
+    test('loads every FontManifest family including icon fonts', () async {
+      final loaded = await ensureTeiloTestFontsLoaded();
+      final reloaded = await ensureTeiloTestFontsLoaded();
+
+      expect(
+        loaded,
+        containsAll(<String>[
+          'Archivo',
+          'Inter Tight',
+          'JetBrains Mono',
+          'MaterialIcons',
+          'packages/lucide_icons_flutter/Lucide',
+        ]),
+      );
+      expect(reloaded, loaded);
     });
   });
 
@@ -349,6 +373,9 @@ void main() {
     final comparator = _RecordingGoldenFileComparator();
     late GoldenFileComparator previousComparator;
     final observed = <String, Object?>{};
+    final injectedPhaseValues = <double>{};
+    final selfPhaseValues = <double>{};
+    final selfPhaseActions = <double>{};
 
     setUpAll(() {
       previousComparator = goldenFileComparator;
@@ -372,6 +399,7 @@ void main() {
         observed['brightness'] = theme.brightness;
         observed['title'] = AppLocalizations.of(context)!.appTitle;
         observed['fontFamily'] = theme.textTheme.bodyMedium?.fontFamily;
+        observed['debugDisableShadows'] = debugDisableShadows;
         return const ColoredBox(
           key: Key('golden-probe'),
           color: Color(0xFF000000),
@@ -381,26 +409,76 @@ void main() {
       reducedMotion: true,
       textScale: 1.5,
       platforms: const [TargetPlatform.android],
+      phases: const <double>[0],
     );
 
-    goldenTest('golden_phases_probe', (context) {
-      return goldenPhases(
-        controllerFactory: (vsync) => AnimationController(
-          vsync: vsync,
-          duration: const Duration(milliseconds: 200),
+    goldenTest('golden_blank_probe', (context) {
+      return const ColoredBox(
+        key: Key('golden-blank-probe'),
+        color: Color(0xFFFFFFFF),
+      );
+    }, phases: const <double>[0]);
+
+    goldenTest('golden_icons_probe', (context) {
+      return const ColoredBox(
+        key: Key('golden-icons-probe'),
+        color: Color(0xFFFFFFFF),
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.check, color: Color(0xFF000000), size: 64),
+              Icon(LucideIcons.check, color: Color(0xFF000000), size: 64),
+            ],
+          ),
         ),
-        builder: (context, animation) {
-          observed['lastPhase'] = animation.value;
-          return SizedBox(
-            width: 12 + animation.value * 12,
-            height: 12,
-            child: const ColoredBox(color: Color(0xFFFFFFFF)),
-          );
-        },
+      );
+    }, phases: const <double>[0]);
+
+    goldenTest('golden_phases_probe', (context) {
+      return Center(
+        child: goldenPhases(
+          controllerFactory: (vsync) => AnimationController(
+            vsync: vsync,
+            duration: const Duration(milliseconds: 200),
+          ),
+          builder: (context, animation) {
+            injectedPhaseValues.add(animation.value);
+            return SizedBox(
+              width: 12 + animation.value * 80,
+              height: 12,
+              child: const ColoredBox(color: Color(0xFFFFFFFF)),
+            );
+          },
+        ),
       );
     });
 
-    test('captures configured frames at 2x and preserves MediaQuery', () {
+    goldenTest(
+      'golden_self_animating_probe',
+      (context) {
+        return Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 200),
+            builder: (context, value, child) {
+              selfPhaseValues.add(value);
+              return SizedBox(
+                width: 12 + value * 80,
+                height: 12,
+                child: const ColoredBox(color: Color(0xFFFFFFFF)),
+              );
+            },
+          ),
+        );
+      },
+      phaseDuration: const Duration(milliseconds: 200),
+      phaseAction: (tester, phase) async {
+        selfPhaseActions.add(phase);
+      },
+    );
+
+    test('captures configured frames at 2x with shadows and MediaQuery', () {
       expect(observed['size'], const Size(390, 844));
       expect(observed['dpr'], 2.0);
       expect(observed['textScaler'], 15.0);
@@ -409,6 +487,7 @@ void main() {
       expect(observed['brightness'], Brightness.dark);
       expect(observed['title'], 'Teilo');
       expect(observed['fontFamily'], 'Inter Tight');
+      expect(observed['debugDisableShadows'], isFalse);
 
       final staticGoldens = comparator.captures.keys
           .where((uri) => uri.path.endsWith('golden_probe_android.png'))
@@ -418,7 +497,23 @@ void main() {
       expect(_pngSize(staticBytes), const Size(780, 1688));
     });
 
-    test('captures t=0, t=0.5 and t=1 frames for animated phases', () {
+    test('renders Material and Lucide icon glyphs with loaded fonts', () {
+      final blank = comparator.captures.entries
+          .singleWhere(
+            (entry) => entry.key.path.endsWith('golden_blank_probe_ios.png'),
+          )
+          .value;
+      final icons = comparator.captures.entries
+          .singleWhere(
+            (entry) => entry.key.path.endsWith('golden_icons_probe_ios.png'),
+          )
+          .value;
+
+      expect(_pngSize(icons), const Size(780, 1688));
+      expect(base64Encode(icons), isNot(base64Encode(blank)));
+    });
+
+    test('captures t=0, t=0.5 and t=1 frames for injected animation', () {
       final phaseGoldens = comparator.captures.keys
           .where((uri) => uri.path.contains('golden_phases_probe_ios_t'))
           .toList();
@@ -428,9 +523,41 @@ void main() {
         'golden_phases_probe_ios_t0.5.png',
         'golden_phases_probe_ios_t1.png',
       });
-      expect(observed['lastPhase'], 1.0);
-      final phaseBytes = comparator.captures[phaseGoldens.first]!;
-      expect(_pngSize(phaseBytes), const Size(780, 1688));
+      expect(injectedPhaseValues, containsAll(<double>[0, 0.5, 1]));
+      final fingerprints = phaseGoldens
+          .map((uri) => base64Encode(comparator.captures[uri]!))
+          .toSet();
+      expect(fingerprints, hasLength(3));
+      for (final uri in phaseGoldens) {
+        expect(_pngSize(comparator.captures[uri]!), const Size(780, 1688));
+      }
+    });
+
+    test('scrubs fake time for self-animating widgets and phaseAction', () {
+      final phaseGoldens = comparator.captures.keys
+          .where(
+            (uri) => uri.path.contains('golden_self_animating_probe_ios_t'),
+          )
+          .toList();
+      expect(phaseGoldens, hasLength(3));
+      expect(phaseGoldens.map((uri) => uri.path.split('/').last).toSet(), {
+        'golden_self_animating_probe_ios_t0.png',
+        'golden_self_animating_probe_ios_t0.5.png',
+        'golden_self_animating_probe_ios_t1.png',
+      });
+      final sortedValues = selfPhaseValues.toList()..sort();
+      expect(sortedValues, hasLength(3));
+      expect(sortedValues[0], closeTo(0, 1e-6));
+      expect(sortedValues[1], closeTo(0.5, 1e-6));
+      expect(sortedValues[2], closeTo(1, 1e-6));
+      expect(selfPhaseActions, {0.0, 0.5, 1.0});
+      final fingerprints = phaseGoldens
+          .map((uri) => base64Encode(comparator.captures[uri]!))
+          .toSet();
+      expect(fingerprints, hasLength(3));
+      for (final uri in phaseGoldens) {
+        expect(_pngSize(comparator.captures[uri]!), const Size(780, 1688));
+      }
     });
   });
 

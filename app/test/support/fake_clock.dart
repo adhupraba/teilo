@@ -1,10 +1,6 @@
-import 'fake_timers.dart';
+import 'package:teilo/core/time/clock.dart';
 
-/// Clock abstraction consumed by production code and faked in tests.
-abstract interface class TeiloClock {
-  /// Current time in UTC.
-  DateTime now();
-}
+import 'fake_timers.dart';
 
 /// Deterministic clock whose time advances only through [advance].
 ///

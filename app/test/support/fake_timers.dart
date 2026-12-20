@@ -1,11 +1,4 @@
-/// A handle to a timer scheduled through [FakeClockTimers].
-abstract interface class ClockTimer {
-  /// Whether this timer is still scheduled to fire.
-  bool get isActive;
-
-  /// Cancels this timer; safe to call more than once.
-  void cancel();
-}
+import 'package:teilo/core/time/clock_timer.dart';
 
 /// Deterministic scheduler for one-shot and periodic test timers.
 ///
@@ -15,7 +8,7 @@ abstract interface class ClockTimer {
 /// timers due at the same instant run in registration order. A callback may
 /// schedule new timers, which are picked up by the same advance when due, and
 /// may cancel timers that have not fired yet.
-class FakeClockTimers {
+class FakeClockTimers implements ClockTimers {
   /// Creates a timer scheduler bound to a clock's time source.
   ///
   /// Prefer using `FakeClock.timers` so scheduled timers share the clock's
@@ -34,6 +27,7 @@ class FakeClockTimers {
   ///
   /// Negative delays throw [ArgumentError]. A zero delay fires on the next
   /// advancement, including `advance(Duration.zero)`.
+  @override
   ClockTimer schedule(Duration delay, void Function() callback) {
     if (delay.isNegative) {
       throw ArgumentError.value(delay, 'delay', 'must not be negative');
@@ -45,6 +39,7 @@ class FakeClockTimers {
   ///
   /// [interval] must be positive. Each firing is scheduled relative to the
   /// previous due time so advancing over several intervals fires each tick.
+  @override
   ClockTimer periodic(Duration interval, void Function() callback) {
     if (interval <= Duration.zero) {
       throw ArgumentError.value(interval, 'interval', 'must be positive');

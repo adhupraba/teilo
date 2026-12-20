@@ -25,11 +25,15 @@ class TeiloTestHost extends StatelessWidget {
     this.platform = TargetPlatform.iOS,
     this.textScale = 1,
     this.reducedMotion = false,
+    this.theme,
     super.key,
   });
 
   /// Widget rendered as the app home.
   final Widget child;
+
+  /// Optional theme override; defaults to [teiloTestTheme] for [platform].
+  final ThemeData? theme;
 
   /// Target platform applied through the theme.
   final TargetPlatform platform;
@@ -46,7 +50,9 @@ class TeiloTestHost extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
-      theme: teiloTestTheme(platform: platform),
+      theme: (theme ?? teiloTestTheme(platform: platform)).copyWith(
+        platform: platform,
+      ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: const <Locale>[Locale('en')],
       locale: const Locale('en'),
