@@ -1,0 +1,139 @@
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:teilo/design/components/components.dart';
+import 'package:teilo/design/tokens/tokens.dart';
+import 'package:teilo/l10n/generated/app_localizations.dart';
+
+/// Persistent tab shell with platform navigation chrome.
+///
+/// Shows the iOS Liquid Glass capsule on iOS and the Android Kern bar on
+/// Android only on the four branch roots. Pushed routes inside a branch hide
+/// the bar. Root scroll notifications condense (iOS) or hide (Android) the bar
+/// and the visual state resets whenever the active branch changes.
+class AppShell extends StatefulWidget {
+  /// Creates the shell around [navigationShell].
+  const new({super.key, required this.navigationShell});
+
+  /// The stateful branch navigation shell managed by go_router.
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  static const Set<String> _rootPaths = <String>{
+    '/groups',
+    '/friends',
+    '/activity',
+    '/account',
+  };
+
+  bool _iosCondensed = false;
+  bool _androidHidden = false;
+  double _lastScrollOffset = 0;
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final previousIndex = oldWidget.navigationShell.currentIndex;
+    final nextIndex = widget.navigationShell.currentIndex;
+    if (previousIndex != nextIndex) {
+      _iosCondensed = false;
+      _androidHidden = false;
+      _lastScrollOffset = 0;
+    }
+  }
+
+  bool _handleScroll(ScrollNotification notification, {required bool isIos}) {
+    if (notification.depth != 0 || notification is! ScrollUpdateNotification) {
+      return false;
+    }
+    final pixels = notification.metrics.pixels;
+    final previous = _lastScrollOffset;
+    final delta = pixels - previous;
+    _lastScrollOffset = pixels;
+
+    if (isIos) {
+      var condensed = _iosCondensed;
+      if (pixels <= 0) {
+        condensed = false;
+      } else if (delta > 0 && pixels > TeiloSizes.navCondenseScrollThreshold) {
+        condensed = true;
+      } else if (delta < 0) {
+        condensed = false;
+      }
+      if (condensed != _iosCondensed) {
+        setState(() {
+          _iosCondensed = condensed;
+        });
+      }
+    } else {
+      final hidden = AndroidKernBar.shouldHide(
+        previousOffset: previous,
+        currentOffset: pixels,
+        hidden: _androidHidden,
+      );
+      if (hidden != _androidHidden) {
+        setState(() {
+          _androidHidden = hidden;
+        });
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final platform = Theme.of(context).platform;
+    final isIos = platform == TargetPlatform.iOS;
+    final location =
+        widget.navigationShell.shellRouteContext.routerState.uri.path;
+    final showNav = _rootPaths.contains(location);
+    final tabs = <TeiloNavTab>[
+      TeiloNavTab(icon: LucideIcons.layoutGrid, label: l10n.tabGroups),
+      TeiloNavTab(icon: LucideIcons.users, label: l10n.tabFriends),
+      TeiloNavTab(icon: LucideIcons.activity, label: l10n.tabActivity),
+      TeiloNavTab(icon: LucideIcons.circleUser, label: l10n.tabAccount),
+    ];
+
+    final Widget navigation;
+    if (isIos) {
+      navigation = IosLiquidGlassNav(
+        tabs: tabs,
+        currentIndex: widget.navigationShell.currentIndex,
+        condensed: _iosCondensed,
+        onTap: _handleTabTap,
+      );
+    } else {
+      navigation = AndroidKernBar(
+        tabs: tabs,
+        currentIndex: widget.navigationShell.currentIndex,
+        hidden: _androidHidden,
+        onTap: _handleTabTap,
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: TeiloColors.graphite,
+      body: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          NotificationListener<ScrollNotification>(
+            onNotification: (notification) =>
+                _handleScroll(notification, isIos: isIos),
+            child: widget.navigationShell,
+          ),
+          if (showNav) Positioned.fill(child: navigation),
+        ],
+      ),
+    );
+  }
+
+  void _handleTabTap(int index) {
+    final shell = widget.navigationShell;
+    shell.goBranch(index, initialLocation: index == shell.currentIndex);
+  }
+}

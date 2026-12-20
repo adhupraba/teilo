@@ -156,6 +156,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Increase'**
   String get stepperIncrease;
+
+  /// Navigation tab label and root screen title for the Groups tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get tabGroups;
+
+  /// Navigation tab label and root screen title for the Friends tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends'**
+  String get tabFriends;
+
+  /// Navigation tab label and root screen title for the Activity tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get tabActivity;
+
+  /// Navigation tab label and root screen title for the Account tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get tabAccount;
+
+  /// Supporting lede on the Welcome screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Split expenses with friends, offline-first, in each group’s own currency.'**
+  String get welcomeTagline;
+
+  /// Mono kicker on the Sign in screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back'**
+  String get welcomeBack;
+
+  /// Primary sign-in action and Sign in screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signIn;
+
+  /// Secondary action on Welcome and Sign in leading to Sign up.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account'**
+  String get createAccount;
+
+  /// Heading on the Sign up screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get signUpTitle;
+
+  /// Heading on the Check email screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email'**
+  String get checkEmailTitle;
+
+  /// Heading on the Forgot password screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password'**
+  String get forgotPasswordTitle;
+
+  /// Heading on the Reset password screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get resetPasswordTitle;
+
+  /// Heading on the Server address screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address'**
+  String get serverAddressTitle;
+
+  /// Error strip title shown on Welcome when boot cannot reach the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the server'**
+  String get serverUnreachable;
+
+  /// Supporting copy under the server unreachable error strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection or enter the server address again.'**
+  String get serverUnreachableBody;
+
+  /// Retry button label for failed network or boot operations.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// Temporary placeholder body copy for routes implemented in a later phase.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get placeholderComingSoon;
+
+  /// Placeholder title for the Group detail route.
+  ///
+  /// In en, this message translates to:
+  /// **'Group detail'**
+  String get groupDetailTitle;
+
+  /// Placeholder title for the Expense detail route.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense detail'**
+  String get expenseDetailTitle;
+
+  /// Placeholder title for the Settle up route.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle up'**
+  String get settleUpTitle;
+
+  /// Placeholder title for the Group stats route.
+  ///
+  /// In en, this message translates to:
+  /// **'Group stats'**
+  String get groupStatsTitle;
+
+  /// Placeholder title for the Group settings route.
+  ///
+  /// In en, this message translates to:
+  /// **'Group settings'**
+  String get groupSettingsTitle;
+
+  /// Placeholder title for the Members and invites route.
+  ///
+  /// In en, this message translates to:
+  /// **'Members & invites'**
+  String get membersInvitesTitle;
+
+  /// Placeholder title for the Friend detail route.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend detail'**
+  String get friendDetailTitle;
+
+  /// Placeholder title for the Profile route.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get profileTitle;
+
+  /// Placeholder title for the Notification settings route.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// Placeholder title for the Left groups route.
+  ///
+  /// In en, this message translates to:
+  /// **'Left groups'**
+  String get leftGroupsTitle;
+
+  /// Placeholder title for the About route.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get aboutTitle;
+
+  /// Placeholder title for the Join group preview route.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re invited'**
+  String get joinInvitedTitle;
+
+  /// Generic heading on the invite error route.
+  ///
+  /// In en, this message translates to:
+  /// **'This invite has expired'**
+  String get inviteExpiredTitle;
+
+  /// Placeholder title for the auth callback route.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming your email'**
+  String get authCallbackTitle;
+
+  /// Fallback heading shown when a route cannot be resolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Page not found'**
+  String get pageNotFoundTitle;
+
+  /// Fallback supporting copy for an unresolved route.
+  ///
+  /// In en, this message translates to:
+  /// **'That link doesn\'t lead anywhere in Teilo.'**
+  String get pageNotFoundBody;
 }
 
 class _AppLocalizationsDelegate

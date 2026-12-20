@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/app.dart';
@@ -11,8 +12,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const TeiloApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+      const ProviderScope(
+        child: TeiloApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+        ),
       ),
     );
     await tester.pumpAndSettle();
