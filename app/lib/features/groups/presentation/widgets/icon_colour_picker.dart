@@ -86,6 +86,7 @@ class GroupIconPicker extends StatelessWidget {
     required this.icon,
     required this.monogram,
     required this.onChanged,
+    this.autoLabel,
   });
 
   /// Selected curated icon key, or empty for Auto.
@@ -96,6 +97,9 @@ class GroupIconPicker extends StatelessWidget {
 
   /// Called when an icon option is selected.
   final ValueChanged<String> onChanged;
+
+  /// Optional semantic label override for the monogram/Auto option.
+  final String? autoLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +122,9 @@ class GroupIconPicker extends StatelessWidget {
                             icon: rows[rowIndex][column],
                             monogram: monogram,
                             selected: icon == rows[rowIndex][column],
-                            label: groupIconLabel(l10n, rows[rowIndex][column]),
+                            label: rows[rowIndex][column].isEmpty
+                                ? autoLabel ?? groupIconLabel(l10n, '')
+                                : groupIconLabel(l10n, rows[rowIndex][column]),
                             onTap: () => onChanged(rows[rowIndex][column]),
                           ),
                         )

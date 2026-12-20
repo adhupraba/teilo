@@ -54,6 +54,9 @@ abstract final class TeiloAlphas {
   /// Read-only field opacity.
   static const double readOnly = 0.72;
 
+  /// Disabled row opacity (for example blocked danger actions).
+  static const double disabledRow = 0.42;
+
   /// Midpoint opacity for pulsing dots.
   static const double pulseOpacity = 0.5;
 

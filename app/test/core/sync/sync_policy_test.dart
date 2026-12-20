@@ -815,6 +815,7 @@ void main() {
       expect(notice.currentDeleted, isFalse);
       expect(notice.groupId, 'g1');
       expect(notice.entityId, 'e1');
+      expect(notice.problemCode, 'conflict_version');
     });
 
     test('profile conflict and validation restore via getMe', () {
@@ -884,6 +885,7 @@ void main() {
       expect(notice.entityType, 'settlement');
       expect(notice.groupId, 'g1');
       expect(notice.entityId, 's1');
+      expect(notice.problemCode, 'validation_error');
     });
 
     test('forbidden drops row and restores group only when group scoped', () {

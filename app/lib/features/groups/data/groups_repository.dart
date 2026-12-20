@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:ui' show Locale;
 
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show StreamProviderFamily;
 import 'package:intl/intl.dart';
 import 'package:teilo/core/api/models/models.dart'
     show CreateGroupRequest, UpdateGroupRequest;
@@ -18,6 +20,8 @@ import 'package:teilo/core/money/money_formatter.dart';
 import 'package:teilo/core/sync/mutation_writer.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/time/clock.dart';
+import 'package:teilo/features/groups/data/invites_repository.dart'
+    show InviteLink;
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Loads the bundled ISO 4217 currency fixture shared by group screens.
@@ -38,13 +42,14 @@ final Provider<GroupsRepository> groupsRepositoryProvider =
       final userId = ref.watch(syncUserIdProvider);
       final writer = ref.watch(mutationWriterProvider);
       final clock = ref.watch(groupsClockProvider);
+      final syncController = ref.read(syncControllerProvider.notifier);
       return GroupsRepository(
         db: db,
         userId: userId,
         writer: writer,
         clock: clock,
         kick: () {
-          unawaited(ref.read(syncControllerProvider.notifier).kick());
+          unawaited(syncController.kick());
         },
       );
     });
@@ -191,6 +196,496 @@ class GroupsList {
   /// Whether there are no active groups.
   bool get isEmpty => openGroups.isEmpty && settledGroups.isEmpty;
 }
+
+/// Settings and members read model for one active group.
+@immutable
+class GroupSettingsData {
+  /// Creates a settings and members snapshot for [group].
+  const new({
+    required this.group,
+    required this.currency,
+    required this.currentUserId,
+    required this.members,
+    required this.profiles,
+    required this.ownMembership,
+    required this.ownerUserId,
+    required this.ledger,
+    required this.hasRowsIncludingDeleted,
+    required this.paidMinorByMember,
+    required this.memberIdsWithHistory,
+    required this.activeInvites,
+  });
+
+  /// Underlying group row.
+  final Group group;
+
+  /// Resolved group currency metadata.
+  final Currency currency;
+
+  /// Signed-in viewer user id.
+  final String currentUserId;
+
+  /// Active members sorted viewer first, then join time and id.
+  final List<GroupMember> members;
+
+  /// Cached non-deleted profiles keyed by user id.
+  final Map<String, Profile> profiles;
+
+  /// Signed-in user's membership row, including a left row when present.
+  final GroupMember? ownMembership;
+
+  /// Active owner user id, falling back to the group creator.
+  final String ownerUserId;
+
+  /// Ledger over active members and non-deleted expenses/settlements.
+  final GroupLedger ledger;
+
+  /// Whether any expense or settlement row exists, soft-deleted included.
+  final bool hasRowsIncludingDeleted;
+
+  /// Out-of-pocket paid minor units for each active member.
+  final Map<String, int> paidMinorByMember;
+
+  /// Member ids referenced by non-deleted expenses or settlements.
+  final Set<String> memberIdsWithHistory;
+
+  /// Locally cached active invite links (local URLs plus server metadata).
+  final List<InviteLink> activeInvites;
+
+  /// Whether the signed-in user is an active member.
+  bool get isActiveMember =>
+      ownMembership != null && ownMembership!.leftAt == null;
+
+  /// Whether the group is read-only because the caller left or is absent.
+  bool get left => !isActiveMember;
+
+  /// Signed-in user's active role, or `member` when unavailable.
+  String get role => isActiveMember ? ownMembership!.role : 'member';
+
+  /// Whether the signed-in user owns the group.
+  bool get isOwner => isActiveMember && role == 'owner';
+
+  /// Number of active members.
+  int get activeMemberCount => members.length;
+}
+
+/// One known-person candidate for the Add member sheet.
+@immutable
+class AddMemberCandidate {
+  /// Creates a candidate for [userId].
+  const new({
+    required this.userId,
+    required this.profile,
+    required this.sharedGroupNames,
+  });
+
+  /// Candidate user id.
+  final String userId;
+
+  /// Cached profile, when available.
+  final Profile? profile;
+
+  /// Other active groups shared with the signed-in user, sorted by name.
+  final List<String> sharedGroupNames;
+}
+
+/// Candidate list for adding a known person to [groupId].
+@immutable
+class AddMemberCandidates {
+  /// Creates an add-member candidate list.
+  const new({required this.groupId, required this.candidates});
+
+  /// Target group id.
+  final String groupId;
+
+  /// Candidates eligible to add, sorted by display name then id.
+  final List<AddMemberCandidate> candidates;
+}
+
+/// Read-only watchers backing Group settings, Members & invites and Add member.
+class GroupSettingsRepository {
+  /// Creates a repository over the database for the signed-in user and clock.
+  new({required this._db, required this._userId, required this._clock});
+
+  final AppDatabase _db;
+  final String _userId;
+  final TeiloClock _clock;
+
+  /// Watches the settings/members read model for [groupId].
+  Stream<GroupSettingsData?> watchSettings(
+    String groupId,
+    CurrencyCatalog catalog,
+  ) {
+    return _combineLatest<GroupSettingsData?>(
+      <Stream<Object?>>[
+        _db.groupsDao.watchGroup(groupId),
+        _db.groupMembersDao.watchAllMemberships(groupId),
+        _db.profilesDao.watchProfiles(),
+        (_db.select(
+          _db.expenses,
+        )..where((row) => row.groupId.equals(groupId))).watch(),
+        _watchGroupPayers(groupId),
+        _watchGroupSplits(groupId),
+        (_db.select(
+          _db.settlements,
+        )..where((row) => row.groupId.equals(groupId))).watch(),
+        _db.localInvitesDao.watchForGroup(groupId),
+      ],
+      (values) => _buildSettings(
+        catalog: catalog,
+        group: values[0] as Group?,
+        memberships: values[1]! as List<GroupMember>,
+        profiles: values[2]! as List<Profile>,
+        expenses: values[3]! as List<Expense>,
+        payers: values[4]! as List<ExpensePayer>,
+        splits: values[5]! as List<ExpenseSplit>,
+        settlements: values[6]! as List<Settlement>,
+        invites: values[7]! as List<LocalInvite>,
+      ),
+    );
+  }
+
+  Stream<List<ExpensePayer>> _watchGroupPayers(String groupId) {
+    final query =
+        _db.select(_db.expensePayers).join([
+          innerJoin(
+            _db.expenses,
+            _db.expenses.id.equalsExp(_db.expensePayers.expenseId),
+          ),
+        ])..where(
+          _db.expenses.groupId.equals(groupId) &
+              _db.expenses.deleted.equals(false),
+        );
+    return query.watch().map(
+      (rows) => rows.map((row) => row.readTable(_db.expensePayers)).toList(),
+    );
+  }
+
+  Stream<List<ExpenseSplit>> _watchGroupSplits(String groupId) {
+    final query =
+        _db.select(_db.expenseSplits).join([
+          innerJoin(
+            _db.expenses,
+            _db.expenses.id.equalsExp(_db.expenseSplits.expenseId),
+          ),
+        ])..where(
+          _db.expenses.groupId.equals(groupId) &
+              _db.expenses.deleted.equals(false),
+        );
+    return query.watch().map(
+      (rows) => rows.map((row) => row.readTable(_db.expenseSplits)).toList(),
+    );
+  }
+
+  /// Watches known-person candidates sharing an active group with the caller.
+  Stream<AddMemberCandidates> watchAddMemberCandidates(String groupId) {
+    final candidate = _db.groupMembers.createAlias('candidate_member');
+    final caller = _db.groupMembers.createAlias('caller_member');
+    final targetCaller = _db.groupMembers.createAlias('target_caller_member');
+    final targetCandidate = _db.groupMembers.createAlias(
+      'target_candidate_member',
+    );
+    final query =
+        _db.select(_db.groups).join([
+            innerJoin(candidate, candidate.groupId.equalsExp(_db.groups.id)),
+            leftOuterJoin(
+              _db.profiles,
+              _db.profiles.id.equalsExp(candidate.userId) &
+                  _db.profiles.deleted.equals(false),
+            ),
+          ])
+          ..where(
+            _db.groups.deleted.equals(false) &
+                _db.groups.id.equals(groupId).not() &
+                candidate.leftAt.isNull() &
+                candidate.userId.equals(_userId).not() &
+                existsQuery(
+                  _db.select(caller)..where(
+                    (row) =>
+                        row.groupId.equalsExp(_db.groups.id) &
+                        row.userId.equals(_userId) &
+                        row.leftAt.isNull(),
+                  ),
+                ) &
+                existsQuery(
+                  _db.select(targetCaller)..where(
+                    (row) =>
+                        row.groupId.equals(groupId) &
+                        row.userId.equals(_userId) &
+                        row.leftAt.isNull(),
+                  ),
+                ) &
+                notExistsQuery(
+                  _db.select(targetCandidate)..where(
+                    (row) =>
+                        row.groupId.equals(groupId) &
+                        row.leftAt.isNull() &
+                        row.userId.equalsExp(candidate.userId),
+                  ),
+                ),
+          )
+          ..orderBy([
+            OrderingTerm.asc(_db.groups.name),
+            OrderingTerm.asc(_db.groups.id),
+          ]);
+    return query.watch().map(
+      (rows) => _buildCandidatesFromRows(groupId, rows, candidate),
+    );
+  }
+
+  GroupSettingsData? _buildSettings({
+    required CurrencyCatalog catalog,
+    required Group? group,
+    required List<GroupMember> memberships,
+    required List<Profile> profiles,
+    required List<Expense> expenses,
+    required List<ExpensePayer> payers,
+    required List<ExpenseSplit> splits,
+    required List<Settlement> settlements,
+    required List<LocalInvite> invites,
+  }) {
+    if (group == null) {
+      return null;
+    }
+    final profilesById = <String, Profile>{
+      for (final profile in profiles)
+        if (!profile.deleted) profile.id: profile,
+    };
+    final activeMembers =
+        memberships.where((member) => member.leftAt == null).toList()
+          ..sort((first, second) {
+            if (first.userId == _userId && second.userId != _userId) {
+              return -1;
+            }
+            if (second.userId == _userId && first.userId != _userId) {
+              return 1;
+            }
+            final byJoined = first.joinedAt.compareTo(second.joinedAt);
+            if (byJoined != 0) {
+              return byJoined;
+            }
+            return first.userId.compareTo(second.userId);
+          });
+    GroupMember? ownMembership;
+    for (final membership in memberships) {
+      if (membership.userId == _userId) {
+        ownMembership = membership;
+        break;
+      }
+    }
+    final activeIds = activeMembers.map((member) => member.userId).toList();
+    final activeIdSet = activeIds.toSet();
+    final nonDeletedExpenses = expenses
+        .where((expense) => !expense.deleted)
+        .toList();
+    final expenseIds = nonDeletedExpenses.map((expense) => expense.id).toSet();
+    final nonDeletedSettlements = settlements
+        .where((settlement) => !settlement.deleted)
+        .toList();
+    final filteredPayers = payers
+        .where((payer) => expenseIds.contains(payer.expenseId))
+        .toList();
+    final filteredSplits = splits
+        .where((split) => expenseIds.contains(split.expenseId))
+        .toList();
+
+    final payersByExpense = <String, Map<String, int>>{};
+    for (final payer in filteredPayers) {
+      payersByExpense.putIfAbsent(
+        payer.expenseId,
+        () => <String, int>{},
+      )[payer.userId] = payer.amountMinor;
+    }
+    final splitsByExpense = <String, Map<String, int>>{};
+    for (final split in filteredSplits) {
+      splitsByExpense.putIfAbsent(
+        split.expenseId,
+        () => <String, int>{},
+      )[split.userId] = split.amountMinor;
+    }
+    final ledger = GroupLedger(
+      members: activeIds,
+      expenses: <ExpenseLedgerRow>[
+        for (final expense in nonDeletedExpenses)
+          ExpenseLedgerRow(
+            payers: payersByExpense[expense.id] ?? const <String, int>{},
+            splits: splitsByExpense[expense.id] ?? const <String, int>{},
+          ),
+      ],
+      settlements: <SettlementRow>[
+        for (final settlement in nonDeletedSettlements)
+          SettlementRow(
+            from: settlement.fromUserId,
+            to: settlement.toUserId,
+            amountMinor: settlement.amountMinor,
+          ),
+      ],
+      currentUserId: _userId,
+    );
+
+    final paidMinorByMember = <String, int>{for (final id in activeIds) id: 0};
+    for (final payer in filteredPayers) {
+      if (activeIdSet.contains(payer.userId)) {
+        paidMinorByMember[payer.userId] =
+            (paidMinorByMember[payer.userId] ?? 0) + payer.amountMinor;
+      }
+    }
+    final memberIdsWithHistory = <String>{
+      for (final payer in filteredPayers) payer.userId,
+      for (final split in filteredSplits) split.userId,
+      for (final settlement in nonDeletedSettlements) ...<String>[
+        settlement.fromUserId,
+        settlement.toUserId,
+      ],
+    };
+
+    var ownerUserId = group.createdBy;
+    for (final member in activeMembers) {
+      if (member.role == 'owner') {
+        ownerUserId = member.userId;
+        break;
+      }
+    }
+
+    final now = _clock.now().toUtc();
+    final links = <InviteLink>[];
+    for (final row in invites) {
+      final expiresAt = row.expiresAt.toUtc();
+      if (!row.revoked &&
+          row.maxUses > 0 &&
+          expiresAt.isAfter(now) &&
+          row.uses < row.maxUses) {
+        links.add(
+          InviteLink(
+            id: row.id,
+            groupId: row.groupId,
+            url: row.url,
+            expiresAt: expiresAt,
+            maxUses: row.maxUses,
+            uses: row.uses,
+            createdAt: row.createdAt.toUtc(),
+            revoked: row.revoked,
+          ),
+        );
+      }
+    }
+    links.sort((first, second) {
+      final byCreated = second.createdAt.compareTo(first.createdAt);
+      if (byCreated != 0) {
+        return byCreated;
+      }
+      return second.id.compareTo(first.id);
+    });
+    final currency =
+        catalog.lookup(group.currency) ??
+        Currency(
+          code: group.currency,
+          name: group.currency,
+          symbol: group.currency,
+          exponent: 2,
+        );
+    return GroupSettingsData(
+      group: group,
+      currency: currency,
+      currentUserId: _userId,
+      members: List<GroupMember>.unmodifiable(activeMembers),
+      profiles: Map<String, Profile>.unmodifiable(profilesById),
+      ownMembership: ownMembership,
+      ownerUserId: ownerUserId,
+      ledger: ledger,
+      hasRowsIncludingDeleted: expenses.isNotEmpty || settlements.isNotEmpty,
+      paidMinorByMember: Map<String, int>.unmodifiable(paidMinorByMember),
+      memberIdsWithHistory: Set<String>.unmodifiable(memberIdsWithHistory),
+      activeInvites: List<InviteLink>.unmodifiable(links),
+    );
+  }
+
+  AddMemberCandidates _buildCandidatesFromRows(
+    String groupId,
+    List<TypedResult> rows,
+    $GroupMembersTable candidateTable,
+  ) {
+    final sharedByCandidate = <String, LinkedHashSet<String>>{};
+    final profilesById = <String, Profile>{};
+    for (final row in rows) {
+      final group = row.readTable(_db.groups);
+      final member = row.readTable(candidateTable);
+      final profile = row.readTableOrNull(_db.profiles);
+      sharedByCandidate
+          .putIfAbsent(member.userId, LinkedHashSet<String>.new)
+          .add(group.name);
+      if (profile != null) {
+        profilesById[member.userId] = profile;
+      }
+    }
+    final userIds = sharedByCandidate.keys.toList()
+      ..sort((first, second) {
+        final firstProfile = profilesById[first];
+        final secondProfile = profilesById[second];
+        final firstKey =
+            (firstProfile != null && firstProfile.displayName.isNotEmpty
+                    ? firstProfile.displayName
+                    : first)
+                .toLowerCase();
+        final secondKey =
+            (secondProfile != null && secondProfile.displayName.isNotEmpty
+                    ? secondProfile.displayName
+                    : second)
+                .toLowerCase();
+        final byName = firstKey.compareTo(secondKey);
+        if (byName != 0) {
+          return byName;
+        }
+        return first.compareTo(second);
+      });
+    return AddMemberCandidates(
+      groupId: groupId,
+      candidates: List<AddMemberCandidate>.unmodifiable(<AddMemberCandidate>[
+        for (final userId in userIds)
+          AddMemberCandidate(
+            userId: userId,
+            profile: profilesById[userId],
+            sharedGroupNames: List<String>.unmodifiable(
+              sharedByCandidate[userId]!.toList(),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Provides the group settings and candidate read repository.
+final Provider<GroupSettingsRepository> groupSettingsRepositoryProvider =
+    Provider.autoDispose<GroupSettingsRepository>((ref) {
+      return GroupSettingsRepository(
+        db: ref.watch(appDatabaseProvider),
+        userId: ref.watch(syncUserIdProvider),
+        clock: ref.watch(groupsClockProvider),
+      );
+    });
+
+/// Watches settings and members data for a group id.
+final StreamProviderFamily<GroupSettingsData?, String> groupSettingsProvider =
+    StreamProvider.autoDispose.family<GroupSettingsData?, String>((
+      ref,
+      groupId,
+    ) async* {
+      final repository = ref.watch(groupSettingsRepositoryProvider);
+      final catalog = await ref.watch(currencyCatalogProvider.future);
+      if (!ref.mounted) {
+        return;
+      }
+      yield* repository.watchSettings(groupId, catalog);
+    });
+
+/// Watches known-person candidates for the target group id.
+final StreamProviderFamily<AddMemberCandidates, String>
+addMemberCandidatesProvider = StreamProvider.autoDispose
+    .family<AddMemberCandidates, String>((ref, groupId) {
+      return ref
+          .watch(groupSettingsRepositoryProvider)
+          .watchAddMemberCandidates(groupId);
+    });
 
 /// Local-first repository for group lists and group mutation commands.
 class GroupsRepository {

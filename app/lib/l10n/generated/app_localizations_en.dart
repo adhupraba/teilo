@@ -1711,4 +1711,260 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '$name, paid $amount in $currency, $percent';
   }
+
+  @override
+  String settingsTopbarTitle(String group, String currency) {
+    return '$group · $currency';
+  }
+
+  @override
+  String get settingsOwnerYou => 'You are the owner';
+
+  @override
+  String settingsOwnerName(String name) {
+    return '$name is the owner';
+  }
+
+  @override
+  String get settingsNamePlaceholder => 'Group name';
+
+  @override
+  String get settingsIconLabel => 'Icon';
+
+  @override
+  String get settingsIconHint => 'Curated set or monogram';
+
+  @override
+  String get settingsIconMonogram => 'Monogram';
+
+  @override
+  String get settingsColourLabel => 'Colour';
+
+  @override
+  String settingsCurrencyTitle(String code) {
+    return 'Currency · $code';
+  }
+
+  @override
+  String get settingsCurrencyLockedSub => 'Locked · expenses exist';
+
+  @override
+  String get settingsCurrencyChange => 'Change';
+
+  @override
+  String get settingsCurrencyLockedAria => 'Currency locked';
+
+  @override
+  String get settingsCurrencySheetTitle => 'Change currency';
+
+  @override
+  String get settingsCurrencyNote =>
+      'Currency can only change while the group has no expenses or payments at all, soft-deleted ones included.';
+
+  @override
+  String get settingsMuteTitle => 'Mute notifications';
+
+  @override
+  String get settingsMuteSubtitle => 'Silence push for this group only';
+
+  @override
+  String settingsMembersMeta(int members, int links) {
+    String _temp0 = intl.Intl.pluralLogic(
+      members,
+      locale: localeName,
+      other: '$members members',
+      one: '1 member',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      links,
+      locale: localeName,
+      other: '$links active links',
+      one: '1 active link',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get settingsDangerZone => 'Danger zone';
+
+  @override
+  String get settingsCareful => 'Careful';
+
+  @override
+  String get settingsLeaveTitle => 'Leave group';
+
+  @override
+  String get settingsLeaveEnabledHint =>
+      'History stays readable under Left groups.';
+
+  @override
+  String get settingsLeaveBalanceHint =>
+      'Settle your balance in this group first.';
+
+  @override
+  String get settingsLeaveOnlyMemberHint =>
+      'Delete the group instead — you are the only member.';
+
+  @override
+  String get settingsDeleteTitle => 'Delete group';
+
+  @override
+  String get settingsDeleteEnabledHint => 'Permanently deletes the group.';
+
+  @override
+  String get settingsDeleteNotEmptyHint =>
+      'Only available before the first expense or payment.';
+
+  @override
+  String settingsDeleteOwnerHint(String name) {
+    return '$name is the owner.';
+  }
+
+  @override
+  String get settingsErrorCurrencyLocked =>
+      'Currency can\'t change because expenses or payments exist.';
+
+  @override
+  String get settingsErrorGroupNotEmpty =>
+      'This group still has expenses or payments. It can\'t be deleted.';
+
+  @override
+  String get membersAddKey => 'Add';
+
+  @override
+  String get membersSectionTitle => 'Members';
+
+  @override
+  String membersSectionMeta(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members · roles',
+      one: '1 member · roles',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get membersRoleOwner => 'Owner';
+
+  @override
+  String get membersRoleMember => 'Member';
+
+  @override
+  String get membersRemoveKey => 'Remove';
+
+  @override
+  String get membersNote =>
+      'Any active member can edit any expense. Only the owner can remove a zero-balance member; a member may leave only when their pairwise balance with everyone is zero.';
+
+  @override
+  String get membersInviteLinksTitle => 'Invite links';
+
+  @override
+  String get membersRevocable => 'Revocable';
+
+  @override
+  String get membersNoInvitesTitle => 'No active invite links';
+
+  @override
+  String get membersNoInvitesBody =>
+      'Create a link and share it. Anyone signed in who opens it can join this group until it expires or is revoked.';
+
+  @override
+  String get membersCreateInviteLink => 'Create invite link';
+
+  @override
+  String get membersCreateAnotherInvite => 'Create another invite link';
+
+  @override
+  String get membersRevokeKey => 'Revoke';
+
+  @override
+  String get membersInviteNote =>
+      'Invite links are multi-use (up to 10) and expire after 7 days by default. Tokens are stored only as a hash on the server.';
+
+  @override
+  String get membersInviteRevokedNotice => 'Invite link revoked.';
+
+  @override
+  String get inviteRevokeError =>
+      'Couldn\'t revoke the invite link. Check your connection and try again.';
+
+  @override
+  String membersMemberAddedNotice(String name) {
+    return '$name added to the group.';
+  }
+
+  @override
+  String membersMemberRemovedNotice(String name) {
+    return '$name removed from the group.';
+  }
+
+  @override
+  String get membersErrorMemberLimit =>
+      'This group has reached its member limit.';
+
+  @override
+  String get membersErrorBalanceNotZero =>
+      'Settle this balance in this group first.';
+
+  @override
+  String addMemberTitle(String group) {
+    return 'Add to $group';
+  }
+
+  @override
+  String get addMemberLede =>
+      'Pick someone you already share a group with. No directory search, no email lookup.';
+
+  @override
+  String get addMemberEmptyTitle => 'Nobody new to add';
+
+  @override
+  String addMemberEmptyBody(String group) {
+    return 'Everyone you share a group with is already in $group. Invite someone with a link instead.';
+  }
+
+  @override
+  String get addMemberSharesGroupWithYou => 'Shares a group with you';
+
+  @override
+  String addMemberCandidateAria(String name) {
+    return 'Add $name';
+  }
+
+  @override
+  String get addMemberNote =>
+      'Adding a known person makes them an active member immediately. They can see the group and its history.';
+
+  @override
+  String groupLeftNotice(String group) {
+    return 'You left $group.';
+  }
+
+  @override
+  String groupDeletedNotice(String group) {
+    return 'Deleted $group.';
+  }
+
+  @override
+  String settingsRowAria(String title, String subtitle) {
+    return '$title, $subtitle';
+  }
+
+  @override
+  String membersRemoveAria(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String membersRevokeAria(String meta) {
+    return 'Revoke invite link, $meta';
+  }
+
+  @override
+  String membersPaidAria(String name, String amount, String currency) {
+    return '$name, paid $amount in $currency';
+  }
 }

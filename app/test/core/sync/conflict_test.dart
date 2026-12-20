@@ -42,6 +42,7 @@ void main() {
         currentDeleted: false,
         groupId: 'g1',
         entityId: 'e1',
+        problemCode: 'group_not_empty',
       );
       const second = ConflictNotice(
         entityType: 'expense',
@@ -50,6 +51,7 @@ void main() {
         currentDeleted: false,
         groupId: 'g1',
         entityId: 'e1',
+        problemCode: 'group_not_empty',
       );
       expect(first, second);
       expect(first.hashCode, second.hashCode);
@@ -68,11 +70,25 @@ void main() {
         isFalse,
       );
       expect(first == const ConflictNotice(entityType: 'settlement'), isFalse);
+      expect(
+        first ==
+            const ConflictNotice(
+              entityType: 'expense',
+              actorUserId: 'actor-2',
+              currentVersion: 4,
+              currentDeleted: false,
+              groupId: 'g1',
+              entityId: 'e1',
+              problemCode: 'conflict_version',
+            ),
+        isFalse,
+      );
 
       const validation = ValidationRejectedNotice(
         entityType: 'expense',
         groupId: 'g1',
         entityId: 'e1',
+        problemCode: 'group_currency_locked',
       );
       expect(
         validation,
@@ -80,10 +96,21 @@ void main() {
           entityType: 'expense',
           groupId: 'g1',
           entityId: 'e1',
+          problemCode: 'group_currency_locked',
         ),
       );
       expect(
         validation == const ValidationRejectedNotice(entityType: 'expense'),
+        isFalse,
+      );
+      expect(
+        validation ==
+            const ValidationRejectedNotice(
+              entityType: 'expense',
+              groupId: 'g1',
+              entityId: 'e1',
+              problemCode: 'validation_error',
+            ),
         isFalse,
       );
       expect(validation.hashCode, isA<int>());
@@ -96,9 +123,36 @@ void main() {
         ForbiddenNotice(entityType: 'comment', groupId: 'g1', entityId: 'c1'),
         AlreadyExistsNotice(entityType: 'group', groupId: 'g1'),
         LeftGroupNotice(groupId: 'g1', entityType: 'group', entityId: 'g1'),
+        GroupLeftNotice(groupId: 'g1', groupName: 'Lisbon Weekend'),
+        GroupDeletedNotice(groupId: 'g1', groupName: 'Porto Spring'),
         RefreshFromServerNotice(),
       ];
-      expect(events.map((event) => event.runtimeType).toSet(), hasLength(6));
+      expect(events.map((event) => event.runtimeType).toSet(), hasLength(8));
+      const leftGroup = GroupLeftNotice(groupId: 'g1', groupName: 'Lisbon');
+      expect(
+        leftGroup == const GroupLeftNotice(groupId: 'g1', groupName: 'Lisbon'),
+        isTrue,
+      );
+      expect(
+        leftGroup == const GroupLeftNotice(groupId: 'g2', groupName: 'Lisbon'),
+        isFalse,
+      );
+      expect(leftGroup.hashCode, isA<int>());
+      const deletedGroup = GroupDeletedNotice(
+        groupId: 'g1',
+        groupName: 'Porto',
+      );
+      expect(
+        deletedGroup ==
+            const GroupDeletedNotice(groupId: 'g1', groupName: 'Porto'),
+        isTrue,
+      );
+      expect(
+        deletedGroup ==
+            const GroupDeletedNotice(groupId: 'g1', groupName: 'Other'),
+        isFalse,
+      );
+      expect(deletedGroup.hashCode, isA<int>());
       const forbidden = ForbiddenNotice(entityType: 'comment');
       expect(forbidden, const ForbiddenNotice(entityType: 'comment'));
       expect(

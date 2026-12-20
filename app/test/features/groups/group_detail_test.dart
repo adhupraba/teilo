@@ -566,10 +566,7 @@ void main() {
       await tester.tap(find.byKey(const Key('group-settings')));
       await tester.pumpAndSettle();
       expect(harness.path, '/groups/g-eur/settings');
-      expect(
-        find.byKey(const Key('group-settings-placeholder')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('group-settings-screen')), findsOneWidget);
     });
 
     testWidgets('router reads tab query and payments alias', (tester) async {

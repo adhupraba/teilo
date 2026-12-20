@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teilo/core/api/api.dart' as api;
 import 'package:teilo/core/database/app_database.dart';
@@ -9,6 +10,8 @@ import 'package:teilo/core/sync/conflict.dart';
 import 'package:teilo/core/sync/mutation_writer.dart';
 import 'package:teilo/core/sync/push_engine.dart';
 import 'package:teilo/core/sync/snapshot_loader.dart';
+import 'package:teilo/features/common/presentation/notice_copy.dart';
+import 'package:teilo/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/fake_clock.dart';
@@ -1373,6 +1376,82 @@ void main() {
       expect(notice.entityType, 'settlement');
       expect(notice.groupId, 'g1');
       expect(notice.entityId, 's1');
+      expect(notice.problemCode, 'validation_error');
+    });
+
+    test(
+      'real outbox 422 group_currency_locked preserves code for notice copy',
+      () async {
+        await writer.updateGroup('g1', _updateGroupReq());
+        fakeApi.enqueueError(
+          'updateGroup',
+          _problemFailure(status: 422, code: 'group_currency_locked'),
+        );
+
+        await makeEngine().drain();
+
+        expect(await db.outboxDao.getAll(), isEmpty);
+        expect(refresher.calls, ['g1']);
+        final notice = notices.single;
+        expect(notice, isA<ValidationRejectedNotice>());
+        final validation = notice as ValidationRejectedNotice;
+        expect(validation.problemCode, 'group_currency_locked');
+        expect(validation.entityType, 'group');
+        expect(validation.groupId, 'g1');
+        expect(validation.entityId, 'g1');
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(
+          problemNoticeCopyForEvent(l10n, notice),
+          "Currency can't change because expenses or payments exist.",
+        );
+        expect(notice.toString(), isNot(contains('Failure')));
+      },
+    );
+
+    test('real outbox 409 balance_not_zero and group_not_empty keep codes on '
+        'conflict notices', () async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await writer.removeMember('g1', 'u2');
+      fakeApi.enqueueError(
+        'removeGroupMember',
+        _problemFailure(status: 409, code: 'balance_not_zero'),
+      );
+
+      await makeEngine().drain();
+
+      expect(await db.outboxDao.getAll(), isEmpty);
+      final balanceNotice = notices.single;
+      expect(balanceNotice, isA<ConflictNotice>());
+      final balanceConflict = balanceNotice as ConflictNotice;
+      expect(balanceConflict.problemCode, 'balance_not_zero');
+      expect(balanceConflict.entityType, 'group_member');
+      expect(balanceConflict.groupId, 'g1');
+      expect(balanceConflict.entityId, 'u2');
+      expect(
+        problemNoticeCopyForEvent(l10n, balanceNotice),
+        'Settle this balance in this group first.',
+      );
+
+      notices.clear();
+      await writer.deleteGroup('g1', 2);
+      fakeApi.enqueueError(
+        'deleteGroup',
+        _problemFailure(status: 409, code: 'group_not_empty'),
+      );
+
+      await makeEngine().drain();
+
+      expect(await db.outboxDao.getAll(), isEmpty);
+      final deleteNotice = notices.single;
+      expect(deleteNotice, isA<ConflictNotice>());
+      final deleteConflict = deleteNotice as ConflictNotice;
+      expect(deleteConflict.problemCode, 'group_not_empty');
+      expect(deleteConflict.entityType, 'group');
+      expect(deleteConflict.entityId, 'g1');
+      expect(
+        problemNoticeCopyForEvent(l10n, deleteNotice),
+        "This group still has expenses or payments. It can't be deleted.",
+      );
     });
 
     test(

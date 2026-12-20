@@ -22,6 +22,7 @@ sealed class NoticeEvent {
     bool? currentDeleted,
     String? groupId,
     String? entityId,
+    String? problemCode,
   }) = ConflictNotice;
 
   /// A local edit failed server validation (400/413/422).
@@ -29,6 +30,7 @@ sealed class NoticeEvent {
     required String entityType,
     String? groupId,
     String? entityId,
+    String? problemCode,
   }) = ValidationRejectedNotice;
 
   /// The caller lacks permission for a local edit (403).
@@ -60,6 +62,18 @@ sealed class NoticeEvent {
     String? entityId,
   }) = LeftGroupNotice;
 
+  /// The caller left [groupName] locally and should see a confirmation notice.
+  const factory groupLeft({
+    required String groupId,
+    required String groupName,
+  }) = GroupLeftNotice;
+
+  /// The caller deleted [groupName] locally and should see a confirmation.
+  const factory groupDeleted({
+    required String groupId,
+    required String groupName,
+  }) = GroupDeletedNotice;
+
   /// Local state was replaced from the server after a cursor reset.
   const factory refreshFromServer() = RefreshFromServerNotice;
 
@@ -85,6 +99,7 @@ final class ConflictNotice extends NoticeEvent {
     this.currentDeleted,
     this.groupId,
     this.entityId,
+    this.problemCode,
   });
 
   /// Entity type affected by the rejected edit.
@@ -105,6 +120,10 @@ final class ConflictNotice extends NoticeEvent {
   /// Affected entity id.
   final String? entityId;
 
+  /// Stable server problem code, when provided (for example
+  /// `group_not_empty` or `balance_not_zero`).
+  final String? problemCode;
+
   @override
   bool operator ==(Object other) {
     return other is ConflictNotice &&
@@ -113,7 +132,8 @@ final class ConflictNotice extends NoticeEvent {
         other.currentVersion == currentVersion &&
         other.currentDeleted == currentDeleted &&
         other.groupId == groupId &&
-        other.entityId == entityId;
+        other.entityId == entityId &&
+        other.problemCode == problemCode;
   }
 
   @override
@@ -125,6 +145,7 @@ final class ConflictNotice extends NoticeEvent {
     currentDeleted,
     groupId,
     entityId,
+    problemCode,
   );
 }
 
@@ -132,7 +153,12 @@ final class ConflictNotice extends NoticeEvent {
 @immutable
 final class ValidationRejectedNotice extends NoticeEvent {
   /// Creates a validation-rejected notice.
-  const new({required this.entityType, this.groupId, this.entityId});
+  const new({
+    required this.entityType,
+    this.groupId,
+    this.entityId,
+    this.problemCode,
+  });
 
   /// Entity type affected by the rejected edit.
   final String entityType;
@@ -143,16 +169,22 @@ final class ValidationRejectedNotice extends NoticeEvent {
   /// Affected entity id.
   final String? entityId;
 
+  /// Stable server problem code, when provided (for example
+  /// `group_currency_locked` or `validation_error`).
+  final String? problemCode;
+
   @override
   bool operator ==(Object other) {
     return other is ValidationRejectedNotice &&
         other.entityType == entityType &&
         other.groupId == groupId &&
-        other.entityId == entityId;
+        other.entityId == entityId &&
+        other.problemCode == problemCode;
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, entityType, groupId, entityId);
+  int get hashCode =>
+      Object.hash(runtimeType, entityType, groupId, entityId, problemCode);
 }
 
 /// Permission-denied notice.
@@ -266,6 +298,52 @@ final class LeftGroupNotice extends NoticeEvent {
 
   @override
   int get hashCode => Object.hash(runtimeType, groupId, entityType, entityId);
+}
+
+/// The caller left [groupName] locally.
+@immutable
+final class GroupLeftNotice extends NoticeEvent {
+  /// Creates a local group-left notice.
+  const new({required this.groupId, required this.groupName});
+
+  /// Group identifier.
+  final String groupId;
+
+  /// Group display name for the confirmation notice.
+  final String groupName;
+
+  @override
+  bool operator ==(Object other) {
+    return other is GroupLeftNotice &&
+        other.groupId == groupId &&
+        other.groupName == groupName;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, groupId, groupName);
+}
+
+/// The caller deleted [groupName] locally.
+@immutable
+final class GroupDeletedNotice extends NoticeEvent {
+  /// Creates a local group-deleted notice.
+  const new({required this.groupId, required this.groupName});
+
+  /// Group identifier.
+  final String groupId;
+
+  /// Group display name for the confirmation notice.
+  final String groupName;
+
+  @override
+  bool operator ==(Object other) {
+    return other is GroupDeletedNotice &&
+        other.groupId == groupId &&
+        other.groupName == groupName;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, groupId, groupName);
 }
 
 /// State was refreshed from the server after a cursor reset.

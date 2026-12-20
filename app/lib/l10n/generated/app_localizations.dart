@@ -283,13 +283,13 @@ abstract class AppLocalizations {
   /// **'Group stats'**
   String get groupStatsTitle;
 
-  /// Placeholder title for the Group settings route.
+  /// Group settings screen title and settings key semantic label.
   ///
   /// In en, this message translates to:
   /// **'Group settings'**
   String get groupSettingsTitle;
 
-  /// Placeholder title for the Members and invites route.
+  /// Members and invites screen title and row label.
   ///
   /// In en, this message translates to:
   /// **'Members & invites'**
@@ -2829,6 +2829,384 @@ abstract class AppLocalizations {
     String currency,
     String percent,
   );
+
+  /// Centered top-bar title on Group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'{group} · {currency}'**
+  String settingsTopbarTitle(String group, String currency);
+
+  /// Owner line when the signed-in user owns the group.
+  ///
+  /// In en, this message translates to:
+  /// **'You are the owner'**
+  String get settingsOwnerYou;
+
+  /// Owner line naming another member as the group owner.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is the owner'**
+  String settingsOwnerName(String name);
+
+  /// Placeholder for the Group settings name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get settingsNamePlaceholder;
+
+  /// Section label above the Group settings icon grid.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get settingsIconLabel;
+
+  /// Right-side hint on the Group settings icon section.
+  ///
+  /// In en, this message translates to:
+  /// **'Curated set or monogram'**
+  String get settingsIconHint;
+
+  /// Semantic label for the monogram icon option on Group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Monogram'**
+  String get settingsIconMonogram;
+
+  /// Section label above the Group settings colour swatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get settingsColourLabel;
+
+  /// Title of the Currency row on Group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency · {code}'**
+  String settingsCurrencyTitle(String code);
+
+  /// Subtitle on the Currency row when expenses or payments lock it.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked · expenses exist'**
+  String get settingsCurrencyLockedSub;
+
+  /// Subtitle and small key label to change an unlocked group currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get settingsCurrencyChange;
+
+  /// Accessibility label for the dashed currency lock key on Group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency locked'**
+  String get settingsCurrencyLockedAria;
+
+  /// Title of the currency picker sheet opened from Group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Change currency'**
+  String get settingsCurrencySheetTitle;
+
+  /// Note under the settings list explaining the currency lock rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency can only change while the group has no expenses or payments at all, soft-deleted ones included.'**
+  String get settingsCurrencyNote;
+
+  /// Title of the mute notifications toggle on Group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute notifications'**
+  String get settingsMuteTitle;
+
+  /// Subtitle of the mute notifications toggle on Group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Silence push for this group only'**
+  String get settingsMuteSubtitle;
+
+  /// Member count and active invite link count on the Members & invites settings row.
+  ///
+  /// In en, this message translates to:
+  /// **'{members, plural, =1{1 member} other{{members} members}} · {links, plural, =1{1 active link} other{{links} active links}}'**
+  String settingsMembersMeta(int members, int links);
+
+  /// Section header for destructive group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Danger zone'**
+  String get settingsDangerZone;
+
+  /// Right-side mono hint on the Danger zone section header.
+  ///
+  /// In en, this message translates to:
+  /// **'Careful'**
+  String get settingsCareful;
+
+  /// Title of the Leave group danger row.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get settingsLeaveTitle;
+
+  /// Hint under an enabled Leave group row.
+  ///
+  /// In en, this message translates to:
+  /// **'History stays readable under Left groups.'**
+  String get settingsLeaveEnabledHint;
+
+  /// Hint under a Leave group row blocked by a non-zero pairwise balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle your balance in this group first.'**
+  String get settingsLeaveBalanceHint;
+
+  /// Hint under a Leave group row blocked because the caller is the only member.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the group instead — you are the only member.'**
+  String get settingsLeaveOnlyMemberHint;
+
+  /// Title of the Delete group danger row.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get settingsDeleteTitle;
+
+  /// Hint under an enabled Delete group row.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently deletes the group.'**
+  String get settingsDeleteEnabledHint;
+
+  /// Hint under a Delete group row blocked by existing rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Only available before the first expense or payment.'**
+  String get settingsDeleteNotEmptyHint;
+
+  /// Hint under a Delete group row when another member owns the group.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is the owner.'**
+  String settingsDeleteOwnerHint(String name);
+
+  /// Notice shown when the server rejects a currency change as locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency can\'t change because expenses or payments exist.'**
+  String get settingsErrorCurrencyLocked;
+
+  /// Notice shown when the server rejects group deletion as not empty.
+  ///
+  /// In en, this message translates to:
+  /// **'This group still has expenses or payments. It can\'t be deleted.'**
+  String get settingsErrorGroupNotEmpty;
+
+  /// Top-right key on Members & invites opening the Add known member sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get membersAddKey;
+
+  /// Section header for the active member list.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get membersSectionTitle;
+
+  /// Member section meta line with role hint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member · roles} other{{count} members · roles}}'**
+  String membersSectionMeta(int count);
+
+  /// Role badge for a group owner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get membersRoleOwner;
+
+  /// Role badge for a regular group member.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get membersRoleMember;
+
+  /// Small key on an eligible member row to remove that member.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get membersRemoveKey;
+
+  /// Note under the member list explaining removal and leave rules.
+  ///
+  /// In en, this message translates to:
+  /// **'Any active member can edit any expense. Only the owner can remove a zero-balance member; a member may leave only when their pairwise balance with everyone is zero.'**
+  String get membersNote;
+
+  /// Section header for active invite links.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite links'**
+  String get membersInviteLinksTitle;
+
+  /// Right-side mono hint on the Invite links section header.
+  ///
+  /// In en, this message translates to:
+  /// **'Revocable'**
+  String get membersRevocable;
+
+  /// Empty invite links card kicker.
+  ///
+  /// In en, this message translates to:
+  /// **'No active invite links'**
+  String get membersNoInvitesTitle;
+
+  /// Empty invite links card body copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a link and share it. Anyone signed in who opens it can join this group until it expires or is revoked.'**
+  String get membersNoInvitesBody;
+
+  /// Signal key opening the Share invite sheet from the empty invite state.
+  ///
+  /// In en, this message translates to:
+  /// **'Create invite link'**
+  String get membersCreateInviteLink;
+
+  /// Tall key opening the Share invite sheet when active links exist.
+  ///
+  /// In en, this message translates to:
+  /// **'Create another invite link'**
+  String get membersCreateAnotherInvite;
+
+  /// Small key to revoke an active invite link.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get membersRevokeKey;
+
+  /// Note under the Invite links section.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite links are multi-use (up to 10) and expire after 7 days by default. Tokens are stored only as a hash on the server.'**
+  String get membersInviteNote;
+
+  /// Notice shown after an invite link is revoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite link revoked.'**
+  String get membersInviteRevokedNotice;
+
+  /// Notice shown when revoking an invite link fails offline or on the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t revoke the invite link. Check your connection and try again.'**
+  String get inviteRevokeError;
+
+  /// Notice shown after adding a known person to the group.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added to the group.'**
+  String membersMemberAddedNotice(String name);
+
+  /// Notice shown after removing a zero-balance member from the group.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from the group.'**
+  String membersMemberRemovedNotice(String name);
+
+  /// Notice shown when the server rejects adding a member at the 64-member limit.
+  ///
+  /// In en, this message translates to:
+  /// **'This group has reached its member limit.'**
+  String get membersErrorMemberLimit;
+
+  /// Notice shown when the server rejects leaving or removing a non-zero-balance member.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle this balance in this group first.'**
+  String get membersErrorBalanceNotZero;
+
+  /// Title of the Add known member full sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to {group}'**
+  String addMemberTitle(String group);
+
+  /// Lede copy at the top of the Add known member sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick someone you already share a group with. No directory search, no email lookup.'**
+  String get addMemberLede;
+
+  /// Empty candidates card kicker on the Add known member sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody new to add'**
+  String get addMemberEmptyTitle;
+
+  /// Empty candidates card body on the Add known member sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone you share a group with is already in {group}. Invite someone with a link instead.'**
+  String addMemberEmptyBody(String group);
+
+  /// Fallback candidate meta when shared group names are unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares a group with you'**
+  String get addMemberSharesGroupWithYou;
+
+  /// Accessibility label for a candidate row on the Add known member sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {name}'**
+  String addMemberCandidateAria(String name);
+
+  /// Note at the bottom of the Add known member sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding a known person makes them an active member immediately. They can see the group and its history.'**
+  String get addMemberNote;
+
+  /// Notice after confirming Leave group.
+  ///
+  /// In en, this message translates to:
+  /// **'You left {group}.'**
+  String groupLeftNotice(String group);
+
+  /// Notice after confirming Delete group.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {group}.'**
+  String groupDeletedNotice(String group);
+
+  /// Accessibility label combining a settings row title and its subtitle or hint.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, {subtitle}'**
+  String settingsRowAria(String title, String subtitle);
+
+  /// Accessibility label for a member row Remove key.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String membersRemoveAria(String name);
+
+  /// Accessibility label for an invite row Revoke key including its expiry/use meta.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke invite link, {meta}'**
+  String membersRevokeAria(String meta);
+
+  /// Accessibility label for a member row's paid out-of-pocket figure.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, paid {amount} in {currency}'**
+  String membersPaidAria(String name, String amount, String currency);
 }
 
 class _AppLocalizationsDelegate

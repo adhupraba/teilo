@@ -323,17 +323,11 @@ void main() {
 
       harness.router.go('/groups/g1/settings');
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('group-settings-placeholder')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('group-settings-screen')), findsOneWidget);
 
       harness.router.go('/groups/g1/members');
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('group-members-placeholder')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('members-screen')), findsOneWidget);
 
       harness.router.go('/friends/u9');
       await tester.pumpAndSettle();

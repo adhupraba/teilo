@@ -160,6 +160,7 @@ Money figures always use tabular numerals (`font-variant-numeric: tabular-nums`;
 | `expense.note` | Inter Tight 400 | 14 px / 1.5 | −0.01 em | paper | Expense detail note card body |
 | `label.mono` | JetBrains Mono 500–700 | 9–10 px / 1.3 | 0.04–0.10 em, uppercase | muted/faint | Kickers, metadata, field labels, section headers, keys |
 | `label.monoSmall` | JetBrains Mono 600–700 | 8–8.5 px / 1.2 | 0.04–0.08 em, uppercase | faint/muted | Sub-row metadata, tags (`YOU`), small chips |
+| `label.inviteUrl` | JetBrains Mono 500 | 10.5 px / 1.35 | 0.02 em | paper | Wrapping invite URL row in Members & invites |
 | `label.shareBadge` | JetBrains Mono 800 | 9 px / 1.0 | 0.06 em, uppercase | paper on ink | Group stats your-share badge |
 | `label.cta` | JetBrains Mono 800 | 11–11.5 px / 1.0 | 0.10 em, uppercase | ink on signal; paper on key | Primary CTA, tall keys (buttons are 10 px) |
 | `label.amountChip` | Archivo 96% / 800 | 13 px | −0.01 em | acid/rose/muted | Friend balance chips (24 px height) |
@@ -170,6 +171,8 @@ Notes:
   mono labels/CTAs.
 - Text scaling: layouts are tested at **200 %** text scale (`ui-spec.md` §3.8); amounts remain
   tabular and wrap with ellipsis in list rows, never truncate a money value's currency.
+- Disabled action rows (blocked Leave group / Delete group) render at **42 %** opacity
+  (`TeiloAlphas.disabledRow`) while keeping their hint copy readable.
 - Primary text starts at `paper`; secondary `muted`; metadata `faint`. The minimum contrast pair
   is `muted` on `panel` (WCAG AA normal text) — verify in golden/token test; never use `faint`
   for running text below 12 px.

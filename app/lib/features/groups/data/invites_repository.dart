@@ -53,6 +53,12 @@ class InviteLink {
   bool isActiveAt(DateTime now) {
     return !revoked && expiresAt.isAfter(now) && uses < maxUses && maxUses > 0;
   }
+
+  @override
+  String toString() {
+    return 'InviteLink(id: $id, groupId: $groupId, '
+        'url: ${hasLocalUrl ? '<redacted>' : 'null'}, revoked: $revoked)';
+  }
 }
 
 /// Provider for the local-first invite link repository.
@@ -136,7 +142,10 @@ class InvitesRepository {
     await _db.transaction(() async {
       for (final item in response.invites) {
         final expiresAt = item.expiresAt.toUtc();
-        final active = expiresAt.isAfter(now) && item.uses < item.maxUses;
+        final active =
+            item.maxUses > 0 &&
+            expiresAt.isAfter(now) &&
+            item.uses < item.maxUses;
         final existing = cachedById[item.id];
         if (!active) {
           if (existing != null && (!existing.revoked || existing.url != null)) {
