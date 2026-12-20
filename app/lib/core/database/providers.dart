@@ -6,6 +6,7 @@ import 'package:teilo/core/database/daos/config_dao.dart';
 import 'package:teilo/core/database/daos/expenses_dao.dart';
 import 'package:teilo/core/database/daos/group_members_dao.dart';
 import 'package:teilo/core/database/daos/groups_dao.dart';
+import 'package:teilo/core/database/daos/local_invites_dao.dart';
 import 'package:teilo/core/database/daos/local_meta_dao.dart';
 import 'package:teilo/core/database/daos/outbox_dao.dart';
 import 'package:teilo/core/database/daos/profiles_dao.dart';
@@ -66,4 +67,9 @@ final commentsDaoProvider = Provider<CommentsDao>(
 /// Provides the activities DAO.
 final activitiesDaoProvider = Provider<ActivitiesDao>(
   (ref) => ref.watch(appDatabaseProvider).activitiesDao,
+);
+
+/// Provides the local invites DAO.
+final localInvitesDaoProvider = Provider<LocalInvitesDao>(
+  (ref) => ref.watch(appDatabaseProvider).localInvitesDao,
 );

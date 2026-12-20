@@ -11,7 +11,7 @@ import 'package:teilo/features/account/presentation/account_placeholder.dart';
 import 'package:teilo/features/activity/presentation/activity_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
-import 'package:teilo/features/groups/presentation/group_detail_placeholder.dart';
+import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
 
 import '../core/database/database_test_utils.dart';
@@ -129,7 +129,7 @@ void main() {
 
       harness.router.go('/groups/g1');
       await tester.pumpAndSettle();
-      expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
       expect(find.byType(IosLiquidGlassNav), findsNothing);
       expect(find.byType(AndroidKernBar), findsNothing);
 
@@ -157,10 +157,13 @@ void main() {
 
         harness.router.go('/groups/g1');
         await tester.pumpAndSettle();
-        expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
+        expect(find.byType(GroupDetailScreen), findsOneWidget);
         expect(find.byType(IosLiquidGlassNav), findsNothing);
 
-        await tester.drag(find.byType(ListView), const Offset(0, -360));
+        await tester.drag(
+          find.byKey(const Key('group-detail-loading-scroll')),
+          const Offset(0, -360),
+        );
         await tester.pumpAndSettle();
 
         harness.router.pop();
@@ -185,10 +188,13 @@ void main() {
 
         harness.router.go('/groups/g1');
         await tester.pumpAndSettle();
-        expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
+        expect(find.byType(GroupDetailScreen), findsOneWidget);
         expect(find.byType(AndroidKernBar), findsNothing);
 
-        await tester.drag(find.byType(ListView), const Offset(0, -360));
+        await tester.drag(
+          find.byKey(const Key('group-detail-loading-scroll')),
+          const Offset(0, -360),
+        );
         await tester.pumpAndSettle();
 
         harness.router.pop();

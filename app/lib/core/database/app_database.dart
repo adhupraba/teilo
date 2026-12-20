@@ -7,6 +7,7 @@ import 'package:teilo/core/database/daos/config_dao.dart';
 import 'package:teilo/core/database/daos/expenses_dao.dart';
 import 'package:teilo/core/database/daos/group_members_dao.dart';
 import 'package:teilo/core/database/daos/groups_dao.dart';
+import 'package:teilo/core/database/daos/local_invites_dao.dart';
 import 'package:teilo/core/database/daos/local_meta_dao.dart';
 import 'package:teilo/core/database/daos/outbox_dao.dart';
 import 'package:teilo/core/database/daos/profiles_dao.dart';
@@ -20,6 +21,7 @@ import 'package:teilo/core/database/tables/expense_splits.dart';
 import 'package:teilo/core/database/tables/expenses.dart';
 import 'package:teilo/core/database/tables/group_members.dart';
 import 'package:teilo/core/database/tables/groups.dart';
+import 'package:teilo/core/database/tables/local_invites.dart';
 import 'package:teilo/core/database/tables/local_meta.dart';
 import 'package:teilo/core/database/tables/outbox.dart';
 import 'package:teilo/core/database/tables/profiles.dart';
@@ -45,6 +47,7 @@ part 'app_database.g.dart';
     Outbox,
     LocalMeta,
     CachedConfig,
+    LocalInvites,
   ],
   daos: [
     OutboxDao,
@@ -57,6 +60,7 @@ part 'app_database.g.dart';
     SettlementsDao,
     CommentsDao,
     ActivitiesDao,
+    LocalInvitesDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -72,13 +76,18 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => appDatabaseSchemaVersion;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (migrator) async {
         await migrator.createAll();
+      },
+      onUpgrade: (migrator, from, to) async {
+        if (from < 2) {
+          await migrator.createTable(localInvites);
+        }
       },
       beforeOpen: (details) async {
         await customStatement('PRAGMA foreign_keys = ON');
@@ -132,6 +141,7 @@ class AppDatabase extends _$AppDatabase {
   /// [LocalMetaKeys.pushPromptRequested]; `cached_config` is also preserved.
   Future<void> wipeUserData() {
     return transaction(() async {
+      await delete(localInvites).go();
       await delete(outbox).go();
       await delete(activities).go();
       await delete(comments).go();

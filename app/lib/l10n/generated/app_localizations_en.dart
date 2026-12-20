@@ -791,4 +791,216 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupsMonogramFallback => 'NG';
+
+  @override
+  String groupTopbarTitle(String currency) {
+    return 'Group · $currency';
+  }
+
+  @override
+  String get groupTopbarLeft => 'Left · read-only';
+
+  @override
+  String get groupReadOnlyKicker => 'Read-only';
+
+  @override
+  String get groupReadOnlyBody =>
+      'You left this group. Its history stays on this device.';
+
+  @override
+  String get groupLoadLoading => 'Loading group…';
+
+  @override
+  String get groupLoadErrorKicker => 'Group unavailable';
+
+  @override
+  String get groupLoadErrorBody =>
+      'Couldn\'t load this group yet. Check your connection and retry.';
+
+  @override
+  String get groupMemberJustYou => '1 member · just you';
+
+  @override
+  String get groupBalanceLabel => 'Your balance';
+
+  @override
+  String get groupSimplifyOn => 'Simplify on';
+
+  @override
+  String get groupDirectIous => 'Direct IOUs';
+
+  @override
+  String groupBalanceOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people owe you',
+      one: '1 person owes you',
+    );
+    return 'Owed to you · $_temp0';
+  }
+
+  @override
+  String get groupBalanceOwe => 'You owe · settle from Balances';
+
+  @override
+  String groupBalanceSquare(String currency) {
+    return 'All square in $currency';
+  }
+
+  @override
+  String get groupBalanceEmpty => 'Nothing to split yet';
+
+  @override
+  String get groupBalanceLeft => 'You left this group · history kept';
+
+  @override
+  String groupHeroAria(String label, String amount, String currency) {
+    return '$label, $amount in $currency';
+  }
+
+  @override
+  String get groupTabExpenses => 'Expenses';
+
+  @override
+  String get groupTabBalances => 'Balances';
+
+  @override
+  String get groupTabPayments => 'Payments';
+
+  @override
+  String get groupAddExpense => 'Add expense';
+
+  @override
+  String expensesSearchPlaceholder(String group) {
+    return 'Search in $group';
+  }
+
+  @override
+  String expensesNoMatches(String query) {
+    return 'No expenses match “$query”';
+  }
+
+  @override
+  String get expensesEmptyTitle => 'No expenses yet';
+
+  @override
+  String get expensesEmptyBody =>
+      'Share an invite link so people can join, then add the first expense with the orange button.';
+
+  @override
+  String get expensesShareInviteLink => 'Share invite link';
+
+  @override
+  String get expensesInviteCopied => 'Link copied · valid 7 days';
+
+  @override
+  String expensePaidByMeta(String names, String category) {
+    return 'Paid by $names · $category';
+  }
+
+  @override
+  String get expenseEffectSquare => 'Square';
+
+  @override
+  String get expenseEffectNotInvolved => 'Not involved';
+
+  @override
+  String get expenseEffectJustYou => 'Just you';
+
+  @override
+  String expenseRowAria(
+    String title,
+    String meta,
+    String amount,
+    String effect,
+  ) {
+    return '$title, $meta, $amount, $effect';
+  }
+
+  @override
+  String get categoryGeneral => 'General';
+
+  @override
+  String get categoryFoodDrink => 'Food & drink';
+
+  @override
+  String get categoryGroceries => 'Groceries';
+
+  @override
+  String get categoryTransport => 'Transport';
+
+  @override
+  String get categoryLodging => 'Lodging';
+
+  @override
+  String get categoryEntertainment => 'Entertainment';
+
+  @override
+  String get categoryShopping => 'Shopping';
+
+  @override
+  String get categoryUtilities => 'Utilities';
+
+  @override
+  String get categoryHealth => 'Health';
+
+  @override
+  String get categoryTravel => 'Travel';
+
+  @override
+  String get categoryFees => 'Fees';
+
+  @override
+  String get categoryOther => 'Other';
+
+  @override
+  String get inviteSheetTitle => 'Invite to group';
+
+  @override
+  String get inviteLinkLabel => 'Invite link';
+
+  @override
+  String inviteExpiryMeta(int days, int uses, int maxUses) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Expires in $days days',
+      one: 'Expires in 1 day',
+    );
+    return '$_temp0 · $uses of $maxUses uses';
+  }
+
+  @override
+  String get inviteCopyLink => 'Copy link';
+
+  @override
+  String get inviteLinkCopied => 'Link copied';
+
+  @override
+  String get inviteShareLink => 'Share link';
+
+  @override
+  String get inviteSheetNote =>
+      'Anyone signed in who opens this link can join as a member. Links are multi-use (up to 10) and expire after 7 days by default; revoke any time from Members & invites.';
+
+  @override
+  String get inviteCreating => 'Creating invite link…';
+
+  @override
+  String get inviteCreateError =>
+      'Couldn\'t create an invite link. Check your connection and try again.';
+
+  @override
+  String get inviteCopyError => 'Couldn\'t copy the link. Try again.';
+
+  @override
+  String get inviteShareError => 'Couldn\'t open sharing. Try again.';
+
+  @override
+  String get inviteCreatedOnAnotherDevice => 'Created on another device';
+
+  @override
+  String get inviteOtherDeviceNote =>
+      'This link was created on another device, so its URL isn\'t available here.';
 }

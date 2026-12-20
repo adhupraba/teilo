@@ -30,6 +30,7 @@ class TeiloCta extends StatelessWidget {
     this.onTap,
     this.state = TeiloCtaState.idle,
     this.onBusyLabel,
+    this.icon,
   });
 
   /// Button label; rendered uppercase mono.
@@ -43,6 +44,9 @@ class TeiloCta extends StatelessWidget {
 
   /// Optional label shown while [state] is [TeiloCtaState.busy].
   final String? onBusyLabel;
+
+  /// Optional leading icon rendered before the label.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +92,13 @@ class TeiloCta extends StatelessWidget {
             size: TeiloComponentMetrics.ctaIconSize,
             circleColor: null,
             strokeWidth: TeiloComponentMetrics.ctaCheckStroke,
+          ),
+          const SizedBox(width: TeiloSpacing.x3),
+        ] else if (icon != null) ...[
+          Icon(
+            icon,
+            size: TeiloComponentMetrics.ctaIconSize,
+            color: foreground,
           ),
           const SizedBox(width: TeiloSpacing.x3),
         ],

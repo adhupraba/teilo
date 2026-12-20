@@ -176,6 +176,7 @@ class MutationWriter {
         serverVersion: existing.serverVersion,
         updatedAt: _now(),
       );
+      await _db.localInvitesDao.deleteForGroup(groupId);
       return true;
     });
     if (wrote) {
@@ -275,6 +276,9 @@ class MutationWriter {
           leftAt: now,
           updatedAt: now,
         );
+      }
+      if (userId == _userId) {
+        await _db.localInvitesDao.deleteForGroup(groupId);
       }
       return true;
     });
@@ -783,6 +787,7 @@ class MutationWriter {
         _db.expenseSplits,
       )..where((row) => row.expenseId.isIn(expenseIds))).go();
     }
+    await _db.localInvitesDao.deleteForGroup(groupId);
     await (_db.delete(
       _db.activities,
     )..where((row) => row.groupId.equals(groupId))).go();

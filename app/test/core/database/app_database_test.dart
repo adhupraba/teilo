@@ -15,8 +15,8 @@ void main() {
     await db.close();
   });
 
-  test('opens with schema version 1 and foreign keys enabled', () async {
-    expect(db.schemaVersion, 1);
+  test('opens with schema version 2 and foreign keys enabled', () async {
+    expect(db.schemaVersion, 2);
     final fk = await db.customSelect('PRAGMA foreign_keys').getSingle();
     expect(fk.data.values.first, 1);
 
@@ -42,6 +42,7 @@ void main() {
         'outbox',
         'local_meta',
         'cached_config',
+        'local_invites',
       ]),
     );
 

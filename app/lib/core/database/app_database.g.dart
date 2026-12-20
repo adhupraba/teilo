@@ -6618,6 +6618,529 @@ class CachedConfigCompanion extends UpdateCompanion<CachedConfigData> {
   }
 }
 
+class $LocalInvitesTable extends LocalInvites
+    with TableInfo<$LocalInvitesTable, LocalInvite> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalInvitesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _urlMeta = const VerificationMeta('url');
+  @override
+  late final GeneratedColumn<String> url = GeneratedColumn<String>(
+    'url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _maxUsesMeta = const VerificationMeta(
+    'maxUses',
+  );
+  @override
+  late final GeneratedColumn<int> maxUses = GeneratedColumn<int>(
+    'max_uses',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _usesMeta = const VerificationMeta('uses');
+  @override
+  late final GeneratedColumn<int> uses = GeneratedColumn<int>(
+    'uses',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revokedMeta = const VerificationMeta(
+    'revoked',
+  );
+  @override
+  late final GeneratedColumn<bool> revoked = GeneratedColumn<bool>(
+    'revoked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("revoked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    groupId,
+    url,
+    expiresAt,
+    maxUses,
+    uses,
+    createdAt,
+    revoked,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_invites';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalInvite> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('url')) {
+      context.handle(
+        _urlMeta,
+        url.isAcceptableOrUnknown(data['url']!, _urlMeta),
+      );
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    if (data.containsKey('max_uses')) {
+      context.handle(
+        _maxUsesMeta,
+        maxUses.isAcceptableOrUnknown(data['max_uses']!, _maxUsesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_maxUsesMeta);
+    }
+    if (data.containsKey('uses')) {
+      context.handle(
+        _usesMeta,
+        uses.isAcceptableOrUnknown(data['uses']!, _usesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_usesMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('revoked')) {
+      context.handle(
+        _revokedMeta,
+        revoked.isAcceptableOrUnknown(data['revoked']!, _revokedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalInvite map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalInvite(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      )!,
+      url: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}url'],
+      ),
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expires_at'],
+      )!,
+      maxUses: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_uses'],
+      )!,
+      uses: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}uses'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      revoked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}revoked'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalInvitesTable createAlias(String alias) {
+    return $LocalInvitesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalInvite extends DataClass implements Insertable<LocalInvite> {
+  /// Server invite id.
+  final String id;
+
+  /// Owning group id.
+  final String groupId;
+
+  /// Shareable URL, retained only for active links created on this device.
+  final String? url;
+
+  /// Invite expiry timestamp.
+  final DateTime expiresAt;
+
+  /// Maximum number of uses allowed by the server.
+  final int maxUses;
+
+  /// Number of uses reported by the server.
+  final int uses;
+
+  /// Creation timestamp from the server.
+  final DateTime createdAt;
+
+  /// Whether the link was revoked, expired, exhausted or pruned by refresh.
+  final bool revoked;
+  const LocalInvite({
+    required this.id,
+    required this.groupId,
+    this.url,
+    required this.expiresAt,
+    required this.maxUses,
+    required this.uses,
+    required this.createdAt,
+    required this.revoked,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    if (!nullToAbsent || url != null) {
+      map['url'] = Variable<String>(url);
+    }
+    map['expires_at'] = Variable<DateTime>(expiresAt);
+    map['max_uses'] = Variable<int>(maxUses);
+    map['uses'] = Variable<int>(uses);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['revoked'] = Variable<bool>(revoked);
+    return map;
+  }
+
+  LocalInvitesCompanion toCompanion(bool nullToAbsent) {
+    return LocalInvitesCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      url: url == null && nullToAbsent ? const Value.absent() : Value(url),
+      expiresAt: Value(expiresAt),
+      maxUses: Value(maxUses),
+      uses: Value(uses),
+      createdAt: Value(createdAt),
+      revoked: Value(revoked),
+    );
+  }
+
+  factory LocalInvite.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalInvite(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      url: serializer.fromJson<String?>(json['url']),
+      expiresAt: serializer.fromJson<DateTime>(json['expiresAt']),
+      maxUses: serializer.fromJson<int>(json['maxUses']),
+      uses: serializer.fromJson<int>(json['uses']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      revoked: serializer.fromJson<bool>(json['revoked']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'url': serializer.toJson<String?>(url),
+      'expiresAt': serializer.toJson<DateTime>(expiresAt),
+      'maxUses': serializer.toJson<int>(maxUses),
+      'uses': serializer.toJson<int>(uses),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'revoked': serializer.toJson<bool>(revoked),
+    };
+  }
+
+  LocalInvite copyWith({
+    String? id,
+    String? groupId,
+    Value<String?> url = const Value.absent(),
+    DateTime? expiresAt,
+    int? maxUses,
+    int? uses,
+    DateTime? createdAt,
+    bool? revoked,
+  }) => LocalInvite(
+    id: id ?? this.id,
+    groupId: groupId ?? this.groupId,
+    url: url.present ? url.value : this.url,
+    expiresAt: expiresAt ?? this.expiresAt,
+    maxUses: maxUses ?? this.maxUses,
+    uses: uses ?? this.uses,
+    createdAt: createdAt ?? this.createdAt,
+    revoked: revoked ?? this.revoked,
+  );
+  LocalInvite copyWithCompanion(LocalInvitesCompanion data) {
+    return LocalInvite(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      url: data.url.present ? data.url.value : this.url,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      maxUses: data.maxUses.present ? data.maxUses.value : this.maxUses,
+      uses: data.uses.present ? data.uses.value : this.uses,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      revoked: data.revoked.present ? data.revoked.value : this.revoked,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalInvite(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('url: $url, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('maxUses: $maxUses, ')
+          ..write('uses: $uses, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('revoked: $revoked')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    groupId,
+    url,
+    expiresAt,
+    maxUses,
+    uses,
+    createdAt,
+    revoked,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalInvite &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.url == this.url &&
+          other.expiresAt == this.expiresAt &&
+          other.maxUses == this.maxUses &&
+          other.uses == this.uses &&
+          other.createdAt == this.createdAt &&
+          other.revoked == this.revoked);
+}
+
+class LocalInvitesCompanion extends UpdateCompanion<LocalInvite> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String?> url;
+  final Value<DateTime> expiresAt;
+  final Value<int> maxUses;
+  final Value<int> uses;
+  final Value<DateTime> createdAt;
+  final Value<bool> revoked;
+  final Value<int> rowid;
+  const LocalInvitesCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.url = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.maxUses = const Value.absent(),
+    this.uses = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.revoked = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalInvitesCompanion.insert({
+    required String id,
+    required String groupId,
+    this.url = const Value.absent(),
+    required DateTime expiresAt,
+    required int maxUses,
+    required int uses,
+    required DateTime createdAt,
+    this.revoked = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       groupId = Value(groupId),
+       expiresAt = Value(expiresAt),
+       maxUses = Value(maxUses),
+       uses = Value(uses),
+       createdAt = Value(createdAt);
+  static Insertable<LocalInvite> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? url,
+    Expression<DateTime>? expiresAt,
+    Expression<int>? maxUses,
+    Expression<int>? uses,
+    Expression<DateTime>? createdAt,
+    Expression<bool>? revoked,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (url != null) 'url': url,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (maxUses != null) 'max_uses': maxUses,
+      if (uses != null) 'uses': uses,
+      if (createdAt != null) 'created_at': createdAt,
+      if (revoked != null) 'revoked': revoked,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalInvitesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? groupId,
+    Value<String?>? url,
+    Value<DateTime>? expiresAt,
+    Value<int>? maxUses,
+    Value<int>? uses,
+    Value<DateTime>? createdAt,
+    Value<bool>? revoked,
+    Value<int>? rowid,
+  }) {
+    return LocalInvitesCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      url: url ?? this.url,
+      expiresAt: expiresAt ?? this.expiresAt,
+      maxUses: maxUses ?? this.maxUses,
+      uses: uses ?? this.uses,
+      createdAt: createdAt ?? this.createdAt,
+      revoked: revoked ?? this.revoked,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (url.present) {
+      map['url'] = Variable<String>(url.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<DateTime>(expiresAt.value);
+    }
+    if (maxUses.present) {
+      map['max_uses'] = Variable<int>(maxUses.value);
+    }
+    if (uses.present) {
+      map['uses'] = Variable<int>(uses.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (revoked.present) {
+      map['revoked'] = Variable<bool>(revoked.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalInvitesCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('url: $url, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('maxUses: $maxUses, ')
+          ..write('uses: $uses, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('revoked: $revoked, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6633,6 +7156,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $LocalMetaTable localMeta = $LocalMetaTable(this);
   late final $CachedConfigTable cachedConfig = $CachedConfigTable(this);
+  late final $LocalInvitesTable localInvites = $LocalInvitesTable(this);
   late final Index outboxLocalSeqIdx = Index(
     'outbox_local_seq_idx',
     'CREATE INDEX outbox_local_seq_idx ON outbox (local_seq)',
@@ -6651,6 +7175,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final CommentsDao commentsDao = CommentsDao(this as AppDatabase);
   late final ActivitiesDao activitiesDao = ActivitiesDao(this as AppDatabase);
+  late final LocalInvitesDao localInvitesDao = LocalInvitesDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6668,6 +7195,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     outbox,
     localMeta,
     cachedConfig,
+    localInvites,
     outboxLocalSeqIdx,
   ];
 }
@@ -9925,6 +10453,272 @@ typedef $$CachedConfigTableProcessedTableManager =
       CachedConfigData,
       PrefetchHooks Function()
     >;
+typedef $$LocalInvitesTableCreateCompanionBuilder =
+    LocalInvitesCompanion Function({
+      required String id,
+      required String groupId,
+      Value<String?> url,
+      required DateTime expiresAt,
+      required int maxUses,
+      required int uses,
+      required DateTime createdAt,
+      Value<bool> revoked,
+      Value<int> rowid,
+    });
+typedef $$LocalInvitesTableUpdateCompanionBuilder =
+    LocalInvitesCompanion Function({
+      Value<String> id,
+      Value<String> groupId,
+      Value<String?> url,
+      Value<DateTime> expiresAt,
+      Value<int> maxUses,
+      Value<int> uses,
+      Value<DateTime> createdAt,
+      Value<bool> revoked,
+      Value<int> rowid,
+    });
+
+class $$LocalInvitesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalInvitesTable> {
+  $$LocalInvitesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+    column: $table.groupId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxUses => $composableBuilder(
+    column: $table.maxUses,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get uses => $composableBuilder(
+    column: $table.uses,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get revoked => $composableBuilder(
+    column: $table.revoked,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalInvitesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalInvitesTable> {
+  $$LocalInvitesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+    column: $table.groupId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxUses => $composableBuilder(
+    column: $table.maxUses,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get uses => $composableBuilder(
+    column: $table.uses,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get revoked => $composableBuilder(
+    column: $table.revoked,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalInvitesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalInvitesTable> {
+  $$LocalInvitesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get url =>
+      $composableBuilder(column: $table.url, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<int> get maxUses =>
+      $composableBuilder(column: $table.maxUses, builder: (column) => column);
+
+  GeneratedColumn<int> get uses =>
+      $composableBuilder(column: $table.uses, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get revoked =>
+      $composableBuilder(column: $table.revoked, builder: (column) => column);
+}
+
+class $$LocalInvitesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalInvitesTable,
+          LocalInvite,
+          $$LocalInvitesTableFilterComposer,
+          $$LocalInvitesTableOrderingComposer,
+          $$LocalInvitesTableAnnotationComposer,
+          $$LocalInvitesTableCreateCompanionBuilder,
+          $$LocalInvitesTableUpdateCompanionBuilder,
+          (
+            LocalInvite,
+            BaseReferences<_$AppDatabase, $LocalInvitesTable, LocalInvite>,
+          ),
+          LocalInvite,
+          PrefetchHooks Function()
+        > {
+  $$LocalInvitesTableTableManager(_$AppDatabase db, $LocalInvitesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalInvitesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalInvitesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalInvitesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> groupId = const Value.absent(),
+                Value<String?> url = const Value.absent(),
+                Value<DateTime> expiresAt = const Value.absent(),
+                Value<int> maxUses = const Value.absent(),
+                Value<int> uses = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<bool> revoked = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalInvitesCompanion(
+                id: id,
+                groupId: groupId,
+                url: url,
+                expiresAt: expiresAt,
+                maxUses: maxUses,
+                uses: uses,
+                createdAt: createdAt,
+                revoked: revoked,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String groupId,
+                Value<String?> url = const Value.absent(),
+                required DateTime expiresAt,
+                required int maxUses,
+                required int uses,
+                required DateTime createdAt,
+                Value<bool> revoked = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalInvitesCompanion.insert(
+                id: id,
+                groupId: groupId,
+                url: url,
+                expiresAt: expiresAt,
+                maxUses: maxUses,
+                uses: uses,
+                createdAt: createdAt,
+                revoked: revoked,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalInvitesTable, LocalInvite>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalInvitesTable,
+                    LocalInvite
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalInvitesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalInvitesTable,
+      LocalInvite,
+      $$LocalInvitesTableFilterComposer,
+      $$LocalInvitesTableOrderingComposer,
+      $$LocalInvitesTableAnnotationComposer,
+      $$LocalInvitesTableCreateCompanionBuilder,
+      $$LocalInvitesTableUpdateCompanionBuilder,
+      (
+        LocalInvite,
+        BaseReferences<_$AppDatabase, $LocalInvitesTable, LocalInvite>,
+      ),
+      LocalInvite,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9953,4 +10747,6 @@ class $AppDatabaseManager {
       $$LocalMetaTableTableManager(_db, _db.localMeta);
   $$CachedConfigTableTableManager get cachedConfig =>
       $$CachedConfigTableTableManager(_db, _db.cachedConfig);
+  $$LocalInvitesTableTableManager get localInvites =>
+      $$LocalInvitesTableTableManager(_db, _db.localInvites);
 }

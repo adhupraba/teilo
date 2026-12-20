@@ -41,6 +41,7 @@ Future<void> reconcileTerminalSnapshotFailure({
   final timestamp = (now ?? DateTime.now()).toUtc();
   await db.transaction(() async {
     await removeResyncGroupId(db, groupId);
+    await db.localInvitesDao.deleteForGroup(groupId);
     if (removeLocalGroup || error is NotFoundFailure) {
       await _removeLocalGroupData(db, groupId);
       return;
@@ -62,6 +63,7 @@ Future<void> reconcileTerminalSnapshotFailure({
 
 Future<void> _removeLocalGroupData(AppDatabase db, String groupId) async {
   await db.outboxDao.deleteByGroupId(groupId);
+  await db.localInvitesDao.deleteForGroup(groupId);
   final expenseIds = await (db.select(
     db.expenses,
   )..where((row) => row.groupId.equals(groupId))).map((row) => row.id).get();

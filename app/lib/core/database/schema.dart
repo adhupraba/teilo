@@ -2,7 +2,7 @@
 library;
 
 /// Current local database schema version.
-const int appDatabaseSchemaVersion = 1;
+const int appDatabaseSchemaVersion = 2;
 
 /// File name used for the production SQLite database.
 const String appDatabaseName = 'teilo';

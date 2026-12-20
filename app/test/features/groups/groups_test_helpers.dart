@@ -4,15 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:teilo/core/api/api.dart' show ApiClient, NetworkFailure;
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/sync/group_snapshot_refresher.dart';
 import 'package:teilo/core/sync/outbox.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/core/time/clock.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
+import 'package:teilo/features/groups/data/invites_repository.dart';
+import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
+import 'package:teilo/features/groups/presentation/share_invite_sheet.dart';
 
 import '../../core/database/database_test_utils.dart';
 import '../../support/fake_clock.dart';
@@ -429,5 +434,292 @@ Future<void> seedHomeFixture(AppDatabase db) async {
     amountMinor: 150000,
     currency: 'INR',
     settlementDate: '2026-11-21',
+  );
+}
+
+/// Scriptable [GroupSnapshotRefresher] used by unknown-group tests.
+class TestSnapshotRefresher implements GroupSnapshotRefresher {
+  /// Creates a refresher with an optional [handler].
+  new([this.handler]);
+
+  /// Group ids passed to [refresh].
+  final List<String> calls = <String>[];
+
+  /// Handler invoked for each refresh; throws [NetworkFailure] by default.
+  Future<void> Function(String groupId)? handler;
+
+  @override
+  Future<void> refresh(String groupId) {
+    calls.add(groupId);
+    final current = handler;
+    if (current == null) {
+      throw const NetworkFailure();
+    }
+    return current(groupId);
+  }
+}
+
+/// Builds provider overrides for Group detail tests.
+List<Override> groupDetailOverrides({
+  required AppDatabase db,
+  required CurrencyCatalog catalog,
+  required TeiloClock clock,
+  SyncState syncState = const SyncState(),
+  TestSyncController? syncController,
+  GroupSnapshotRefresher? snapshotRefresher,
+  ApiClient? apiClient,
+  InvitesRepository? invitesRepository,
+  ClipboardWriter? clipboardWriter,
+  ShareLinkSharer? shareLinkSharer,
+}) {
+  return <Override>[
+    appDatabaseProvider.overrideWithValue(db),
+    syncUserIdProvider.overrideWith((ref) => 'user-1'),
+    syncClockProvider.overrideWithValue(clock),
+    syncControllerProvider.overrideWith(
+      () => syncController ?? TestSyncController(syncState),
+    ),
+    currencyCatalogProvider.overrideWith((ref) => catalog),
+    if (snapshotRefresher != null)
+      groupSnapshotRefresherProvider.overrideWithValue(snapshotRefresher),
+    if (apiClient != null) syncApiClientProvider.overrideWithValue(apiClient),
+    if (invitesRepository != null)
+      invitesRepositoryProvider.overrideWithValue(invitesRepository),
+    if (clipboardWriter != null)
+      clipboardWriterProvider.overrideWithValue(clipboardWriter),
+    if (shareLinkSharer != null)
+      shareLinkSharerProvider.overrideWithValue(shareLinkSharer),
+  ];
+}
+
+/// Creates a provider container wired for Group detail provider tests.
+ProviderContainer createGroupDetailContainer({
+  required AppDatabase db,
+  required CurrencyCatalog catalog,
+  required TeiloClock clock,
+  SyncState syncState = const SyncState(),
+  TestSyncController? syncController,
+  GroupSnapshotRefresher? snapshotRefresher,
+  ApiClient? apiClient,
+  InvitesRepository? invitesRepository,
+  ClipboardWriter? clipboardWriter,
+  ShareLinkSharer? shareLinkSharer,
+}) {
+  return ProviderContainer(
+    overrides: groupDetailOverrides(
+      db: db,
+      catalog: catalog,
+      clock: clock,
+      syncState: syncState,
+      syncController: syncController,
+      snapshotRefresher: snapshotRefresher,
+      apiClient: apiClient,
+      invitesRepository: invitesRepository,
+      clipboardWriter: clipboardWriter,
+      shareLinkSharer: shareLinkSharer,
+    ),
+  );
+}
+
+/// Pumps [GroupDetailScreen] with standard overrides and test host.
+Future<void> pumpGroupDetailScreen(
+  WidgetTester tester, {
+  required AppDatabase db,
+  required CurrencyCatalog catalog,
+  required String groupId,
+  String? initialTab,
+  TeiloClock? clock,
+  SyncState syncState = const SyncState(),
+  TestSyncController? syncController,
+  GroupSnapshotRefresher? snapshotRefresher,
+  ApiClient? apiClient,
+  InvitesRepository? invitesRepository,
+  ClipboardWriter? clipboardWriter,
+  ShareLinkSharer? shareLinkSharer,
+  TargetPlatform platform = TargetPlatform.iOS,
+  bool reducedMotion = false,
+  double textScale = 1,
+  bool settle = true,
+}) async {
+  final container = ProviderContainer(
+    overrides: groupDetailOverrides(
+      db: db,
+      catalog: catalog,
+      clock: clock ?? testGroupsClock(),
+      syncState: syncState,
+      syncController: syncController,
+      snapshotRefresher: snapshotRefresher,
+      apiClient: apiClient,
+      invitesRepository: invitesRepository,
+      clipboardWriter: clipboardWriter,
+      shareLinkSharer: shareLinkSharer,
+    ),
+  );
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.idle();
+    container.dispose();
+    await tester.idle();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.idle();
+  });
+  debugDefaultTargetPlatformOverride = platform;
+  addTearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+  });
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: TeiloTestHost(
+        platform: platform,
+        textScale: textScale,
+        reducedMotion: reducedMotion,
+        child: GroupDetailScreen(groupId: groupId, initialTab: initialTab),
+      ),
+    ),
+  );
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+}
+
+/// Seeds the Lisbon Weekend group detail fixture with four expenses.
+Future<void> seedGroupDetailFixture(AppDatabase db) async {
+  await seedProfile(db, id: 'user-1', displayName: 'Alice');
+  await seedProfile(db, id: 'bob', displayName: 'Bob');
+  await seedProfile(db, id: 'meera', displayName: 'Meera');
+  await seedGroup(
+    db,
+    id: 'g-eur',
+    name: 'Lisbon Weekend',
+    icon: 'plane',
+    color: 0,
+    updatedAt: DateTime.utc(2026, 12, 19, 8),
+  );
+  await seedMember(db, groupId: 'g-eur', userId: 'user-1', role: 'owner');
+  await seedMember(db, groupId: 'g-eur', userId: 'bob');
+  await seedMember(db, groupId: 'g-eur', userId: 'meera');
+  await seedExpense(
+    db,
+    id: 'e-dinner',
+    groupId: 'g-eur',
+    description: 'Dinner at Time Out Market',
+    amountMinor: 4500,
+    category: 'food_drink',
+    payers: const <String, int>{'user-1': 4500},
+    splits: const <String, int>{'user-1': 1500, 'bob': 1500, 'meera': 1500},
+    updatedAt: DateTime.utc(2026, 12, 19, 9),
+  );
+  await seedExpense(
+    db,
+    id: 'e-fado',
+    groupId: 'g-eur',
+    description: 'Fado night tickets',
+    amountMinor: 5400,
+    category: 'entertainment',
+    expenseDate: '2026-12-18',
+    payers: const <String, int>{'bob': 5400},
+    splits: const <String, int>{'user-1': 1800, 'bob': 1800, 'meera': 1800},
+    createdBy: 'bob',
+    updatedAt: DateTime.utc(2026, 12, 18, 21),
+  );
+  await seedExpense(
+    db,
+    id: 'e-tram',
+    groupId: 'g-eur',
+    description: 'Tram 28 tickets',
+    amountMinor: 1890,
+    category: 'transport',
+    expenseDate: '2026-12-18',
+    payers: const <String, int>{'bob': 1890},
+    splits: const <String, int>{'user-1': 630, 'bob': 630, 'meera': 630},
+    createdBy: 'bob',
+    updatedAt: DateTime.utc(2026, 12, 18, 10),
+  );
+  await seedExpense(
+    db,
+    id: 'e-pastels',
+    groupId: 'g-eur',
+    description: 'Pastéis & coffee',
+    amountMinor: 3000,
+    category: 'food_drink',
+    expenseDate: '2026-12-17',
+    payers: const <String, int>{'user-1': 3000},
+    splits: const <String, int>{'user-1': 1500, 'bob': 1500},
+    updatedAt: DateTime.utc(2026, 12, 17, 9),
+  );
+}
+
+/// Seeds the empty Porto Spring group owned by the signed-in user.
+Future<void> seedEmptyGroupFixture(AppDatabase db) async {
+  await seedProfile(db, id: 'user-1', displayName: 'Alice');
+  await seedGroup(
+    db,
+    id: 'g-empty',
+    name: 'Porto Spring',
+    updatedAt: DateTime.utc(2026, 12, 19, 11),
+  );
+  await seedMember(db, groupId: 'g-empty', userId: 'user-1', role: 'owner');
+}
+
+/// Seeds the left Barcelona 2025 group read-only fixture.
+Future<void> seedLeftGroupFixture(AppDatabase db) async {
+  await seedProfile(db, id: 'user-1', displayName: 'Alice');
+  await seedProfile(db, id: 'meera', displayName: 'Meera');
+  await seedGroup(
+    db,
+    id: 'g-left',
+    name: 'Barcelona 2025',
+    color: 3,
+    updatedAt: DateTime.utc(2026, 12, 14, 8),
+  );
+  await seedMember(
+    db,
+    groupId: 'g-left',
+    userId: 'user-1',
+    leftAt: DateTime.utc(2026, 11, 30),
+  );
+  await seedMember(db, groupId: 'g-left', userId: 'meera');
+  await seedExpense(
+    db,
+    id: 'e-tapas',
+    groupId: 'g-left',
+    description: 'Tapas at El Born',
+    amountMinor: 4200,
+    category: 'food_drink',
+    expenseDate: '2026-12-14',
+    payers: const <String, int>{'meera': 4200},
+    splits: const <String, int>{'user-1': 2100, 'meera': 2100},
+    createdBy: 'meera',
+    updatedAt: DateTime.utc(2026, 12, 14, 20),
+  );
+  await seedSettlement(
+    db,
+    id: 's-left',
+    groupId: 'g-left',
+    fromUserId: 'user-1',
+    toUserId: 'meera',
+    amountMinor: 2100,
+    settlementDate: '2026-12-15',
+    updatedAt: DateTime.utc(2026, 12, 15, 9),
+  );
+}
+
+/// Queues a pending outbox row for an expense.
+Future<void> seedPendingExpense(
+  AppDatabase db, {
+  required String groupId,
+  required String expenseId,
+  String op = OutboxOps.create,
+}) {
+  return db.outboxDao.upsert(
+    scopeKey: OutboxScopeKeys.expense(groupId, expenseId),
+    entityType: OutboxEntityTypes.expense,
+    entityId: expenseId,
+    groupId: groupId,
+    op: op,
+    payload: '{}',
   );
 }
