@@ -102,6 +102,164 @@ void main() {
       expect(find.byType(AndroidKernBar), findsNothing);
     });
 
+    testWidgets(
+      'scrolling a pushed route does not condense the root nav on pop (iOS)',
+      (tester) async {
+        final harness = await _signedIn(tester, platform: TargetPlatform.iOS);
+        final capsule = find.byKey(const Key('teilo-ios-nav-capsule'));
+        expect(tester.getSize(capsule), const Size(354, 66));
+
+        harness.router.go('/groups/g1');
+        await tester.pumpAndSettle();
+        expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
+        expect(find.byType(IosLiquidGlassNav), findsNothing);
+
+        await tester.drag(find.byType(ListView), const Offset(0, -360));
+        await tester.pumpAndSettle();
+
+        harness.router.pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+        final nav = tester.widget<IosLiquidGlassNav>(
+          find.byType(IosLiquidGlassNav),
+        );
+        expect(nav.condensed, isFalse);
+        expect(tester.getSize(capsule), const Size(354, 66));
+        expect(find.text('GROUPS'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'scrolling a pushed route does not hide the root nav on pop (Android)',
+      (tester) async {
+        final harness = await _signedIn(
+          tester,
+          platform: TargetPlatform.android,
+        );
+
+        harness.router.go('/groups/g1');
+        await tester.pumpAndSettle();
+        expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
+        expect(find.byType(AndroidKernBar), findsNothing);
+
+        await tester.drag(find.byType(ListView), const Offset(0, -360));
+        await tester.pumpAndSettle();
+
+        harness.router.pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+        final slide = tester.widget<AnimatedSlide>(
+          find.byKey(const Key('teilo-android-slide')),
+        );
+        final opacity = tester.widget<AnimatedOpacity>(
+          find.byKey(const Key('teilo-android-opacity')),
+        );
+        expect(slide.offset, Offset.zero);
+        expect(opacity.opacity, 1);
+      },
+    );
+
+    testWidgets(
+      'scrolled branch return keeps nav expanded on scroll-up (iOS)',
+      (tester) async {
+        final harness = await _signedIn(tester, platform: TargetPlatform.iOS);
+        await tester.drag(
+          find.byKey(const Key('groups-scroll')),
+          const Offset(0, -320),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<IosLiquidGlassNav>(find.byType(IosLiquidGlassNav))
+              .condensed,
+          isTrue,
+        );
+
+        harness.router.go('/friends');
+        await tester.pumpAndSettle();
+        harness.router.go('/groups');
+        await tester.pumpAndSettle();
+        final capsule = find.byKey(const Key('teilo-ios-nav-capsule'));
+        expect(tester.getSize(capsule), const Size(354, 66));
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byKey(const Key('groups-scroll')),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(scrollable.position.pixels, greaterThan(100));
+        final offsetBefore = scrollable.position.pixels;
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('groups-scroll'))),
+        );
+        await gesture.moveBy(const Offset(0, 120));
+        await tester.pumpAndSettle();
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(scrollable.position.pixels, lessThan(offsetBefore));
+        final nav = tester.widget<IosLiquidGlassNav>(
+          find.byType(IosLiquidGlassNav),
+        );
+        expect(nav.condensed, isFalse);
+        expect(tester.getSize(capsule), const Size(354, 66));
+        expect(find.text('GROUPS'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'scrolled branch return keeps nav visible on scroll-up (Android)',
+      (tester) async {
+        final harness = await _signedIn(
+          tester,
+          platform: TargetPlatform.android,
+        );
+        await tester.drag(
+          find.byKey(const Key('groups-scroll')),
+          const Offset(0, -320),
+        );
+        await tester.pumpAndSettle();
+        var slide = tester.widget<AnimatedSlide>(
+          find.byKey(const Key('teilo-android-slide')),
+        );
+        expect(slide.offset.dy, closeTo(1.4, 0.001));
+
+        harness.router.go('/friends');
+        await tester.pumpAndSettle();
+        harness.router.go('/groups');
+        await tester.pumpAndSettle();
+        slide = tester.widget<AnimatedSlide>(
+          find.byKey(const Key('teilo-android-slide')),
+        );
+        expect(slide.offset, Offset.zero);
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byKey(const Key('groups-scroll')),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(scrollable.position.pixels, greaterThan(100));
+        final offsetBefore = scrollable.position.pixels;
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('groups-scroll'))),
+        );
+        await gesture.moveBy(const Offset(0, 120));
+        await tester.pumpAndSettle();
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(scrollable.position.pixels, lessThan(offsetBefore));
+        slide = tester.widget<AnimatedSlide>(
+          find.byKey(const Key('teilo-android-slide')),
+        );
+        final opacity = tester.widget<AnimatedOpacity>(
+          find.byKey(const Key('teilo-android-opacity')),
+        );
+        expect(slide.offset, Offset.zero);
+        expect(opacity.opacity, 1);
+      },
+    );
+
     testWidgets('tab navigation preserves branch navigation state', (
       tester,
     ) async {

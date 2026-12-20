@@ -14,7 +14,6 @@ class AccountPlaceholderScreen extends StatelessWidget {
       key: const Key('account-placeholder'),
       listKey: const Key('account-scroll'),
       title: l10n.tabAccount,
-      fillerCount: 16,
     );
   }
 }

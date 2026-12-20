@@ -14,7 +14,6 @@ class GroupsPlaceholderScreen extends StatelessWidget {
       key: const Key('groups-placeholder'),
       listKey: const Key('groups-scroll'),
       title: l10n.tabGroups,
-      fillerCount: 16,
     );
   }
 }

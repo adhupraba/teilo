@@ -14,7 +14,6 @@ class ActivityPlaceholderScreen extends StatelessWidget {
       key: const Key('activity-placeholder'),
       listKey: const Key('activity-scroll'),
       title: l10n.tabActivity,
-      fillerCount: 16,
     );
   }
 }

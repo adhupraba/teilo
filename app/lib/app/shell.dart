@@ -32,7 +32,6 @@ class _AppShellState extends State<AppShell> {
 
   bool _iosCondensed = false;
   bool _androidHidden = false;
-  double _lastScrollOffset = 0;
 
   @override
   void didUpdateWidget(covariant AppShell oldWidget) {
@@ -42,26 +41,33 @@ class _AppShellState extends State<AppShell> {
     if (previousIndex != nextIndex) {
       _iosCondensed = false;
       _androidHidden = false;
-      _lastScrollOffset = 0;
     }
   }
 
-  bool _handleScroll(ScrollNotification notification, {required bool isIos}) {
-    if (notification.depth != 0 || notification is! ScrollUpdateNotification) {
+  bool _handleScroll(
+    ScrollNotification notification, {
+    required bool isIos,
+    required bool isRoot,
+  }) {
+    if (!isRoot ||
+        notification.depth != 0 ||
+        notification is! ScrollUpdateNotification) {
+      return false;
+    }
+    final scrollDelta = notification.scrollDelta ?? 0;
+    if (scrollDelta == 0) {
       return false;
     }
     final pixels = notification.metrics.pixels;
-    final previous = _lastScrollOffset;
-    final delta = pixels - previous;
-    _lastScrollOffset = pixels;
 
     if (isIos) {
       var condensed = _iosCondensed;
       if (pixels <= 0) {
         condensed = false;
-      } else if (delta > 0 && pixels > TeiloSizes.navCondenseScrollThreshold) {
+      } else if (scrollDelta > 0 &&
+          pixels > TeiloSizes.navCondenseScrollThreshold) {
         condensed = true;
-      } else if (delta < 0) {
+      } else if (scrollDelta < 0) {
         condensed = false;
       }
       if (condensed != _iosCondensed) {
@@ -71,7 +77,7 @@ class _AppShellState extends State<AppShell> {
       }
     } else {
       final hidden = AndroidKernBar.shouldHide(
-        previousOffset: previous,
+        previousOffset: pixels - scrollDelta,
         currentOffset: pixels,
         hidden: _androidHidden,
       );
@@ -123,7 +129,7 @@ class _AppShellState extends State<AppShell> {
         children: <Widget>[
           NotificationListener<ScrollNotification>(
             onNotification: (notification) =>
-                _handleScroll(notification, isIos: isIos),
+                _handleScroll(notification, isIos: isIos, isRoot: showNav),
             child: widget.navigationShell,
           ),
           if (showNav) Positioned.fill(child: navigation),

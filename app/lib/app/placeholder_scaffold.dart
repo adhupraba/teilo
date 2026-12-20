@@ -15,7 +15,7 @@ class PlaceholderScaffold extends StatelessWidget {
     this.subtitle,
     this.details = const <Widget>[],
     this.actions = const <Widget>[],
-    this.fillerCount = 0,
+    this.fillerCount = 40,
     this.listKey,
   });
 

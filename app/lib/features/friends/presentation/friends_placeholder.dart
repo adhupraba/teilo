@@ -14,7 +14,6 @@ class FriendsPlaceholderScreen extends StatelessWidget {
       key: const Key('friends-placeholder'),
       listKey: const Key('friends-scroll'),
       title: l10n.tabFriends,
-      fillerCount: 16,
     );
   }
 }
