@@ -62,18 +62,25 @@ Go module path is `github.com/adhupraba/teilo/server` (tracked in the
   build_runner build --delete-conflicting-outputs`, `flutter gen-l10n`, `git diff --exit-code`).
   `tools/check_app_coverage.py` enforces 100 % line coverage on non-generated files under
   `lib/core/money/` and `lib/core/ledger/` plus `lib/core/sync/sync_policy.dart`, and ≥ 85 %
-  overall `lib/` LCOV line coverage excluding `*.g.dart`, `*.freezed.dart` and
-  `lib/l10n/generated/**`. Golden tests render real bundled fonts at normal, reduced-motion,
-  200 % text-scale and phase variants for both platforms. `tools/check_app_licences.py` reads each
-  shipped runtime package's `LICENSE`/`LICENSE.*` via `pubspec.lock` + the resolved package graph,
-  skips dev-only and non-Android/iOS platform-only packages, checks bundled font OFL files and the
-  Lucide ISC licence, enforces `tools/app-licence-allowlist.txt` (MIT, Apache-2.0, BSD-2-Clause,
-  BSD-3-Clause, ISC, OFL-1.1), uses `tools/app-licence-spdx.json` for Flutter SDK packages whose
-  metadata is not package-local, and verifies the deterministic bundled
-  `app/assets/third_party_notices.json` consumed by About. `make app-format app-analyze
-  app-generate app-drift-check app-test app-goldens app-licence-check app-build-android` run in
-  Linux CI `gate/app`; `make app-build-ios` (`flutter build ios --no-codesign`) runs in the macOS
-  `gate/app-ios` CI job; `make app-get` installs dependencies.
+  overall `lib/` line coverage over the disk-walk universe of non-generated `lib/**/*.dart`
+  sources represented in LCOV (missing executable source fails; reviewed zero-executable barrels,
+  interfaces and constant tables are listed in `tools/app-coverage-zero-code.json`; generated
+  `*.g.dart`, `*.freezed.dart`, `lib/l10n/generated/**` excluded). Golden tests render real
+  bundled fonts at normal, reduced-motion, 200 % text-scale and phase variants for both platforms.
+  `tools/check_app_licences.py` reads each resolved runtime package's `LICENSE`/`LICENSE.*` via
+  `pubspec.lock` + the resolved package graph (dev-only packages excluded), checks bundled font
+  OFL files and the Lucide ISC licence, enforces `tools/app-licence-allowlist.txt` (MIT,
+  Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, OFL-1.1), uses `tools/app-licence-spdx.json` for
+  Flutter SDK packages whose metadata is not package-local, and verifies the deterministic
+  bundled `app/assets/third_party_notices.json` consumed by About. It never skips packages from
+  pubspec `platforms:` metadata: the only approved platform-only exclusions are explicit reviewed
+  Linux-only `nm` and `dbus` entries (MPL-2.0, not linked into Android/iOS) in
+  `tools/app-licence-exclusions.json`, reported in output, excluded from mobile notices, with
+  dependencies still checked; any unlisted non-allowlisted package fails. `make app-format
+  app-analyze app-generate app-drift-check app-test app-goldens app-licence-check
+  app-build-android` run in Linux CI `gate/app`; `make app-build-ios`
+  (`flutter build ios --no-codesign`) runs in the macOS `gate/app-ios` CI job; `make app-get`
+  installs dependencies.
 
 ## Go server (`server/`) — modular monolith
 

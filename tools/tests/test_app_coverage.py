@@ -1,3 +1,4 @@
+import json
 import os
 import pathlib
 import subprocess
@@ -7,6 +8,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools" / "check_app_coverage.py"
+ZERO_CODE = ROOT / "tools" / "app-coverage-zero-code.json"
 
 
 def write_file(path, text):
@@ -38,7 +40,6 @@ def make_app(root, target_lines=None, other_lines=None, extra_records=()):
                 write_file(root / rel, "// source\n")
     if other_lines is None:
         other_lines = {i: 1 if i <= 85 else 0 for i in range(1, 101)}
-    write_file(root / "lib/main.dart", "// source\n")
     write_file(root / "lib/other.dart", "// source\n")
     records = []
     for rel, count in target_files.items():
@@ -172,6 +173,96 @@ class AppCoverageScriptTest(unittest.TestCase):
             make_app(root)
             result = run_script(root, root / "coverage" / "missing.info")
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+    def test_fails_when_disk_source_is_missing_from_lcov(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "app"
+            lcov = make_app(root)
+            write_file(root / "lib/untested.dart", "void untested() {}\n")
+            result = run_script(root, lcov)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            output = result.stdout + result.stderr
+            self.assertIn("lib/untested.dart", output)
+            self.assertIn("missing", output.lower())
+
+    def test_reviewed_zero_code_file_is_excluded_only_when_listed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "app"
+            lcov = make_app(root)
+            write_file(root / "lib/barrel.dart", "export 'other.dart';\n")
+            zero_code = root / "zero_code.json"
+            write_file(
+                zero_code,
+                json.dumps(
+                    {"lib/barrel.dart": "Export-only barrel; no executable statements."}
+                ),
+            )
+            without = run_script(root, lcov)
+            self.assertEqual(
+                without.returncode, 1, without.stdout + without.stderr
+            )
+            self.assertIn("lib/barrel.dart", without.stdout + without.stderr)
+
+            with_flag = run_script(
+                root, lcov, "--zero-code", str(zero_code)
+            )
+            self.assertEqual(
+                with_flag.returncode, 0, with_flag.stdout + with_flag.stderr
+            )
+
+    def test_reviewed_zero_code_file_with_lcov_lines_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "app"
+            extra = (lcov_record("lib/barrel.dart", {1: 1}),)
+            lcov = make_app(root, extra_records=extra)
+            write_file(root / "lib/barrel.dart", "export 'other.dart';\n")
+            zero_code = root / "zero_code.json"
+            write_file(
+                zero_code,
+                json.dumps(
+                    {"lib/barrel.dart": "Export-only barrel; no executable statements."}
+                ),
+            )
+            result = run_script(root, lcov, "--zero-code", str(zero_code))
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("lib/barrel.dart", result.stdout + result.stderr)
+
+    def test_reviewed_zero_code_entry_missing_from_disk_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "app"
+            lcov = make_app(root)
+            zero_code = root / "zero_code.json"
+            write_file(
+                zero_code,
+                json.dumps({"lib/ghost.dart": "Reviewed file no longer present."}),
+            )
+            result = run_script(root, lcov, "--zero-code", str(zero_code))
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("lib/ghost.dart", result.stdout + result.stderr)
+
+    def test_generated_disk_files_absent_from_lcov_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "app"
+            lcov = make_app(root)
+            write_file(root / "lib/core/money/money.g.dart", "// generated\n")
+            write_file(root / "lib/core/api/models/code.freezed.dart", "// generated\n")
+            write_file(
+                root / "lib/l10n/generated/app_localizations.dart",
+                "// generated\n",
+            )
+            result = run_script(root, lcov)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_repo_zero_code_list_is_reviewed_and_documented(self):
+        self.assertTrue(ZERO_CODE.is_file(), "missing reviewed zero-code list")
+        data = json.loads(ZERO_CODE.read_text(encoding="utf-8"))
+        self.assertIsInstance(data, dict)
+        self.assertTrue(data)
+        self.assertNotIn("lib/main.dart", data)
+        for relative, reason in data.items():
+            self.assertIsInstance(reason, str)
+            self.assertTrue(reason.strip(), relative)
+            self.assertTrue((ROOT / "app" / relative).is_file(), relative)
 
 
 if __name__ == "__main__":

@@ -3,12 +3,16 @@
 
 Reads the resolved runtime dependency graph for the Android and iOS app from
 pubspec.lock, .dart_tool/package_graph.json and .dart_tool/package_config.json.
-Each shipped runtime package's LICENSE/LICENSE.* file is classified as an SPDX
-identifier; packages that declare only non-Android/iOS platforms (for example
-Linux/Web/Windows plugin implementations) are not shipped and are skipped with
-their private subtrees. A committed SPDX map (tools/app-licence-spdx.json)
-supplies metadata for SDK/ambiguous packages whose own package directory has no
-LICENSE file.
+Each resolved runtime package's LICENSE/LICENSE.* file is classified as an SPDX
+identifier. Package pubspec platform metadata is never used to skip a package:
+the only platform-only exclusions are the explicit, reviewed Linux-only entries
+in tools/app-licence-exclusions.json (currently nm and dbus, MPL-2.0, pulled by
+connectivity_plus 7.3.2 but never linked into Android/iOS binaries). Every
+exclusion is reported in output, excluded from the shipped mobile notices, and
+its dependencies are still traversed and checked; any unlisted non-allowlisted
+package (including MPL-2.0) fails. A committed SPDX map
+(tools/app-licence-spdx.json) supplies metadata for SDK packages whose own
+package directory has no LICENSE/LICENSE.* file.
 
 Bundled fonts are checked from app/assets/fonts/OFL-*.txt and the Lucide icon
 licence from app/assets/licenses/Lucide-ISC.txt. The allowlist is
@@ -103,82 +107,44 @@ def read_allowlist(path):
     return entries
 
 
-def _indent(line):
-    return len(line) - len(line.lstrip(" "))
-
-
-def _mapping_keys(lines, index, base_indent):
-    keys = []
-    child_indent = None
-    for line in lines[index + 1:]:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        indent = _indent(line)
-        if indent <= base_indent:
-            break
-        if child_indent is None:
-            child_indent = indent
-        if indent == child_indent and ":" in line:
-            key = line.strip().split(":", 1)[0].strip().strip("'\"")
-            if key:
-                keys.append(key)
-    return keys
-
-
-def declared_platforms(pubspec_path):
-    """Return (top_level_platforms, flutter_plugin_platforms) or Nones."""
+def load_exclusions(path):
+    """Load the explicit reviewed platform-only exclusion list."""
+    if not path.is_file():
+        return {}, [f"platform-only exclusion list not found: {path}"]
     try:
-        lines = pubspec_path.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError):
-        return None, None
-    top = None
-    plugin = None
-    for index, line in enumerate(lines):
-        if re.match(r"^platforms:\s*$", line):
-            top = _mapping_keys(lines, index, 0)
-        if re.match(r"^flutter:\s*$", line):
-            flutter_indent = _indent(line)
-            for plugin_index in range(index + 1, len(lines)):
-                candidate = lines[plugin_index]
-                if not candidate.strip() or candidate.lstrip().startswith("#"):
-                    continue
-                if _indent(candidate) <= flutter_indent:
-                    break
-                if candidate.strip() == "plugin:":
-                    plugin_indent = _indent(candidate)
-                    for platform_index in range(
-                        plugin_index + 1, len(lines)
-                    ):
-                        platform_line = lines[platform_index]
-                        if (
-                            not platform_line.strip()
-                            or platform_line.lstrip().startswith("#")
-                        ):
-                            continue
-                        if _indent(platform_line) <= plugin_indent:
-                            break
-                        if re.match(r"^\s*platforms:\s*$", platform_line):
-                            plugin = _mapping_keys(
-                                lines,
-                                platform_index,
-                                _indent(platform_line),
-                            )
-                            break
-                    break
-    return top, plugin
-
-
-def package_supports_mobile(root):
-    pubspec = root / "pubspec.yaml"
-    if not pubspec.is_file():
-        return True
-    top, plugin = declared_platforms(pubspec)
-    targets = {"android", "ios"}
-    if top is not None and not (targets & set(top)):
-        return False
-    if plugin is not None and not (targets & set(plugin)):
-        return False
-    return True
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return {}, [f"could not read platform-only exclusion list: {error}"]
+    if not isinstance(data, dict):
+        return {}, ["platform-only exclusion list must be a JSON object"]
+    entries = {}
+    issues = []
+    for name, entry in data.items():
+        if not isinstance(name, str) or not name.strip():
+            issues.append("platform-only exclusion has invalid package name")
+            continue
+        if not isinstance(entry, dict):
+            issues.append(
+                f"invalid platform-only exclusion entry for package {name}"
+            )
+            continue
+        licence = entry.get("licence")
+        reason = entry.get("reason")
+        if not isinstance(licence, str) or not licence.strip():
+            issues.append(
+                f"platform-only exclusion for package {name} lacks a licence"
+            )
+            continue
+        if not isinstance(reason, str) or not reason.strip():
+            issues.append(
+                f"platform-only exclusion for package {name} lacks a reason"
+            )
+            continue
+        entries[name.strip()] = {
+            "licence": licence.strip(),
+            "reason": reason.strip(),
+        }
+    return entries, issues
 
 
 def parse_pubspec_lock(text):
@@ -262,18 +228,10 @@ def runtime_closure(graph, package_roots, issues):
         root_path = package_roots.get(name)
         if root_path is None:
             issues.append(f"resolved package missing from package config: {name}")
-            runtime.add(name)
-            queue.extend(node.get("dependencies", []))
-            continue
-        if not root_path.is_dir():
+        elif not root_path.is_dir():
             issues.append(f"resolved package directory missing: {name}")
-            runtime.add(name)
-            queue.extend(node.get("dependencies", []))
-            continue
-        if not package_supports_mobile(root_path):
-            # Platform-specific implementation for another target (e.g. the
-            # Linux/Browser/Windows plugin) is not linked into Android/iOS.
-            continue
+        # Traverse every resolved runtime dependency; platform-only exclusions
+        # are applied explicitly later, never inferred from pubspec metadata.
         runtime.add(name)
         queue.extend(node.get("dependencies", []))
     return sorted(runtime)
@@ -443,28 +401,31 @@ def build_notices(
     lock_path,
     spdx_map_path,
     allowlist_path,
+    exclusions_path,
     fonts_dir,
     lucide_path,
 ):
     issues = []
     if not app_root.is_dir():
-        return [], issues + [f"app directory not found: {app_root}"]
+        return [], [], issues + [f"app directory not found: {app_root}"]
     if not allowlist_path.is_file():
-        return [], issues + [f"licence allowlist not found: {allowlist_path}"]
+        return [], [], issues + [f"licence allowlist not found: {allowlist_path}"]
     if not spdx_map_path.is_file():
-        return [], issues + [f"SPDX map not found: {spdx_map_path}"]
+        return [], [], issues + [f"SPDX map not found: {spdx_map_path}"]
     try:
         allowlist = read_allowlist(allowlist_path)
     except OSError as error:
-        return [], issues + [f"could not read allowlist: {error}"]
+        return [], [], issues + [f"could not read allowlist: {error}"]
     if not allowlist:
-        return [], issues + [f"licence allowlist is empty: {allowlist_path}"]
+        return [], [], issues + [f"licence allowlist is empty: {allowlist_path}"]
     try:
         spdx_map = json.loads(spdx_map_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
-        return [], issues + [f"could not read SPDX map: {error}"]
+        return [], [], issues + [f"could not read SPDX map: {error}"]
     if not isinstance(spdx_map, dict):
-        return [], issues + ["SPDX map must be a JSON object"]
+        return [], [], issues + ["SPDX map must be a JSON object"]
+    exclusions, exclusion_issues = load_exclusions(exclusions_path)
+    issues.extend(exclusion_issues)
 
     for label, path in (
         ("package config", package_config_path),
@@ -474,26 +435,37 @@ def build_notices(
         if not path.is_file():
             issues.append(f"{label} not found: {path}")
     if issues:
-        return [], issues
+        return [], [], issues
 
     try:
         package_roots = package_roots_from_config(package_config_path)
     except (OSError, json.JSONDecodeError) as error:
-        return [], issues + [f"could not read package config: {error}"]
+        return [], [], issues + [f"could not read package config: {error}"]
     try:
         graph = json.loads(package_graph_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
-        return [], issues + [f"could not read package graph: {error}"]
+        return [], [], issues + [f"could not read package graph: {error}"]
     try:
         lock = parse_pubspec_lock(lock_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as error:
-        return [], issues + [f"could not read pubspec.lock: {error}"]
+        return [], [], issues + [f"could not read pubspec.lock: {error}"]
 
     runtime = runtime_closure(graph, package_roots, issues)
     notices = []
+    exclusion_reports = []
     for name in runtime:
         if name not in lock:
             issues.append(f"resolved package missing from pubspec.lock: {name}")
+            continue
+        if name in exclusions:
+            entry = exclusions[name]
+            exclusion_reports.append(
+                {
+                    "package": name,
+                    "licence": entry["licence"],
+                    "reason": entry["reason"],
+                }
+            )
             continue
         root = package_roots.get(name)
         if root is None:
@@ -527,7 +499,8 @@ def build_notices(
             notice.get("kind", ""),
         )
     )
-    return notices, issues
+    exclusion_reports.sort(key=lambda entry: entry["package"])
+    return notices, exclusion_reports, issues
 
 
 def render_notices(notices):
@@ -547,6 +520,10 @@ def main(argv=None):
     parser.add_argument(
         "--allowlist",
         default=str(REPO_ROOT / "tools" / "app-licence-allowlist.txt"),
+    )
+    parser.add_argument(
+        "--exclusions",
+        default=str(REPO_ROOT / "tools" / "app-licence-exclusions.json"),
     )
     parser.add_argument("--fonts-dir", default=None)
     parser.add_argument("--lucide-license", default=None)
@@ -590,16 +567,22 @@ def main(argv=None):
         else app_root / "assets" / "third_party_notices.json"
     )
 
-    notices, issues = build_notices(
+    notices, exclusion_reports, issues = build_notices(
         app_root,
         package_config,
         package_graph,
         lock_path,
         pathlib.Path(args.spdx_map).resolve(),
         pathlib.Path(args.allowlist).resolve(),
+        pathlib.Path(args.exclusions).resolve(),
         fonts_dir,
         lucide_path,
     )
+    for report in exclusion_reports:
+        print(
+            "excluded reviewed platform-only package: "
+            f"{report['package']} ({report['licence']}) - {report['reason']}"
+        )
     if issues:
         for issue in issues:
             print(f"error: {issue}")
@@ -616,14 +599,16 @@ def main(argv=None):
             return 1
         print(
             f"app licences ok: {len(notices)} notices verified "
-            f"({output_path})"
+            f"({output_path}); {len(exclusion_reports)} reviewed "
+            "platform-only exclusions reported"
         )
         return 0
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(rendered, encoding="utf-8")
     print(
-        f"app licences ok: wrote {len(notices)} notices to {output_path}"
+        f"app licences ok: wrote {len(notices)} notices to {output_path}; "
+        f"{len(exclusion_reports)} reviewed platform-only exclusions reported"
     )
     return 0
 

@@ -52,16 +52,27 @@ behaviour; all gates must be green with output reported before a change is done.
   files stay committed. `app-test` runs `flutter test --coverage` and
   `tools/check_app_coverage.py`, enforcing 100 % line coverage for every non-generated file under
   `lib/core/money/` and `lib/core/ledger/` plus `lib/core/sync/sync_policy.dart` (missing target
-  paths or LCOV records fail) and overall `lib/` ≥ 85 % over all non-generated `lib/**/*.dart`
-  LCOV DA lines (excluding `*.g.dart`, `*.freezed.dart`, `lib/l10n/generated/**`).
+  paths or LCOV records fail). The overall `lib/` ≥ 85 % denominator is built by walking every
+  non-generated `lib/**/*.dart` file on disk and summing its LCOV DA lines: every disk source must
+  be represented in `coverage/lcov.info` or fail as missing executable source, except genuinely
+  zero-executable barrels, abstract interfaces and constant token tables listed with review
+  reasons in `tools/app-coverage-zero-code.json`. Generated/localization files (`*.g.dart`,
+  `*.freezed.dart`, `lib/l10n/generated/**`) remain excluded; a new untested file cannot silently
+  leave the denominator.
   `make app-goldens` verifies the committed component and motion goldens normally (never
   `--update-goldens`). `make app-licence-check` runs `tools/check_app_licences.py --check`:
-  it reads each shipped runtime package's `LICENSE`/`LICENSE.*` from the resolved package graph,
-  skips dev-only and non-Android/iOS platform-only packages, reads bundled `assets/fonts/OFL-*.txt`
-  font licences and the Lucide ISC licence, enforces the allowlist in
-  `tools/app-licence-allowlist.txt` (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, OFL-1.1),
-  uses `tools/app-licence-spdx.json` for Flutter SDK packages without package-local metadata, and
-  verifies the deterministic bundled `app/assets/third_party_notices.json` consumed by About.
+  it reads each resolved runtime package's `LICENSE`/`LICENSE.*` from the package graph (dev-only
+  packages excluded), reads bundled `assets/fonts/OFL-*.txt` font licences and the Lucide ISC
+  licence, enforces the allowlist in `tools/app-licence-allowlist.txt` (MIT, Apache-2.0,
+  BSD-2-Clause, BSD-3-Clause, ISC, OFL-1.1), uses `tools/app-licence-spdx.json` for Flutter SDK
+  packages without package-local metadata, and verifies the deterministic bundled
+  `app/assets/third_party_notices.json` consumed by About. Package pubspec `platforms:` metadata
+  is never used to skip a package: the only platform-only exclusions are the explicit reviewed
+  Linux-only entries `nm` and `dbus` in `tools/app-licence-exclusions.json` (MPL-2.0, pulled by
+  `connectivity_plus` 7.3.2, never linked into Android/iOS binaries). The checker reports every
+  exclusion on stdout, leaves excluded packages out of the mobile notices, continues traversing
+  and checking their dependencies, and fails on any unlisted non-allowlisted package (including
+  MPL-2.0).
   `make app-build-android` builds a debug APK and an unsigned release APK; the separate macOS CI
   job `gate/app-ios` runs `make app-build-ios` (`flutter build ios --no-codesign`). The Patrol
   emulator smoke flow remains a Phase 5 hardening gate; the current `integration_test/` placeholder
@@ -98,6 +109,14 @@ behaviour; all gates must be green with output reported before a change is done.
   ruleset-required `gate/app` context. `tools/check_app_coverage.py`,
   `tools/check_app_licences.py`, their fixtures under `tools/tests/`, and the committed
   `app/assets/third_party_notices.json` are checked by `make tool-test` and `gate/app`.
+- **Platform-only licence exclusion decision (2026-12-20):** the plan-pinned
+  `connectivity_plus` 7.3.2 dependency resolves Linux-only `nm` and `dbus` (MPL-2.0), which are
+  not linked into Android/iOS binaries. They are excluded from mobile third-party notices only
+  through the explicit reviewed entries in `tools/app-licence-exclusions.json` (licence plus
+  Linux-only origin/reason), reported on every checker run, and their dependencies are still
+  checked. The checker does not skip packages from pubspec `platforms:` metadata; unlisted
+  non-allowlisted packages, including MPL-2.0, fail. Zero-executable coverage exceptions are
+  similarly explicit and reviewed in `tools/app-coverage-zero-code.json`.
 - Server secrets and personal data stay out of logs/spans by construction (`obs.Attr` allowlist)
   and the `gate/server` tests cover fixtures, PII redaction and no-op telemetry defaults.
 - `.github/rulesets/main.json` requires `gate/server`, `gate/app`, `gate/api` and `gate/repo` on

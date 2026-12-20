@@ -4,20 +4,28 @@
 Gates (plan Phase 3 Task 15):
   - Every non-generated Dart file under lib/core/money/ and lib/core/ledger/,
     plus lib/core/sync/sync_policy.dart, must have 100% line coverage.
-  - Overall lib/ line coverage (all non-generated lib/**/*.dart records present
-    in coverage/lcov.info) must be at least 85%.
+  - Overall lib/ line coverage must be at least 85%.
 
 Denominator and exclusions:
+  - The coverage universe is every non-generated lib/**/*.dart file on disk.
+    Each file must be represented by executable DA lines in coverage/lcov.info;
+    a source file missing from LCOV is reported and fails the gate, so a new
+    untested file cannot silently disappear from the denominator.
+  - Genuinely zero-executable sources (export-only barrels, abstract interfaces
+    and constant token tables that Dart coverage never instruments) are listed
+    explicitly in tools/app-coverage-zero-code.json with a review reason. A
+    listed file that is absent from disk or unexpectedly has executable LCOV
+    lines fails; every other disk source needs LCOV DA records.
   - LCOV DA records are counted per executable line (max hit count if a line is
     reported more than once).
   - Excluded from both the 100% targets and the overall denominator:
     *.g.dart, *.freezed.dart and lib/l10n/generated/**.
-  - The overall denominator is every remaining lib/**/*.dart file in the LCOV
-    file; missing target paths on disk or missing target records in LCOV fail
-    the check.
+  - The overall denominator is the sum of executable DA lines across all
+    non-generated disk lib/**/*.dart files except reviewed zero-code sources.
 """
 
 import argparse
+import json
 import pathlib
 import sys
 
@@ -25,6 +33,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 TARGET_DIRS = ("lib/core/money", "lib/core/ledger")
 TARGET_FILES = ("lib/core/sync/sync_policy.dart",)
 DEFAULT_MIN_OVERALL = 85.0
+DEFAULT_ZERO_CODE = REPO_ROOT / "tools" / "app-coverage-zero-code.json"
 
 
 def is_excluded(relative_path):
@@ -104,11 +113,63 @@ def collect_targets(app_root):
     return sorted(set(targets)), missing
 
 
-def check_coverage(lcov_path, app_root, min_overall=DEFAULT_MIN_OVERALL):
+def collect_disk_sources(app_root):
+    lib_root = app_root / "lib"
+    if not lib_root.is_dir():
+        return []
+    sources = []
+    for child in sorted(lib_root.rglob("*.dart")):
+        if not child.is_file():
+            continue
+        rel = child.relative_to(app_root).as_posix()
+        if is_excluded(rel):
+            continue
+        sources.append(rel)
+    return sources
+
+
+def load_zero_code(path):
+    issues = []
+    if not path.is_file():
+        return {}, [f"reviewed zero-code list not found: {path}"]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return {}, [f"could not read reviewed zero-code list: {error}"]
+    if not isinstance(data, dict):
+        return {}, ["reviewed zero-code list must be a JSON object"]
+    entries = {}
+    for relative, reason in data.items():
+        if not isinstance(relative, str) or not relative.strip():
+            issues.append("reviewed zero-code entry has invalid path")
+            continue
+        if not isinstance(reason, str) or not reason.strip():
+            issues.append(
+                f"reviewed zero-code entry lacks a reason: {relative}"
+            )
+            continue
+        normalized = relative.replace("\\", "/")
+        if normalized.startswith("./"):
+            normalized = normalized[2:]
+        entries[normalized] = reason.strip()
+    return entries, issues
+
+
+def check_coverage(
+    lcov_path,
+    app_root,
+    min_overall=DEFAULT_MIN_OVERALL,
+    zero_code_path=None,
+):
     issues = []
     targets, missing = collect_targets(app_root)
     for entry in missing:
         issues.append(f"missing target path: {entry}")
+
+    zero_code = {}
+    if zero_code_path is not None:
+        zero_code, zero_issues = load_zero_code(zero_code_path)
+        issues.extend(zero_issues)
 
     if not lcov_path.is_file():
         issues.append(f"LCOV report not found: {lcov_path}")
@@ -119,6 +180,18 @@ def check_coverage(lcov_path, app_root, min_overall=DEFAULT_MIN_OVERALL):
     except (OSError, UnicodeDecodeError) as error:
         issues.append(f"could not read LCOV report {lcov_path}: {error}")
         return issues
+
+    disk_sources = collect_disk_sources(app_root)
+    disk_source_set = set(disk_sources)
+    for relative, _reason in sorted(zero_code.items()):
+        if relative not in disk_source_set:
+            issues.append(
+                f"reviewed zero-code entry missing from disk: {relative}"
+            )
+        elif records.get(relative):
+            issues.append(
+                f"reviewed zero-code file has executable LCOV lines: {relative}"
+            )
 
     for relative in targets:
         lines = records.get(relative)
@@ -140,13 +213,25 @@ def check_coverage(lcov_path, app_root, min_overall=DEFAULT_MIN_OVERALL):
 
     overall_total = 0
     overall_covered = 0
-    for relative, lines in records.items():
-        if not relative.startswith("lib/"):
+    reviewed_zero_count = 0
+    for relative in disk_sources:
+        if relative in zero_code:
+            reviewed_zero_count += 1
             continue
-        if is_excluded(relative):
+        lines = records.get(relative)
+        if not lines:
+            issues.append(
+                f"missing executable source from LCOV report: {relative}"
+            )
             continue
         overall_total += len(lines)
         overall_covered += sum(1 for hits in lines.values() if hits > 0)
+
+    if reviewed_zero_count:
+        print(
+            f"reviewed zero-executable sources excluded from denominator: "
+            f"{reviewed_zero_count}"
+        )
 
     if overall_total == 0:
         issues.append("no non-generated lib/ lines found in LCOV report")
@@ -184,6 +269,14 @@ def main(argv=None):
         default=DEFAULT_MIN_OVERALL,
         help="Minimum overall lib/ line coverage percentage (default: 85.0)",
     )
+    parser.add_argument(
+        "--zero-code",
+        default=None,
+        help=(
+            "Reviewed zero-executable source list JSON (defaults to "
+            "tools/app-coverage-zero-code.json for the repository app/)"
+        ),
+    )
     args = parser.parse_args(argv)
 
     app_root = pathlib.Path(args.app_root).resolve()
@@ -196,7 +289,18 @@ def main(argv=None):
         print(f"error: app directory not found: {args.app_root}")
         return 1
 
-    issues = check_coverage(lcov_path, app_root, args.min_overall)
+    zero_code_path = None
+    if args.zero_code:
+        zero_code_path = pathlib.Path(args.zero_code).resolve()
+    elif app_root == (REPO_ROOT / "app").resolve():
+        zero_code_path = DEFAULT_ZERO_CODE
+
+    issues = check_coverage(
+        lcov_path,
+        app_root,
+        args.min_overall,
+        zero_code_path,
+    )
     for issue in issues:
         print(f"error: {issue}")
     return 1 if issues else 0

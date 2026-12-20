@@ -55,10 +55,26 @@
     {
       "kind": "package",
       "licence": "Apache-2.0",
+      "name": "app_links_linux",
+      "package": "app_links_linux",
+      "source": "https://pub.dev/packages/app_links_linux",
+      "version": "1.0.5"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
       "name": "app_links_platform_interface",
       "package": "app_links_platform_interface",
       "source": "https://pub.dev/packages/app_links_platform_interface",
       "version": "2.0.4"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
+      "name": "app_links_web",
+      "package": "app_links_web",
+      "source": "https://pub.dev/packages/app_links_web",
+      "version": "1.0.5"
     },
     {
       "kind": "package",
@@ -223,6 +239,14 @@
     {
       "kind": "package",
       "licence": "BSD-3-Clause",
+      "name": "ffi_leak_tracker",
+      "package": "ffi_leak_tracker",
+      "source": "https://pub.dev/packages/ffi_leak_tracker",
+      "version": "0.1.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
       "name": "file",
       "package": "file",
       "source": "https://pub.dev/packages/file",
@@ -247,6 +271,14 @@
     {
       "kind": "package",
       "licence": "BSD-3-Clause",
+      "name": "firebase_core_web",
+      "package": "firebase_core_web",
+      "source": "https://pub.dev/packages/firebase_core_web",
+      "version": "4.3.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
       "name": "firebase_messaging",
       "package": "firebase_messaging",
       "source": "https://pub.dev/packages/firebase_messaging",
@@ -259,6 +291,14 @@
       "package": "firebase_messaging_platform_interface",
       "source": "https://pub.dev/packages/firebase_messaging_platform_interface",
       "version": "4.12.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "firebase_messaging_web",
+      "package": "firebase_messaging_web",
+      "source": "https://pub.dev/packages/firebase_messaging_web",
+      "version": "4.4.0"
     },
     {
       "kind": "package",
@@ -311,10 +351,34 @@
     {
       "kind": "package",
       "licence": "BSD-3-Clause",
+      "name": "flutter_secure_storage_linux",
+      "package": "flutter_secure_storage_linux",
+      "source": "https://pub.dev/packages/flutter_secure_storage_linux",
+      "version": "3.0.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
       "name": "flutter_secure_storage_platform_interface",
       "package": "flutter_secure_storage_platform_interface",
       "source": "https://pub.dev/packages/flutter_secure_storage_platform_interface",
       "version": "2.1.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter_secure_storage_web",
+      "package": "flutter_secure_storage_web",
+      "source": "https://pub.dev/packages/flutter_secure_storage_web",
+      "version": "2.1.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter_secure_storage_windows",
+      "package": "flutter_secure_storage_windows",
+      "source": "https://pub.dev/packages/flutter_secure_storage_windows",
+      "version": "4.2.2"
     },
     {
       "kind": "package",
@@ -367,6 +431,14 @@
     {
       "kind": "package",
       "licence": "BSD-3-Clause",
+      "name": "google_identity_services_web",
+      "package": "google_identity_services_web",
+      "source": "https://pub.dev/packages/google_identity_services_web",
+      "version": "0.3.3+1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
       "name": "google_sign_in",
       "package": "google_sign_in",
       "source": "https://pub.dev/packages/google_sign_in",
@@ -395,6 +467,14 @@
       "package": "google_sign_in_platform_interface",
       "source": "https://pub.dev/packages/google_sign_in_platform_interface",
       "version": "3.1.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "google_sign_in_web",
+      "package": "google_sign_in_web",
+      "source": "https://pub.dev/packages/google_sign_in_web",
+      "version": "1.1.3"
     },
     {
       "kind": "package",
@@ -639,10 +719,34 @@
     {
       "kind": "package",
       "licence": "BSD-3-Clause",
+      "name": "path_provider_linux",
+      "package": "path_provider_linux",
+      "source": "https://pub.dev/packages/path_provider_linux",
+      "version": "2.2.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
       "name": "path_provider_platform_interface",
       "package": "path_provider_platform_interface",
       "source": "https://pub.dev/packages/path_provider_platform_interface",
       "version": "2.1.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "path_provider_windows",
+      "package": "path_provider_windows",
+      "source": "https://pub.dev/packages/path_provider_windows",
+      "version": "2.3.1"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "petitparser",
+      "package": "petitparser",
+      "source": "https://pub.dev/packages/petitparser",
+      "version": "7.3.0"
     },
     {
       "kind": "package",
@@ -767,10 +871,34 @@
     {
       "kind": "package",
       "licence": "BSD-3-Clause",
+      "name": "shared_preferences_linux",
+      "package": "shared_preferences_linux",
+      "source": "https://pub.dev/packages/shared_preferences_linux",
+      "version": "2.4.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
       "name": "shared_preferences_platform_interface",
       "package": "shared_preferences_platform_interface",
       "source": "https://pub.dev/packages/shared_preferences_platform_interface",
       "version": "2.4.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "shared_preferences_web",
+      "package": "shared_preferences_web",
+      "source": "https://pub.dev/packages/shared_preferences_web",
+      "version": "2.4.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "shared_preferences_windows",
+      "package": "shared_preferences_windows",
+      "source": "https://pub.dev/packages/shared_preferences_windows",
+      "version": "2.4.1"
     },
     {
       "kind": "package",
@@ -787,6 +915,14 @@
       "package": "sign_in_with_apple_platform_interface",
       "source": "https://pub.dev/packages/sign_in_with_apple_platform_interface",
       "version": "2.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "sign_in_with_apple_web",
+      "package": "sign_in_with_apple_web",
+      "source": "https://pub.dev/packages/sign_in_with_apple_web",
+      "version": "3.0.0"
     },
     {
       "kind": "package",
@@ -983,10 +1119,42 @@
     {
       "kind": "package",
       "licence": "BSD-3-Clause",
+      "name": "url_launcher_linux",
+      "package": "url_launcher_linux",
+      "source": "https://pub.dev/packages/url_launcher_linux",
+      "version": "3.2.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "url_launcher_macos",
+      "package": "url_launcher_macos",
+      "source": "https://pub.dev/packages/url_launcher_macos",
+      "version": "3.2.6"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
       "name": "url_launcher_platform_interface",
       "package": "url_launcher_platform_interface",
       "source": "https://pub.dev/packages/url_launcher_platform_interface",
       "version": "2.3.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "url_launcher_web",
+      "package": "url_launcher_web",
+      "source": "https://pub.dev/packages/url_launcher_web",
+      "version": "2.4.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "url_launcher_windows",
+      "package": "url_launcher_windows",
+      "source": "https://pub.dev/packages/url_launcher_windows",
+      "version": "3.1.7"
     },
     {
       "kind": "package",
@@ -1035,6 +1203,30 @@
       "package": "web_socket_channel",
       "source": "https://pub.dev/packages/web_socket_channel",
       "version": "3.0.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "win32",
+      "package": "win32",
+      "source": "https://pub.dev/packages/win32",
+      "version": "6.4.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "xdg_directories",
+      "package": "xdg_directories",
+      "source": "https://pub.dev/packages/xdg_directories",
+      "version": "1.1.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "xml",
+      "package": "xml",
+      "source": "https://pub.dev/packages/xml",
+      "version": "7.2.0"
     },
     {
       "kind": "package",

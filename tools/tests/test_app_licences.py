@@ -10,6 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools" / "check_app_licences.py"
 REPO_NOTICES = ROOT / "app" / "assets" / "third_party_notices.json"
 REPO_PUBSPEC = ROOT / "app" / "pubspec.yaml"
+REPO_EXCLUSIONS = ROOT / "tools" / "app-licence-exclusions.json"
 ALLOWED = {
     "MIT",
     "Apache-2.0",
@@ -352,7 +353,7 @@ class AppLicenceCheckerTest(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("MPL-2.0", result.stdout + result.stderr)
 
-    def test_skips_non_target_platform_packages_and_their_subtree(self):
+    def test_top_level_platform_metadata_does_not_skip_unlisted_mpl(self):
         with tempfile.TemporaryDirectory() as tmp:
             fixture = LicenceFixture(pathlib.Path(tmp))
             fixture.add_package("runtime", license_text="MIT")
@@ -361,22 +362,19 @@ class AppLicenceCheckerTest(unittest.TestCase):
                 pubspec="name: linux_only\nplatforms:\n  linux:\n",
                 license_text="MPL-2.0",
             )
-            linux_child = fixture.add_package(
-                "linux_child", license_text="MPL-2.0"
-            )
+            fixture.add_package("linux_child", license_text="MPL-2.0")
             fixture.graph_packages["linux_only"]["dependencies"] = ["linux_child"]
-            self.assertTrue((linux_child / "LICENSE").exists())
             fixture.write_manifests(
                 root_dependencies=["runtime", "linux_only"]
             )
             result = run_checker(fixture)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            packages = {n["package"] for n in load_notices(fixture.output)}
-            self.assertIn("runtime", packages)
-            self.assertNotIn("linux_only", packages)
-            self.assertNotIn("linux_child", packages)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            output = result.stdout + result.stderr
+            self.assertIn("linux_only", output)
+            self.assertIn("MPL-2.0", output)
+            self.assertFalse(fixture.output.exists())
 
-    def test_skips_web_only_plugin_and_its_subtree(self):
+    def test_web_only_plugin_mpl_is_not_skipped_by_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:
             fixture = LicenceFixture(pathlib.Path(tmp))
             fixture.add_package("runtime", license_text="MIT")
@@ -390,9 +388,79 @@ class AppLicenceCheckerTest(unittest.TestCase):
             )
             fixture.write_manifests(root_dependencies=["runtime", "web_only"])
             result = run_checker(fixture)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            output = result.stdout + result.stderr
+            self.assertIn("web_only", output)
+            self.assertIn("MPL-2.0", output)
+
+    def test_explicit_reviewed_exclusions_report_nm_and_dbus(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = LicenceFixture(pathlib.Path(tmp))
+            fixture.add_package("runtime", license_text="MIT")
+            fixture.add_package("nm", license_text="MPL-2.0")
+            fixture.add_package("dbus", license_text="MPL-2.0")
+            fixture.graph_packages["nm"]["dependencies"] = ["dbus"]
+            fixture.write_manifests(root_dependencies=["runtime", "nm"])
+            result = run_checker(fixture)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            output = result.stdout + result.stderr
+            self.assertIn("nm", output)
+            self.assertIn("dbus", output)
+            self.assertIn("MPL-2.0", output)
+            self.assertIn("excluded", output.lower())
             packages = {n["package"] for n in load_notices(fixture.output)}
-            self.assertNotIn("web_only", packages)
+            self.assertIn("runtime", packages)
+            self.assertNotIn("nm", packages)
+            self.assertNotIn("dbus", packages)
+            checked = run_checker(fixture, "--check")
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            self.assertIn("nm", checked.stdout)
+            self.assertIn("dbus", checked.stdout)
+            self.assertIn("MPL-2.0", checked.stdout)
+
+    def test_excluded_package_dependency_is_still_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = LicenceFixture(pathlib.Path(tmp))
+            fixture.add_package("runtime", license_text="MIT")
+            fixture.add_package("nm", license_text="MPL-2.0")
+            fixture.add_package("hidden_mpl", license_text="MPL-2.0")
+            fixture.graph_packages["nm"]["dependencies"] = ["hidden_mpl"]
+            fixture.write_manifests(root_dependencies=["runtime", "nm"])
+            result = run_checker(fixture)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            output = result.stdout + result.stderr
+            self.assertIn("hidden_mpl", output)
+            self.assertIn("MPL-2.0", output)
+
+    def test_reviewed_exclusion_list_is_explicit_and_only_nm_dbus(self):
+        self.assertTrue(REPO_EXCLUSIONS.is_file(), REPO_EXCLUSIONS)
+        data = json.loads(REPO_EXCLUSIONS.read_text(encoding="utf-8"))
+        self.assertEqual(set(data), {"nm", "dbus"})
+        for name, entry in data.items():
+            self.assertEqual(entry["licence"], "MPL-2.0", name)
+            reason = entry["reason"]
+            self.assertIsInstance(reason, str)
+            self.assertIn("Linux", reason, name)
+            self.assertIn("connectivity_plus", reason, name)
+        self.assertIn("NetworkManager", data["nm"]["reason"])
+        self.assertIn("nm", data["dbus"]["reason"])
+        self.assertNotIn("platforms", json.dumps(data).lower())
+
+    def test_malformed_exclusion_entry_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = LicenceFixture(pathlib.Path(tmp))
+            fixture.add_package("runtime", license_text="MIT")
+            fixture.write_manifests(root_dependencies=["runtime"])
+            exclusions = fixture.root / "exclusions.json"
+            write_file(
+                exclusions,
+                json.dumps({"nm": {"licence": "MPL-2.0", "reason": ""}}),
+            )
+            result = run_checker(
+                fixture, "--exclusions", str(exclusions)
+            )
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("exclusion", (result.stdout + result.stderr).lower())
 
     def test_fails_when_lucide_or_font_licence_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -452,6 +520,8 @@ class AppLicenceCheckerTest(unittest.TestCase):
         self.assertIn("JetBrainsMono", packages)
         self.assertIn("Lucide", packages)
         self.assertNotIn("alchemist", packages)
+        self.assertNotIn("nm", packages)
+        self.assertNotIn("dbus", packages)
         font_packages = {
             n["package"] for n in notices if n["licence"] == "OFL-1.1"
         }
