@@ -232,14 +232,16 @@ List<TokenLiteralHit> scanSourceForLiterals(String source) {
 /// Whether a package-relative [path] is subject to the token-literal lint.
 ///
 /// Only Dart files under `lib/` are scanned, excluding the token and motion
-/// token directories plus generated `*.g.dart` and `*.freezed.dart` files.
+/// token directories, operational timing constants under `lib/core/time/`
+/// plus generated `*.g.dart` and `*.freezed.dart` files.
 bool isTokenLiteralLintScannedPath(String path) {
   final normalized = path.replaceAll(RegExp(r'\\'), '/');
   if (!normalized.startsWith('lib/') || !normalized.endsWith('.dart')) {
     return false;
   }
   if (normalized.startsWith('lib/design/tokens/') ||
-      normalized.startsWith('lib/design/motion/')) {
+      normalized.startsWith('lib/design/motion/') ||
+      normalized.startsWith('lib/core/time/')) {
     return false;
   }
   if (normalized.endsWith('.g.dart') || normalized.endsWith('.freezed.dart')) {

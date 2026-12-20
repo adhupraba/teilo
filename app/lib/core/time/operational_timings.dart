@@ -1,0 +1,31 @@
+/// Named operational timings for networking and reconnect backoff.
+///
+/// These are operational timeouts and retry delays, not design motion tokens.
+/// Keeping them here lets UI code use motion tokens while the API client and
+/// SSE connection reference named constants instead of raw durations.
+abstract final class OperationalTimings {
+  /// Connect timeout for regular API requests.
+  static const Duration connectTimeout = Duration(seconds: 10);
+
+  /// Send timeout for regular API requests.
+  static const Duration sendTimeout = Duration(seconds: 30);
+
+  /// Receive timeout for regular API requests and SSE heartbeats.
+  static const Duration receiveTimeout = Duration(seconds: 60);
+
+  /// Reconnect delays for the SSE cursor stream, capped at 30 seconds.
+  static const List<Duration> sseReconnectBackoff = <Duration>[
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+  ];
+
+  /// Converts a server-provided number of seconds into a [Duration].
+  ///
+  /// Used for `Retry-After` headers while keeping raw `Duration` constructors
+  /// out of the API layer.
+  static Duration durationFromSeconds(int seconds) =>
+      Duration(seconds: seconds);
+}

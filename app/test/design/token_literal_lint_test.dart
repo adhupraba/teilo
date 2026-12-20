@@ -80,33 +80,36 @@ final okAlpha = TeiloColors.paper.withValues(alpha: TeiloAlphas.paperTint);
   });
 
   group('isTokenLiteralLintScannedPath', () {
-    test(
-      'scans lib sources but excludes tokens, motion and generated code',
-      () {
-        expect(
-          isTokenLiteralLintScannedPath('lib/features/home/row.dart'),
-          isTrue,
-        );
-        expect(isTokenLiteralLintScannedPath('lib/app/app.dart'), isTrue);
-        expect(
-          isTokenLiteralLintScannedPath('lib/design/tokens/teilo_colors.dart'),
-          isFalse,
-        );
-        expect(
-          isTokenLiteralLintScannedPath('lib/design/motion/flash.dart'),
-          isFalse,
-        );
-        expect(isTokenLiteralLintScannedPath('lib/core/model.g.dart'), isFalse);
-        expect(
-          isTokenLiteralLintScannedPath('lib/core/model.freezed.dart'),
-          isFalse,
-        );
-        expect(
-          isTokenLiteralLintScannedPath('test/app_boot_test.dart'),
-          isFalse,
-        );
-      },
-    );
+    test('scans lib sources but excludes tokens, motion, operational time and '
+        'generated code', () {
+      expect(
+        isTokenLiteralLintScannedPath('lib/features/home/row.dart'),
+        isTrue,
+      );
+      expect(isTokenLiteralLintScannedPath('lib/app/app.dart'), isTrue);
+      expect(
+        isTokenLiteralLintScannedPath('lib/core/api/api_client.dart'),
+        isTrue,
+      );
+      expect(
+        isTokenLiteralLintScannedPath('lib/design/tokens/teilo_colors.dart'),
+        isFalse,
+      );
+      expect(
+        isTokenLiteralLintScannedPath('lib/design/motion/flash.dart'),
+        isFalse,
+      );
+      expect(
+        isTokenLiteralLintScannedPath('lib/core/time/operational_timings.dart'),
+        isFalse,
+      );
+      expect(isTokenLiteralLintScannedPath('lib/core/model.g.dart'), isFalse);
+      expect(
+        isTokenLiteralLintScannedPath('lib/core/model.freezed.dart'),
+        isFalse,
+      );
+      expect(isTokenLiteralLintScannedPath('test/app_boot_test.dart'), isFalse);
+    });
   });
 
   group('repository lib lint', () {
