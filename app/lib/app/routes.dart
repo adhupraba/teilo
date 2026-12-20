@@ -25,7 +25,7 @@ import 'package:teilo/features/groups/presentation/group_members_placeholder.dar
 import 'package:teilo/features/groups/presentation/group_settings_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_settle_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_stats_placeholder.dart';
-import 'package:teilo/features/groups/presentation/groups_placeholder.dart';
+import 'package:teilo/features/groups/presentation/groups_screen.dart';
 import 'package:teilo/features/invites/presentation/invite_join_placeholder.dart';
 import 'package:teilo/features/invites/presentation/join_error_placeholder.dart';
 
@@ -104,6 +104,9 @@ abstract final class TeiloRoutes {
     return '$friends/${Uri.encodeComponent(userId)}';
   }
 }
+
+/// Returns the group detail route location for [groupId].
+String goGroup(String groupId) => TeiloRoutes.group(groupId);
 
 Page<void> _teiloRoutePage(
   GoRouterState state,
@@ -231,7 +234,7 @@ List<RouteBase> buildTeiloRoutes() {
               path: '/groups',
               pageBuilder: (context, state) => _teiloRoutePage(
                 state,
-                const GroupsPlaceholderScreen(),
+                const GroupsScreen(),
                 kind: TeiloTransitionKind.root,
               ),
               routes: <RouteBase>[

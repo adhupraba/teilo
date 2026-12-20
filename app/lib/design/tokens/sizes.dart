@@ -245,4 +245,13 @@ abstract final class TeiloSizes {
 
   /// Boot progress track height.
   static const double bootProgressHeight = 4;
+
+  /// Currency picker key height.
+  static const double currencyKeyHeight = 58;
+
+  /// Icon picker option height.
+  static const double iconOptionHeight = 48;
+
+  /// Colour picker swatch extent.
+  static const double colourSwatchSize = 44;
 }
