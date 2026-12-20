@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/design/components/components.dart';
+import 'package:teilo/design/motion/flash.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/expenses/data/expenses_repository.dart';
 import 'package:teilo/features/expenses/presentation/widgets/expense_party.dart';
@@ -45,6 +46,10 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
   String? _editingId;
   String? _error;
   String? _busyId;
+  final Map<String, ExpenseCommentRowData> _exitingRows =
+      <String, ExpenseCommentRowData>{};
+  final Map<String, int> _exitingIndices = <String, int>{};
+  final Set<String> _exitingIds = <String>{};
 
   @override
   void initState() {
@@ -64,6 +69,24 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant CommentsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.expenseId != oldWidget.expenseId) {
+      _editingId = null;
+      _error = null;
+      _busyId = null;
+      _exitingRows.clear();
+      _exitingIndices.clear();
+      _exitingIds.clear();
+    }
+    if (widget.readOnly && !oldWidget.readOnly) {
+      _editingId = null;
+      _error = null;
+      _busyId = null;
+    }
+  }
+
   void _onComposerChanged() {
     if (mounted) {
       setState(() {});
@@ -77,7 +100,7 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
 
   Future<void> _post() async {
     final body = _composerController.text;
-    if (!_validBody(body) || _busyId != null) {
+    if (widget.readOnly || !_validBody(body) || _busyId != null) {
       return;
     }
     final l10n = AppLocalizations.of(context)!;
@@ -108,6 +131,9 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
   }
 
   void _startEdit(ExpenseCommentRowData row) {
+    if (widget.readOnly) {
+      return;
+    }
     setState(() {
       _editingId = row.comment.id;
       _editController.text = row.comment.body;
@@ -128,7 +154,7 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
 
   Future<void> _saveEdit(ExpenseCommentRowData row) async {
     final body = _editController.text;
-    if (!_validBody(body) || _busyId != null) {
+    if (widget.readOnly || !_validBody(body) || _busyId != null) {
       return;
     }
     final l10n = AppLocalizations.of(context)!;
@@ -159,29 +185,37 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
     }
   }
 
-  Future<void> _delete(ExpenseCommentRowData row) async {
-    if (_busyId != null) {
+  Future<void> _delete(ExpenseCommentRowData row, {required int index}) async {
+    if (widget.readOnly || _busyId != null) {
       return;
     }
     final l10n = AppLocalizations.of(context)!;
+    final id = row.comment.id;
     setState(() {
-      _busyId = row.comment.id;
+      _busyId = id;
       _error = null;
+      _exitingRows[id] = row;
+      _exitingIndices[id] = index;
+      _exitingIds.add(id);
     });
     try {
       await ref
           .read(expensesRepositoryProvider)
-          .deleteComment(row.comment.id, row.comment.serverVersion);
+          .deleteComment(id, row.comment.serverVersion);
       if (!mounted) {
         return;
       }
+      final reducedMotion = TeiloMotion.resolve(context).reducedMotion;
       setState(() {
         _busyId = null;
-        if (_editingId == row.comment.id) {
+        if (_editingId == id) {
           _editingId = null;
           _editController.clear();
         }
       });
+      if (reducedMotion) {
+        _finishExit(id);
+      }
     } on Object {
       if (!mounted) {
         return;
@@ -189,8 +223,29 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
       setState(() {
         _busyId = null;
         _error = l10n.errorUnknown;
+        _exitingIds.remove(id);
+        _exitingRows.remove(id);
+        _exitingIndices.remove(id);
       });
     }
+  }
+
+  void _finishExit(String id) {
+    if (!mounted) {
+      return;
+    }
+    if (!_exitingIds.contains(id) && !_exitingRows.containsKey(id)) {
+      return;
+    }
+    setState(() {
+      _exitingIds.remove(id);
+      _exitingRows.remove(id);
+      _exitingIndices.remove(id);
+      if (_editingId == id) {
+        _editingId = null;
+        _editController.clear();
+      }
+    });
   }
 
   @override
@@ -201,6 +256,33 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
         const <ExpenseCommentRowData>[];
     final now = ref.watch(groupsClockProvider).now().toLocal();
     final composerValid = _validBody(_composerController.text);
+    final displayRows =
+        <({ExpenseCommentRowData row, bool exiting, int order})>[];
+    final seenIds = <String>{};
+    for (var index = 0; index < rows.length; index++) {
+      final row = rows[index];
+      final id = row.comment.id;
+      seenIds.add(id);
+      displayRows.add((
+        row: row,
+        exiting: _exitingIds.contains(id),
+        order: index,
+      ));
+    }
+    final pendingExits =
+        _exitingRows.entries
+            .where((entry) => !seenIds.contains(entry.key))
+            .toList()
+          ..sort((first, second) {
+            final a = _exitingIndices[first.key] ?? 0;
+            final b = _exitingIndices[second.key] ?? 0;
+            return a.compareTo(b);
+          });
+    for (final entry in pendingExits) {
+      final raw = _exitingIndices[entry.key] ?? displayRows.length;
+      final target = raw.clamp(0, displayRows.length);
+      displayRows.insert(target, (row: entry.value, exiting: true, order: raw));
+    }
     return TeiloTile(
       key: const Key('expense-detail-comments'),
       borderRadius: TeiloRadii.xl,
@@ -234,26 +316,45 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
             ],
           ),
           const SizedBox(height: TeiloSpacing.x2),
-          if (rows.isEmpty)
+          if (displayRows.isEmpty)
             const SizedBox(height: TeiloSpacing.x2)
           else
-            for (final row in rows)
-              _CommentRow(
-                key: ValueKey<String>('comment-row-${row.comment.id}'),
-                row: row,
-                profiles: widget.profiles,
-                currentUserId: widget.currentUserId,
-                readOnly: widget.readOnly,
-                now: now,
-                editing: _editingId == row.comment.id,
-                editController: _editController,
-                busy: _busyId != null,
-                canSaveEdit:
-                    _validBody(_editController.text) && _busyId == null,
-                onStartEdit: () => _startEdit(row),
-                onSaveEdit: () => unawaited(_saveEdit(row)),
-                onCancelEdit: _cancelEdit,
-                onDelete: () => unawaited(_delete(row)),
+            for (final item in displayRows)
+              _CommentMotion(
+                key: ValueKey<String>('comment-motion-${item.row.comment.id}'),
+                exiting: item.exiting,
+                onExitComplete: () => _finishExit(item.row.comment.id),
+                child: FlashOnChange(
+                  trigger:
+                      '${item.row.comment.updatedAt.microsecondsSinceEpoch}:'
+                      '${item.row.pending}',
+                  highlight: item.exiting,
+                  borderRadius: TeiloBorders.all(TeiloRadii.xl),
+                  child: _CommentRow(
+                    key: ValueKey<String>('comment-row-${item.row.comment.id}'),
+                    row: item.row,
+                    profiles: widget.profiles,
+                    currentUserId: widget.currentUserId,
+                    readOnly: widget.readOnly || item.exiting,
+                    now: now,
+                    editing:
+                        !widget.readOnly &&
+                        !item.exiting &&
+                        _editingId == item.row.comment.id,
+                    editController: _editController,
+                    busy: _busyId != null || item.exiting,
+                    canSaveEdit:
+                        !widget.readOnly &&
+                        !item.exiting &&
+                        _validBody(_editController.text) &&
+                        _busyId == null,
+                    onStartEdit: () => _startEdit(item.row),
+                    onSaveEdit: () => unawaited(_saveEdit(item.row)),
+                    onCancelEdit: _cancelEdit,
+                    onDelete: () =>
+                        unawaited(_delete(item.row, index: item.order)),
+                  ),
+                ),
               ),
           if (!widget.readOnly) ...<Widget>[
             const SizedBox(height: TeiloSpacing.x4),
@@ -422,7 +523,7 @@ class _CommentRow extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: TeiloSpacing.x2),
-                  if (editing)
+                  if (editing && !readOnly)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
@@ -492,6 +593,46 @@ class _CommentRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CommentMotion extends StatelessWidget {
+  const new({
+    super.key,
+    required this.exiting,
+    required this.onExitComplete,
+    required this.child,
+  });
+
+  final bool exiting;
+  final VoidCallback onExitComplete;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = TeiloMotion.resolve(context);
+    final duration = exiting ? motion.exit : motion.standard;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: exiting ? 1 : 0, end: exiting ? 0 : 1),
+      duration: duration,
+      curve: motion.easeStandard,
+      onEnd: exiting ? onExitComplete : null,
+      builder: (context, value, child) {
+        final t = value.clamp(0.0, 1.0);
+        return SizeTransition(
+          sizeFactor: AlwaysStoppedAnimation<double>(t),
+          alignment: Alignment.topCenter,
+          child: FadeTransition(
+            opacity: AlwaysStoppedAnimation<double>(t),
+            child: Transform.translate(
+              offset: Offset(0, TeiloSpacing.x4 * (1 - t)),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: child,
     );
   }
 }

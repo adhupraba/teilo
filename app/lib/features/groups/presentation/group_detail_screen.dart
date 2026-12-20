@@ -106,7 +106,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(groupDetailProvider(widget.groupId));
     final sync = ref.watch(syncControllerProvider);
-    final showDeletedNotice = ref.watch(expenseDeletedNoticeProvider);
+    final deletedNoticeGroupId = ref.watch(expenseDeletedNoticeProvider);
+    final showDeletedNotice = deletedNoticeGroupId == widget.groupId;
     final data = state.data;
     final padding = MediaQuery.paddingOf(context);
     final isIos = Theme.of(context).platform == TargetPlatform.iOS;

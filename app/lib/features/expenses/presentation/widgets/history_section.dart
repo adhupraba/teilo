@@ -53,7 +53,9 @@ class HistorySection extends ConsumerWidget {
     final activities =
         ref.watch(expenseActivitiesProvider(expenseId)).value ??
         const <Activity>[];
-    final pager = ref.watch(expenseHistoryPagerProvider(expenseId));
+    final pager = readOnly
+        ? null
+        : ref.watch(expenseHistoryPagerProvider(expenseId));
     final createdActivityAt = _expenseAddedTime(activities);
     final createdAt = createdActivityAt ?? row.expense.updatedAt;
     final creatorName = _actorName(
@@ -138,10 +140,11 @@ class HistorySection extends ConsumerWidget {
                 ],
               ),
             ),
-          ActivityPagerFooter(
-            key: const Key('expense-history-pager'),
-            pager: pager,
-          ),
+          if (!readOnly && pager != null)
+            ActivityPagerFooter(
+              key: const Key('expense-history-pager'),
+              pager: pager,
+            ),
           if (!readOnly)
             Align(
               alignment: Alignment.centerLeft,

@@ -1472,7 +1472,11 @@ class Component extends DCLogic {
       exSync: ex && ex.pending ? 'Saved · syncing' : (g.left ? 'Read-only' : 'Synced'),
       exMode: modeName, exCount: exIds.length + (exIds.length === 1 ? ' participant' : ' participants'),
       exSegs: ex ? exIds.map((i) => ({ tone: P[i].tone, w: (exS[i] / ex.total * 100).toFixed(2) })) : [],
-      exRows: ex ? exIds.map((i) => ({ ini: P[i].ini, name: i === 'a' ? 'Alice' : P[i].name, tone: P[i].tone, amt: this.fmt(exS[i], g.cur), extra: (exPaid[i] ? 'paid ' + this.fmt(exPaid[i], g.cur) : '') + (ex.mode === 'percent' ? ' · ' + this.pctStr(ex.w[i]) : ex.mode === 'shares' ? ' · ' + ex.w[i] + '×' : ' · 1×') })) : [],
+      exRows: ex ? exIds.map((i) => {
+        const paidExtra = exPaid[i] ? 'paid ' + this.fmt(exPaid[i], g.cur) : '';
+        const weightExtra = ex.mode === 'percent' ? ' · ' + this.pctStr(ex.w[i]) : ex.mode === 'shares' ? ' · ' + ex.w[i] + '×' : ex.mode === 'equal' ? ' · 1×' : '';
+        return { ini: P[i].ini, name: i === 'a' ? 'Alice' : P[i].name, tone: P[i].tone, amt: this.fmt(exS[i], g.cur), extra: paidExtra + weightExtra };
+      }) : [],
       exHasNote: !!(ex && ex.note), exNote: ex ? ex.note : '',
       exComments: ex ? ex.comments.map((c, ci) => {
         const editing = !!(st.editComment && st.editComment.idx === ci);

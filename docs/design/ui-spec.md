@@ -757,16 +757,19 @@ are from `theme-tokens.md`.
   `{name} edited this expense`, `{name} deleted this expense`, `{name} commented: “{body}”`
   (newest first; `expense_added` is represented by the created line, and unknown activity types
   fall back to `{name} changed this expense`). Older per-expense activity is fetched on demand
-  from `GET /v1/activity?expense_id={id}&before={cursor}` and cached in Drift; at the list end an
-  inline loading footer shows `Loading older activity…`, and a failed page shows
-  `Couldn't load older activity.` + **Retry** (no auto-retry loop). Delete expense text button
-  (rose) below the timeline opens confirm sheet (kind deleteExpense); confirm soft-deletes
-  locally, returns to group Expenses with notice "Expense deleted."; left groups hide
-  edit/delete.
+  from `GET /v1/activity?expense_id={id}&before={cursor}` and cached in Drift only when the
+  list-end footer becomes visible in the viewport (scrolling to the end of history triggers the
+  page request; left groups render cached local history only and never request older pages); at
+  the list end an inline loading footer shows `Loading older activity…`, and a failed page shows
+  `Couldn't load older activity.` + **Retry** (no auto-retry loop; hidden in left groups). Delete
+  expense text button (rose) below the timeline opens confirm sheet (kind deleteExpense);
+  confirm soft-deletes locally, returns to group Expenses with notice "Expense deleted."; left
+  groups hide edit/delete.
 - **States:** content, pending sync (`Saved · syncing`), left read-only (lock key instead of
   Edit, hidden Delete, comments input replaced with read-only note, hero sync label
-  `Read-only`), comment empty (Post disabled/no-op), edit/delete own comments and pending
-  markers, older history loading/error/retry and cached rows, error if deep-linked expense
+  `Read-only`, local cached history only with no older-page request or retry footer), comment
+  empty (Post disabled/no-op), edit/delete own comments and pending markers, older history
+  visibility-triggered loading/error/retry and cached rows, error if deep-linked expense
   missing locally (fallback: fetch group snapshot via the group detail provider, then show
   "Expense not found in this group" with Back), edit/comment conflict handled by notice.
 - **Shared edit/delete pattern:** the Payments tab's **Edit payment** sheet (§5.11) mirrors this
@@ -774,8 +777,9 @@ are from `theme-tokens.md`.
   version-gated **Save changes** action and a **Delete payment** action that opens the same compact
   Confirm sheet (kind `deleteSettlement`, §5.33).
 - **Motion:** push; sections stagger d1–d6; amount hero shared transition from list row (Hero
-  with `flightShuttleBuilder`, tabular digits keep width); comment insert; delete row remove
-  slide + flash; back pop.
+  with `flightShuttleBuilder`, tabular digits keep width); comment insert rises/fades in; delete
+  row remove slides/fades out with height collapse and acid flash (token durations; reduced
+  motion collapses instantly); back pop.
 - **Deep link:** `/groups/{groupId}/expenses/{expenseId}`.
 
 ### 5.15 Settle up

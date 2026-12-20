@@ -104,6 +104,16 @@ Future<void> _seedLocalActivity(
   );
 }
 
+Future<void> _scrollToHistoryEnd(WidgetTester tester) async {
+  final scrollable = tester.state<ScrollableState>(
+    find.byType(Scrollable).first,
+  );
+  scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+  await tester.pump();
+  await tester.pump();
+  await tester.pumpAndSettle();
+}
+
 Future<ProviderContainer> _pumpHistoryScreen(
   WidgetTester tester, {
   required AppDatabase db,
@@ -400,6 +410,13 @@ void main() {
         );
 
         expect(find.text('Bob edited this expense'), findsOneWidget);
+        expect(apiClient.requests, isEmpty);
+        expect(
+          find.text('Bob commented: “Same table on Sunday?”'),
+          findsNothing,
+        );
+
+        await _scrollToHistoryEnd(tester);
         expect(
           find.text('Bob commented: “Same table on Sunday?”'),
           findsOneWidget,
@@ -429,9 +446,13 @@ void main() {
         catalog: catalog,
         apiClient: apiClient,
       );
+      expect(find.text('Bob edited this expense'), findsOneWidget);
+      expect(find.byKey(const Key('activity-pager-loading')), findsNothing);
+      expect(apiClient.requests, isEmpty);
+
+      await _scrollToHistoryEnd(tester);
       expect(find.byKey(const Key('activity-pager-loading')), findsOneWidget);
       expect(find.text('Loading older activity…'), findsOneWidget);
-      expect(find.text('Bob edited this expense'), findsOneWidget);
       expect(apiClient.requests, hasLength(1));
 
       gate.complete(
@@ -467,6 +488,10 @@ void main() {
           catalog: catalog,
           apiClient: apiClient,
         );
+        expect(find.byKey(const Key('activity-pager-error')), findsNothing);
+        expect(apiClient.requests, isEmpty);
+
+        await _scrollToHistoryEnd(tester);
         expect(find.byKey(const Key('activity-pager-error')), findsOneWidget);
         expect(find.text("Couldn't load older activity."), findsOneWidget);
         expect(find.byKey(const Key('activity-pager-retry')), findsOneWidget);
@@ -697,12 +722,14 @@ void main() {
     }
 
     ActivityPager donePager() {
-      return ActivityPager(
+      final pager = ActivityPager(
         fetchPage: (_) async => const api.ActivityListResponse(
           items: <api.Activity>[],
           nextBefore: null,
         ),
       );
+      addTearDown(pager.dispose);
+      return pager;
     }
 
     Future<void> settle(WidgetTester tester, double phase) async {
@@ -717,6 +744,24 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(target));
       await tester.pumpAndSettle();
+    }
+
+    Future<void> settleAtHistoryEnd(
+      WidgetTester tester,
+      double phase, {
+      required Key target,
+    }) async {
+      await tester.pumpAndSettle();
+      final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      if (find.byKey(target).evaluate().isNotEmpty) {
+        await tester.ensureVisible(find.byKey(target));
+        await tester.pumpAndSettle();
+      }
     }
 
     goldenTest(
@@ -800,6 +845,17 @@ void main() {
       (context) {
         final gate = Completer<api.ActivityListResponse>();
         final pager = ActivityPager(fetchPage: (_) => gate.future);
+        addTearDown(() {
+          pager.dispose();
+          if (!gate.isCompleted) {
+            gate.complete(
+              const api.ActivityListResponse(
+                items: <api.Activity>[],
+                nextBefore: null,
+              ),
+            );
+          }
+        });
         return host(
           detail: detailFor(),
           row: rowFor(),
@@ -814,7 +870,7 @@ void main() {
       ],
       reducedMotion: true,
       phases: const <double>[0],
-      phaseAction: (tester, phase) => settleAtBottom(
+      phaseAction: (tester, phase) => settleAtHistoryEnd(
         tester,
         phase,
         target: const Key('activity-pager-loading'),
@@ -827,6 +883,7 @@ void main() {
         final pager = ActivityPager(
           fetchPage: (_) async => throw const NetworkFailure(),
         );
+        addTearDown(pager.dispose);
         return host(
           detail: detailFor(),
           row: rowFor(),
@@ -841,7 +898,7 @@ void main() {
       ],
       reducedMotion: true,
       phases: const <double>[0],
-      phaseAction: (tester, phase) => settleAtBottom(
+      phaseAction: (tester, phase) => settleAtHistoryEnd(
         tester,
         phase,
         target: const Key('activity-pager-error'),

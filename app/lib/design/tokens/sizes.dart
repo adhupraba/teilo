@@ -270,8 +270,8 @@ abstract final class TeiloSizes {
   /// Expense detail hero category dot extent.
   static const double expenseHeroDotSize = 6;
 
-  /// Compact comment composer and inline edit field height.
-  static const double commentInputHeight = 44;
+  /// Comment composer and inline edit field minimum touch height.
+  static const double commentInputHeight = 48;
 
   /// Icon picker option height.
   static const double iconOptionHeight = 48;

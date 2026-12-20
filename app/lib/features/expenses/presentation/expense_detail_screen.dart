@@ -113,7 +113,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
       if (!mounted) {
         return;
       }
-      ref.read(expenseDeletedNoticeProvider.notifier).show();
+      ref.read(expenseDeletedNoticeProvider.notifier).show(widget.groupId);
       final router = GoRouter.maybeOf(context);
       if (router != null) {
         if (router.canPop()) {

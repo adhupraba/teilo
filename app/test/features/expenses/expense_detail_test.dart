@@ -15,6 +15,8 @@ import 'package:teilo/core/money/currency.dart';
 import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/core/sync/outbox.dart';
 import 'package:teilo/core/sync/push_engine.dart';
+import 'package:teilo/core/sync/sync_controller.dart'
+    show syncApiClientProvider;
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
@@ -437,6 +439,21 @@ void main() {
         expect(conflict.entityId, 'c-conflict');
       },
     );
+  });
+
+  test('expense deleted notice is scoped to a group id and dismisses', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final sub = container.listen(expenseDeletedNoticeProvider, (_, _) {});
+    addTearDown(sub.close);
+    final notifier = container.read(expenseDeletedNoticeProvider.notifier);
+    expect(container.read(expenseDeletedNoticeProvider), isNull);
+    notifier.show('g-a');
+    expect(container.read(expenseDeletedNoticeProvider), 'g-a');
+    notifier.dismiss();
+    expect(container.read(expenseDeletedNoticeProvider), isNull);
+    notifier.show('g-b');
+    expect(container.read(expenseDeletedNoticeProvider), 'g-b');
   });
 
   group('SplitBreakdown rendering modes', () {
@@ -872,7 +889,67 @@ void main() {
       );
     });
 
-    testWidgets('renders at 200% text scale without overflow', (tester) async {
+    testWidgets('comment insert and delete animate when motion is on', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedGroupDetailFixture(db);
+      await _seedComment(
+        db,
+        id: 'c-own',
+        authorId: 'user-1',
+        body: 'I will book it.',
+      );
+      await _pumpDetailScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        reducedMotion: false,
+      );
+
+      await _enterVisible(
+        tester,
+        find.byKey(const Key('comment-input')),
+        'New comment while moving',
+      );
+      await tester.ensureVisible(find.byKey(const Key('comment-post')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('comment-post')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('New comment while moving'), findsOneWidget);
+
+      final deleteButton = find.byKey(
+        const ValueKey<String>('comment-delete-c-own'),
+      );
+      await tester.ensureVisible(deleteButton);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(
+        find.byKey(const ValueKey<String>('comment-row-c-own')),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey<String>('comment-row-c-own')),
+          matching: find.byType(SizeTransition),
+        ),
+        findsWidgets,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('comment-row-c-own')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('renders note, comments and edit at 200% text scale', (
+      tester,
+    ) async {
       final db = openGroupsTestDb();
       await seedGroupDetailFixture(db);
       await _seedExpenseWithParts(
@@ -886,8 +963,85 @@ void main() {
         authorId: 'bob',
         body: 'Same table on Sunday? I can book it.',
       );
+      await _seedComment(
+        db,
+        id: 'c-own',
+        authorId: 'user-1',
+        body: 'I will book it.',
+      );
       await _pumpDetailScreen(tester, db: db, catalog: catalog, textScale: 2);
       expect(find.byKey(const Key('expense-detail-screen')), findsOneWidget);
+      expect(find.byKey(const Key('expense-detail-note')), findsOneWidget);
+      expect(find.text('I will book it.'), findsOneWidget);
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('comment-edit-c-own')),
+      );
+      expect(find.byKey(const Key('comment-edit-input')), findsOneWidget);
+      expect(find.byKey(const Key('comment-edit-save')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _tapVisible(tester, find.byKey(const Key('comment-edit-cancel')));
+      expect(find.text('I will book it.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('left read-only note renders at 200% text scale', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedLeftGroupFixture(db);
+      await _pumpDetailScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        groupId: 'g-left',
+        expenseId: 'e-tapas',
+        textScale: 2,
+      );
+      expect(find.byKey(const Key('expense-detail-screen')), findsOneWidget);
+      expect(find.byKey(const Key('comments-readonly-note')), findsOneWidget);
+      expect(
+        find.text('Comments are read-only after leaving the group.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('read-only transition clears an open comment edit field', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedGroupDetailFixture(db);
+      await _seedComment(
+        db,
+        id: 'c-own',
+        authorId: 'user-1',
+        body: 'I will book it.',
+      );
+      await _pumpDetailScreen(tester, db: db, catalog: catalog);
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('comment-edit-c-own')),
+      );
+      expect(find.byKey(const Key('comment-edit-input')), findsOneWidget);
+
+      await db.groupMembersDao.markLeft(
+        'g-eur',
+        'user-1',
+        leftAt: DateTime.utc(2026, 12, 19, 12),
+        updatedAt: DateTime.utc(2026, 12, 19, 12),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('comment-edit-input')), findsNothing);
+      expect(find.byKey(const Key('comment-edit-save')), findsNothing);
+      expect(find.byKey(const Key('comment-input')), findsNothing);
+      expect(find.byKey(const Key('comments-readonly-note')), findsOneWidget);
+      expect(
+        find.byKey(const Key('expense-detail-readonly-lock')),
+        findsOneWidget,
+      );
+      expect(find.text('I will book it.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -928,7 +1082,48 @@ void main() {
       );
       expect(find.text('READ-ONLY'), findsOneWidget);
       expect(find.text('Tapas at El Born'), findsOneWidget);
+      expect(find.byKey(const Key('expense-history-pager')), findsNothing);
     });
+
+    testWidgets(
+      'left group renders cached history without activity requests or retry',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await seedLeftGroupFixture(db);
+        await _seedActivity(
+          db,
+          id: 'a-left-edit',
+          groupId: 'g-left',
+          expenseId: 'e-tapas',
+          type: 'expense_updated',
+          actorId: 'meera',
+        );
+        final apiClient = FakeApi();
+        final harness = await pumpTeiloRouter(
+          tester,
+          authState: const AuthState.signedIn('user-1'),
+          bootState: const BootState.readyAuthenticated(testAuthUser),
+          database: db,
+          reducedMotion: true,
+          extraOverrides: <Override>[
+            syncApiClientProvider.overrideWithValue(apiClient),
+          ],
+        );
+        harness.router.go('/groups/g-left/expenses/e-tapas');
+        await tester.pumpAndSettle();
+
+        expect(
+          apiClient.calls.where((call) => call.operation == 'activity'),
+          isEmpty,
+        );
+        expect(find.text('Meera edited this expense'), findsOneWidget);
+        expect(find.byKey(const Key('expense-history-pager')), findsNothing);
+        expect(find.byKey(const Key('activity-pager-loading')), findsNothing);
+        expect(find.byKey(const Key('activity-pager-error')), findsNothing);
+        expect(find.byKey(const Key('activity-pager-retry')), findsNothing);
+        expect(find.byKey(const Key('expense-detail-delete')), findsNothing);
+      },
+    );
 
     testWidgets(
       'delete confirm soft-deletes locally, returns to Expenses with notice',

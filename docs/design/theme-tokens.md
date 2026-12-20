@@ -68,6 +68,9 @@ Money colour is never the only signal — every figure also has a label (`Owed t
 | `acid.flash28` | `rgba(216,245,88,.28)` | New/updated row flash |
 | `rose.tint08` | `rgba(255,107,132,.08)` | Negative chip fill, offline strip fill |
 | `rose.border35` | `rgba(255,107,132,.35)` | Negative chip border, danger card |
+| `ink.border` | `rgba(11,12,15,.25)` | Inverted category code border on the signal expense hero |
+| `hero.ring` | `rgba(11,12,15,.22)` | Decorative ring on the signal expense hero |
+| `hero.divider` | `rgba(11,12,15,.20)` | Divider on the signal expense hero |
 | `scrim` | `rgba(0,0,0,.38)` | Sheet scrim |
 | `stage.behind.shade` | `brightness(.6)` iOS; `brightness(.62)` Android | Stage behind a modal sheet |
 | `grid.line` | `rgba(241,238,230,.035)` | 28 px blueprint grid |
@@ -151,6 +154,9 @@ Money figures always use tabular numerals (`font-variant-numeric: tabular-nums`;
 | `body.lede` | Inter Tight 400 | 13.5–14.5 px / 1.45–1.5 | 0 | muted | Screen intros |
 | `body.tileTitle` | Inter Tight 600 | 13–13.5 px / 1.2 | −0.01 em | paper | List row primary text, people names |
 | `body.groupName` | Inter Tight 700 | 15 px / 1.2 | −0.02 em | paper | Group list name |
+| `expense.commentName` | Inter Tight 700 | 12 px / 1.2 | −0.01 em | paper | Expense detail comment author |
+| `expense.commentBody` | Inter Tight 400 | 13 px / 1.45 | −0.01 em | paper | Expense detail comment body |
+| `expense.note` | Inter Tight 400 | 14 px / 1.5 | −0.01 em | paper | Expense detail note card body |
 | `label.mono` | JetBrains Mono 500–700 | 9–10 px / 1.3 | 0.04–0.10 em, uppercase | muted/faint | Kickers, metadata, field labels, section headers, keys |
 | `label.monoSmall` | JetBrains Mono 600–700 | 8–8.5 px / 1.2 | 0.04–0.08 em, uppercase | faint/muted | Sub-row metadata, tags (`YOU`), small chips |
 | `label.cta` | JetBrains Mono 800 | 11–11.5 px / 1.0 | 0.10 em, uppercase | ink on signal; paper on key | Primary CTA, tall keys (buttons are 10 px) |
@@ -191,6 +197,7 @@ Common usage:
 | Token | Value | Applied to |
 |---|---|---|
 | `radius.xs` | 6 px | Tiny tags (`YOU`) |
+| `radius.commentBubble` | 5 px | Top-left corner of comment bubbles (other corners `radius.lg` 16 px) |
 | `radius.sm` | 8–9 px | Small icon tiles, chips, `.delta`, selected tab inner |
 | `radius.md` | 11–12 px | Small keys, category code, segmented inner active, switch knob |
 | `radius.key` | 14 px | Keys, text fields, search, toggle row |
@@ -223,6 +230,16 @@ reflow content; grids expand, sheets cap at 640 px width and centre **[Call]**.
 Condensed iOS nav: `.cnd .icap` width 236, height 54; labels hidden (`max-height:0`, opacity 0),
 lens width quarters. Android bar hide triggers: scroll down > 70 px and delta > 3; shows on
 scroll up > 3 or top < 40.
+
+Expense detail hero chrome: signal card radius 26 px with a 170 px decorative ring offset
+`right -50 px`, `top -60 px`, 1 px `hero.ring` border; the category/date tag leads with a 6 px
+ink dot and the inverted code tile uses `radius.md` 12 px with 12% ink fill (`ink.tint12`) and
+`ink.border` border. Comment composer and inline edit fields are 48 px minimum touch height
+(`commentInputHeight`) with `radius.key` 14 px and graphite fill; comment bubbles use
+`radius.commentBubble` 5 px top-left with `radius.lg` 16 px remaining corners and `line.hairline`
+border. Comment insert/remove uses token motion: insert `standard` (240 ms) rise/fade, delete
+`exit` (220 ms) slide/fade/height collapse plus `flash` (1.7 s) acid highlight; reduced motion
+collapses both instantly.
 
 ### 3.4 Navigation and deep-link model
 

@@ -125,8 +125,8 @@ class ActivityPager extends ChangeNotifier {
 /// Inline list-end footer for an [ActivityPager].
 ///
 /// Shows the shared loading row while an older page is in flight, or the
-/// inline error copy with a manual Retry key after a failure. When mounted
-/// near the viewport and [autoLoad] is true, it requests one page; that first
+/// inline error copy with a manual Retry key after a failure. When it is
+/// visible in the viewport and [autoLoad] is true, it requests one page; that
 /// auto-load is done at most once per scroll position so a visible error never
 /// loops and later pages require scrolling again.
 class ActivityPagerFooter extends StatefulWidget {
@@ -158,7 +158,7 @@ class _ActivityPagerFooterState extends State<ActivityPagerFooter> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _maybeAutoLoad(initial: true);
+        _maybeAutoLoad();
       }
     });
   }
@@ -175,6 +175,11 @@ class _ActivityPagerFooterState extends State<ActivityPagerFooter> {
       return;
     }
     _autoRequested = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _maybeAutoLoad();
+      }
+    });
     _maybeAutoLoad();
   }
 
@@ -195,7 +200,7 @@ class _ActivityPagerFooterState extends State<ActivityPagerFooter> {
     return bottomRight.dy > 0 && topLeft.dy < viewportHeight;
   }
 
-  void _maybeAutoLoad({bool initial = false}) {
+  void _maybeAutoLoad() {
     if (!mounted || !widget.autoLoad) {
       return;
     }
@@ -203,7 +208,7 @@ class _ActivityPagerFooterState extends State<ActivityPagerFooter> {
     if (_autoRequested || !pager.hasMore || pager.isLoading || pager.hasError) {
       return;
     }
-    if (!initial && !_isVisible()) {
+    if (!_isVisible()) {
       return;
     }
     _autoRequested = true;

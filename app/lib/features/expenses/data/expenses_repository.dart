@@ -125,27 +125,33 @@ groupExpensesProvider = StreamProvider.autoDispose
       return ref.watch(expensesRepositoryProvider).watchExpenseRows(groupId);
     });
 
-/// Whether Group detail should show the `Expense deleted.` notice toast.
-final NotifierProvider<ExpenseDeletedNoticeController, bool>
+/// Group id waiting to show the one-shot `Expense deleted.` notice toast.
+///
+/// Auto-disposes when no Group detail screen is listening so leaving a group
+/// without dismissing the toast cannot leak it into a later group visit.
+final NotifierProvider<ExpenseDeletedNoticeController, String?>
 expenseDeletedNoticeProvider =
-    NotifierProvider<ExpenseDeletedNoticeController, bool>(
+    NotifierProvider.autoDispose<ExpenseDeletedNoticeController, String?>(
       ExpenseDeletedNoticeController.new,
     );
 
-/// Stores a one-shot expense-deleted notice surfaced on Expenses after pop.
-class ExpenseDeletedNoticeController extends Notifier<bool> {
+/// Stores a one-shot expense-deleted notice scoped to a group id.
+class ExpenseDeletedNoticeController extends Notifier<String?> {
   @override
-  bool build() => false;
+  String? build() => null;
 
-  /// Requests the notice toast on the returned Expenses tab.
-  void show() {
-    state = true;
+  /// Requests the notice toast on [groupId]'s Expenses tab.
+  void show(String groupId) {
+    if (state == groupId) {
+      return;
+    }
+    state = groupId;
   }
 
   /// Dismisses the notice toast.
   void dismiss() {
-    if (state) {
-      state = false;
+    if (state != null) {
+      state = null;
     }
   }
 }
