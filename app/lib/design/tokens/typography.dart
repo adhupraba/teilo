@@ -306,6 +306,16 @@ abstract final class TeiloTypography {
     color: TeiloColors.muted,
   );
 
+  /// Wrapping invite URL in the Members & invites list: mono 10.5 px.
+  static const TextStyle inviteUrl = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 10.5,
+    height: 1.35,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.02 * 10.5,
+    color: TeiloColors.paper,
+  );
+
   /// Sub-row metadata, tags and small chips (`label.monoSmall`).
   static const TextStyle labelMonoSmall = TextStyle(
     fontFamily: fontFamilyMono,

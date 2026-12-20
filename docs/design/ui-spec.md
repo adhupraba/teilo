@@ -1010,8 +1010,9 @@ are from `theme-tokens.md`.
   `Colour` 5 swatches; list tile:
   - **Currency · EUR** with code tile `$€¥`; if group has any expense or settlement rows
     (soft-deleted included): sub `Locked · expenses exist` + dashed lock key on right; if empty:
-    sub `Change` + small key **Change** that cycles the fixture currency (production: currency
-    picker sheet with searchable ISO list, same constraint).
+    sub `Change` + small key **Change** that opens a full sheet titled `Change currency` with
+    Cancel and the searchable ISO 4217 currency grid; picking a currency closes the sheet and
+    immediately queues the update.
   - **Simplify debts** toggle; **Mute notifications** toggle.
   - **Members & invites** row: icon, sub `N members · M active links`, chevron → Members &
     invites.
@@ -1069,8 +1070,13 @@ are from `theme-tokens.md`.
   copyable URL.
 - **States:** owner vs member; invites empty vs list; invite revoked; link created on another
   device; removal eligibility; pending? commands not version-gated; offline mutations queued
-  where available (invite create needs server; show offline error notice if offline **[Call]**);
-  left groups inaccessible.
+  where available (invite create needs server; show offline error notice if offline; revoke
+  failure notice `Couldn't revoke the invite link. Check your connection and try again.`); left
+  groups inaccessible. Opening Members & invites refreshes the active invite list metadata from
+  the server; if that refresh fails it silently keeps the locally cached active links (only
+  explicit create/revoke failures show notices). Adding a known member writes the local
+  membership + outbox command immediately, closes the sheet, updates the list and shows
+  `{name} added to the group.`; it queues offline and is never blocked on the network.
 - **Motion:** push; row removal; share sheet slide; notice toast.
 
 ### 5.27 Share / invite sheet
@@ -1254,7 +1260,11 @@ dismiss.
   notice.
 - **Version/currency/data errors:** currency locked problem surfaces inline on Currency row /
   notice; `group_not_empty` on delete shows notice; `allocation_mismatch` maps to validation
-  note; `not_member` treats resource as gone (left).
+  note; `not_member` treats resource as gone (left). Action notices use exact copy:
+  `member_limit_reached` → "This group has reached its member limit."; `balance_not_zero` →
+  "Settle this balance in this group first."; `group_not_empty` → "This group still has
+  expenses or payments. It can't be deleted."; `group_currency_locked` → "Currency can't change
+  because expenses or payments exist."; unknown failures → "Something went wrong. Try again."
 - **Unknown group snapshot:** if a sync/change row references a group missing locally, client
   fetches `GET /v1/groups/{id}/snapshot` and merges; while fetching show an inline loading card
   in that group screen only (not a global spinner), error with Retry.

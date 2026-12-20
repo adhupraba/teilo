@@ -23,10 +23,10 @@ import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart'
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
-import 'package:teilo/features/groups/presentation/group_members_placeholder.dart';
-import 'package:teilo/features/groups/presentation/group_settings_placeholder.dart';
+import 'package:teilo/features/groups/presentation/group_settings_screen.dart';
 import 'package:teilo/features/groups/presentation/group_stats_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
+import 'package:teilo/features/groups/presentation/members_screen.dart';
 import 'package:teilo/features/invites/presentation/invite_join_placeholder.dart';
 import 'package:teilo/features/invites/presentation/join_error_placeholder.dart';
 import 'package:teilo/features/settle/presentation/settle_up_screen.dart';
@@ -103,6 +103,16 @@ abstract final class TeiloRoutes {
   /// Returns the Group stats location for [groupId].
   static String groupStats(String groupId) {
     return '$groups/${Uri.encodeComponent(groupId)}/stats';
+  }
+
+  /// Returns the Group settings location for [groupId].
+  static String groupSettings(String groupId) {
+    return '$groups/${Uri.encodeComponent(groupId)}/settings';
+  }
+
+  /// Returns the Members & invites location for [groupId].
+  static String groupMembers(String groupId) {
+    return '$groups/${Uri.encodeComponent(groupId)}/members';
   }
 
   /// Returns the expense detail location for [groupId] and [expenseId].
@@ -328,7 +338,7 @@ List<RouteBase> buildTeiloRoutes() {
                       path: 'settings',
                       pageBuilder: (context, state) => _teiloRoutePage(
                         state,
-                        GroupSettingsPlaceholderScreen(
+                        GroupSettingsScreen(
                           groupId: state.pathParameters['groupId']!,
                         ),
                         kind: TeiloTransitionKind.push,
@@ -338,7 +348,7 @@ List<RouteBase> buildTeiloRoutes() {
                       path: 'members',
                       pageBuilder: (context, state) => _teiloRoutePage(
                         state,
-                        GroupMembersPlaceholderScreen(
+                        MembersScreen(
                           groupId: state.pathParameters['groupId']!,
                         ),
                         kind: TeiloTransitionKind.push,
