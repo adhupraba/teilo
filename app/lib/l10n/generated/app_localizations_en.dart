@@ -783,4 +783,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newGroupSaved => 'Saved';
+
+  @override
+  String syncPillSemantic(String status, String action) {
+    return '$status, $action';
+  }
+
+  @override
+  String get groupsMonogramFallback => 'NG';
 }

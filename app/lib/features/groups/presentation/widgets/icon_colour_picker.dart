@@ -28,15 +28,17 @@ IconData? groupIconFor(String icon) {
   return TeiloIcons.groupGlyphs[icon];
 }
 
-/// Returns the 1–2 letter monogram for a group name (`NG` when empty).
-String groupMonogramFor(String name) {
-  final words = name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((word) => word.isNotEmpty)
-      .toList();
+/// Returns a 1–2 character alphanumeric monogram, or [fallback] when empty.
+String groupMonogramFor(String name, {String fallback = ''}) {
+  final words = <String>[];
+  for (final raw in name.trim().split(RegExp(r'\s+'))) {
+    final letters = raw.replaceAll(RegExp('[^A-Za-z0-9]'), '');
+    if (letters.isNotEmpty) {
+      words.add(letters);
+    }
+  }
   if (words.isEmpty) {
-    return 'NG';
+    return fallback;
   }
   if (words.length == 1) {
     final word = words.first;

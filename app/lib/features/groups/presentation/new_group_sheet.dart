@@ -160,7 +160,10 @@ class _NewGroupSheetState extends ConsumerState<NewGroupSheet> {
     final selectedCurrency = selectedCode == null
         ? null
         : catalog?.lookup(selectedCode);
-    final monogram = groupMonogramFor(_trimmedName);
+    final monogram = groupMonogramFor(
+      _trimmedName,
+      fallback: l10n.groupsMonogramFallback,
+    );
     final tone = groupToneForColor(_color);
     final errorText = _nameError(l10n);
     final enabled = _canCreate(selectedCode);

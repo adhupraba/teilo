@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,9 +7,11 @@ import 'package:teilo/core/api/models/models.dart' show UpdateGroupRequest;
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
+import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/money/currency.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
+import 'package:teilo/design/motion/flash.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
 import 'package:teilo/features/groups/presentation/new_group_sheet.dart';
@@ -234,6 +238,48 @@ void main() {
     });
 
     test(
+      'autoDispose group providers tolerate disposal while catalog loads',
+      () async {
+        final errors = <Object>[];
+        await runZonedGuarded(
+          () async {
+            final db = openGroupsTestDb();
+            final catalogCompleter = Completer<CurrencyCatalog>();
+            final container = ProviderContainer(
+              overrides: [
+                appDatabaseProvider.overrideWithValue(db),
+                syncUserIdProvider.overrideWith((ref) => 'user-1'),
+                syncClockProvider.overrideWithValue(testGroupsClock()),
+                syncControllerProvider.overrideWith(
+                  () => TestSyncController(const SyncState()),
+                ),
+                currencyCatalogProvider.overrideWith(
+                  (ref) => catalogCompleter.future,
+                ),
+              ],
+            );
+            final listSub = container.listen(groupsListProvider, (_, _) {});
+            final defaultSub = container.listen(
+              newGroupDefaultCurrencyProvider,
+              (_, _) {},
+            );
+            await Future<void>.delayed(Duration.zero);
+            listSub.close();
+            defaultSub.close();
+            container.dispose();
+            catalogCompleter.complete(catalog);
+            await Future<void>.delayed(Duration.zero);
+            await Future<void>.delayed(Duration.zero);
+          },
+          (error, stack) {
+            errors.add(error);
+          },
+        );
+        expect(errors, isEmpty);
+      },
+    );
+
+    test(
       'default currency resolves local meta, latest group, then USD',
       () async {
         final clock = testGroupsClock();
@@ -442,6 +488,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('COULD NOT REACH THE SERVER'), findsNothing);
+      expect(find.bySemanticsLabel('Offline, Sync now'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('groups-sync-pill')));
       await tester.pump();
@@ -480,7 +527,59 @@ void main() {
       );
 
       expect(find.text('1 PENDING'), findsOneWidget);
+      expect(find.bySemanticsLabel('1 pending, Sync now'), findsOneWidget);
       expect(find.text('Syncing · '), findsOneWidget);
+      final pendingFlash = tester.widget<FlashOnChange>(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('group-row-g-eur')),
+          matching: find.byType(FlashOnChange),
+        ),
+      );
+      expect(pendingFlash.highlight, isTrue);
+    });
+
+    testWidgets('newly inserted group row mounts with flash highlight', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedProfile(db, id: 'user-1', displayName: 'Alice');
+      await seedGroup(
+        db,
+        id: 'g-old',
+        name: 'Old Group',
+        updatedAt: DateTime.utc(2026, 12, 19, 8),
+      );
+      await seedMember(db, groupId: 'g-old', userId: 'user-1', role: 'owner');
+      await pumpGroupsScreen(tester, db: db, catalog: catalog);
+
+      final oldFlash = tester.widget<FlashOnChange>(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('group-row-g-old')),
+          matching: find.byType(FlashOnChange),
+        ),
+      );
+      expect(oldFlash.highlight, isFalse);
+
+      await seedGroup(
+        db,
+        id: 'g-new',
+        name: 'New Group',
+        updatedAt: DateTime.utc(2026, 12, 19, 9),
+      );
+      await seedMember(db, groupId: 'g-new', userId: 'user-1', role: 'owner');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('group-row-g-new')),
+        findsOneWidget,
+      );
+      final newFlash = tester.widget<FlashOnChange>(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('group-row-g-new')),
+          matching: find.byType(FlashOnChange),
+        ),
+      );
+      expect(newFlash.highlight, isTrue);
     });
 
     testWidgets('row tap navigates to the group detail route', (tester) async {

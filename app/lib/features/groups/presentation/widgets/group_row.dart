@@ -9,7 +9,12 @@ import 'package:teilo/l10n/generated/app_localizations.dart';
 /// Groups home list row with tile, latest activity, meta and balance.
 class GroupRow extends StatelessWidget {
   /// Creates a row for [group] that invokes [onTap] when activated.
-  const new({super.key, required this.group, required this.onTap});
+  const new({
+    super.key,
+    required this.group,
+    required this.onTap,
+    this.highlight = false,
+  });
 
   /// Row read model.
   final GroupRowData group;
@@ -17,12 +22,18 @@ class GroupRow extends StatelessWidget {
   /// Called when the row is tapped.
   final VoidCallback onTap;
 
+  /// Whether the row should play the new/updated flash on mount.
+  final bool highlight;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final tone = groupToneForColor(group.color);
     final glyph = groupIconFor(group.icon);
-    final monogram = groupMonogramFor(group.name);
+    final monogram = groupMonogramFor(
+      group.name,
+      fallback: l10n.groupsMonogramFallback,
+    );
     final isOwed = group.netMinor > 0;
     final owes = group.netMinor < 0;
     final Color amountColor;
@@ -89,6 +100,7 @@ class GroupRow extends StatelessWidget {
 
     return FlashOnChange(
       trigger: '${group.updatedAt.microsecondsSinceEpoch}:${group.pending}',
+      highlight: highlight || group.pending,
       borderRadius: TeiloBorders.all(TeiloRadii.xl),
       child: TeiloInteractive(
         onTap: onTap,

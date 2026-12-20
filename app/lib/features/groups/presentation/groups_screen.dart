@@ -132,7 +132,10 @@ class GroupsScreen extends ConsumerWidget {
                             ref.read(syncControllerProvider.notifier).syncNow(),
                           );
                         },
-                        semanticLabel: l10n.syncActionSemantic,
+                        semanticLabel: l10n.syncPillSemantic(
+                          pillLabel,
+                          l10n.syncActionSemantic,
+                        ),
                         borderRadius: TeiloBorders.all(TeiloRadii.pill),
                         minWidth: TeiloSizes.minTouchTarget,
                         minHeight: TeiloSizes.minTouchTarget,
@@ -240,11 +243,10 @@ class GroupsScreen extends ConsumerWidget {
                 ),
                 trailing: l10n.groupsLatestFirst,
               ),
-              if (data.openGroups.isNotEmpty)
-                StaggeredEntrance(
-                  3,
-                  _GroupRowsTile(rows: data.openGroups, onOpen: openGroup),
-                ),
+              StaggeredEntrance(
+                3,
+                _GroupRowsTile(rows: data.openGroups, onOpen: openGroup),
+              ),
               if (data.settledGroups.isNotEmpty) ...<Widget>[
                 _SectionHeader(
                   title: l10n.groupsSettledHeader(
@@ -384,14 +386,42 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _GroupRowsTile extends StatelessWidget {
+class _GroupRowsTile extends StatefulWidget {
   const new({required this.rows, required this.onOpen});
 
   final List<GroupRowData> rows;
   final ValueChanged<String> onOpen;
 
   @override
+  State<_GroupRowsTile> createState() => _GroupRowsTileState();
+}
+
+class _GroupRowsTileState extends State<_GroupRowsTile> {
+  final Set<String> _seenIds = <String>{};
+  final Set<String> _newIds = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _seenIds.addAll(widget.rows.map((row) => row.id));
+  }
+
+  @override
+  void didUpdateWidget(covariant _GroupRowsTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    for (final row in widget.rows) {
+      if (_seenIds.add(row.id)) {
+        _newIds.add(row.id);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final rows = widget.rows;
+    if (rows.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return StaggeredEntrance(
       0,
       TeiloTile(
@@ -406,7 +436,8 @@ class _GroupRowsTile extends StatelessWidget {
                 GroupRow(
                   key: ValueKey<String>('group-row-${rows[index].id}'),
                   group: rows[index],
-                  onTap: () => onOpen(rows[index].id),
+                  highlight: _newIds.contains(rows[index].id),
+                  onTap: () => widget.onOpen(rows[index].id),
                 ),
               ],
             ],

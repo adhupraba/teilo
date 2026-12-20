@@ -52,18 +52,23 @@ final Provider<GroupsRepository> groupsRepositoryProvider =
 /// Resolves the New group sheet default currency from device state.
 final FutureProvider<String> newGroupDefaultCurrencyProvider =
     FutureProvider.autoDispose<String>((ref) async {
+      final repository = ref.watch(groupsRepositoryProvider);
       final catalog = await ref.watch(currencyCatalogProvider.future);
-      final currency = await ref
-          .watch(groupsRepositoryProvider)
-          .defaultCurrency(catalog);
+      if (!ref.mounted) {
+        return 'USD';
+      }
+      final currency = await repository.defaultCurrency(catalog);
       return currency;
     });
 
 /// Watches the Groups home read model with per-group balances and counts.
 final StreamProvider<GroupsList> groupsListProvider =
     StreamProvider.autoDispose<GroupsList>((ref) async* {
-      final catalog = await ref.watch(currencyCatalogProvider.future);
       final repository = ref.watch(groupsRepositoryProvider);
+      final catalog = await ref.watch(currencyCatalogProvider.future);
+      if (!ref.mounted) {
+        return;
+      }
       yield* repository.watchGroupsList(catalog);
     });
 

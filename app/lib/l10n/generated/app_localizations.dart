@@ -1482,6 +1482,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved'**
   String get newGroupSaved;
+
+  /// Accessibility label for the Groups sync pill combining status and action.
+  ///
+  /// In en, this message translates to:
+  /// **'{status}, {action}'**
+  String syncPillSemantic(String status, String action);
+
+  /// Fallback two-letter monogram for group names without letters or digits.
+  ///
+  /// In en, this message translates to:
+  /// **'NG'**
+  String get groupsMonogramFallback;
 }
 
 class _AppLocalizationsDelegate

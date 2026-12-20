@@ -845,5 +845,9 @@
   "newGroupCreating": "Creating…",
   "@newGroupCreating": {"description": "CTA busy label while creating a group locally."},
   "newGroupSaved": "Saved",
-  "@newGroupSaved": {"description": "CTA saved label after creating a group locally."}
+  "@newGroupSaved": {"description": "CTA saved label after creating a group locally."},
+  "syncPillSemantic": "{status}, {action}",
+  "@syncPillSemantic": {"description": "Accessibility label for the Groups sync pill combining status and action.", "placeholders": {"status": {"type": "String", "example": "Offline"}, "action": {"type": "String", "example": "Sync now"}}},
+  "groupsMonogramFallback": "NG",
+  "@groupsMonogramFallback": {"description": "Fallback two-letter monogram for group names without letters or digits."}
 }

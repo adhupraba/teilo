@@ -45,6 +45,20 @@ void main() {
     catalog = await CurrencyCatalog.fromAsset();
   });
 
+  group('groupMonogramFor', () {
+    test('uses alphanumeric initials and localized fallback', () {
+      expect(groupMonogramFor('Goa · Nov 2026'), 'GN');
+      expect(groupMonogramFor('Trip & Fun'), 'TF');
+      expect(groupMonogramFor('Flat 12B'), 'F1');
+      expect(groupMonogramFor('Lisbon Weekend'), 'LW');
+      expect(groupMonogramFor('Tokyo'), 'TO');
+      expect(groupMonogramFor('🎉🎉'), '');
+      expect(groupMonogramFor('🎉🎉', fallback: 'NG'), 'NG');
+      expect(groupMonogramFor('   '), '');
+      expect(groupMonogramFor(''), '');
+    });
+  });
+
   group('NewGroupSheet', () {
     testWidgets('defaults, live preview, validation and pickers update', (
       tester,
