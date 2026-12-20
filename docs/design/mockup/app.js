@@ -245,7 +245,7 @@ class Component extends DCLogic {
       pad: false, saved: false, settle: null, all: null, banner: 'off', comment: '', flashId: null,
       ng: CFG.ng ? 'open' : 'off', ngd: CFG.ng ? { name: 'Porto Spring', cur: 'EUR', tone: 'acid', simplify: true, icon: '' } : null,
       inviteSheet: null, syncSheet: false, signoutSheet: false, confirm: null, addMember: null,
-      custom: null, notice: null, fresh: false, serverFromAccount: false,
+      custom: null, editPay: null, notice: null, fresh: false, serverFromAccount: false,
       friendId: 'b', actGroup: 'all',
       profileName: 'Alice Lindqvist', profileTone: 'sig',
       authEmail: 'alice@example.com', authName: 'Alice Lindqvist', authPass: '', authPass2: '',
@@ -695,9 +695,11 @@ class Component extends DCLogic {
     const s = this.state.settle;
     const gid = this.state.gid;
     this.setState({ settle: Object.assign({}, s, { step: 'done' }) });
-    this.later(() => this.setState({ settle: Object.assign({}, this.state.settle, { out: true }) }), 1250);
-    this.later(() => { const made = this.addSettlements(gid, [s]); this.setState({ settle: null, flashId: made[0].id }); }, 1580);
-    this.later(() => this.runSync(), 3200);
+    this.later(() => {
+      const made = this.addSettlements(gid, [s]);
+      this.setState(Object.assign({ settle: null, flashId: made[0].id, stack: this.state.stack.slice(0, -1), anim: 'a-pop', gtab: 'settlements' }, this.resetScroll()));
+    }, 1250);
+    this.later(() => this.runSync(), 3000);
   }
   recordAll() {
     const g = this.grp0(this.state);
@@ -817,6 +819,9 @@ class Component extends DCLogic {
     } else if (c.kind === 'deleteExpense') {
       this.updGroup(c.gid, (g) => Object.assign({}, g, { expenses: g.expenses.filter((e) => e.id !== c.expenseId) }));
       this.setState(Object.assign({ confirm: null, notice: 'Expense deleted.', stack: this.state.stack.slice(0, -1), anim: 'a-pop' }, this.resetScroll()));
+    } else if (c.kind === 'deleteSettlement') {
+      this.updGroup(c.gid, (g) => Object.assign({}, g, { settlements: g.settlements.filter((s) => s.id !== c.sid) }));
+      this.setState({ confirm: null, editPay: null });
     } else if (c.kind === 'removeMember') {
       this.updGroup(c.gid, (g) => Object.assign({}, g, { members: g.members.filter((i) => i !== c.memberId) }));
       this.setState({ confirm: null, notice: this.who(c.memberId) + ' removed from the group.' });
@@ -887,6 +892,43 @@ class Component extends DCLogic {
     this.setState({ custom: null, flashId: made.id, gtab: 'settlements' });
     this.later(() => this.runSync(), 1600);
   }
+  editPayState(g, x) {
+    return {
+      gid: g.id, id: x.id, from: x.from, to: x.to, amtStr: this.fmtInput(x.amt, g.cur),
+      date: x.date === '2026-12-19' ? 'Today' : x.date === '2026-12-18' ? 'Yesterday' : this.shortDate(x.date),
+      note: x.note || '', error: '', pending: !!x.pending
+    };
+  }
+  openEditPayment(x) {
+    const g = this.state.groups.find((x) => x.id === this.state.gid) || this.grp0(this.state);
+    if (!x || g.left) return;
+    this.setState({ editPay: this.editPayState(g, x) });
+  }
+  closeEditPay() { this.setState({ editPay: null }); }
+  setEditPay(patch) { this.setState((s) => ({ editPay: s.editPay ? Object.assign({}, s.editPay, patch) : null })); }
+  cycleEditFrom() {
+    const e = this.state.editPay; if (!e) return;
+    const g = this.state.groups.find((x) => x.id === e.gid);
+    const m = g.members; this.setEditPay({ from: m[(m.indexOf(e.from) + 1) % m.length], error: '' });
+  }
+  cycleEditTo() {
+    const e = this.state.editPay; if (!e) return;
+    const g = this.state.groups.find((x) => x.id === e.gid);
+    const m = g.members; this.setEditPay({ to: m[(m.indexOf(e.to) + 1) % m.length], error: '' });
+  }
+  cycleEditDate() { const e = this.state.editPay; if (!e) return; this.setEditPay({ date: e.date === 'Today' ? 'Yesterday' : 'Today' }); }
+  confirmEditPay() {
+    const e = this.state.editPay;
+    if (!e) return;
+    const g = this.state.groups.find((x) => x.id === e.gid);
+    const amt = this.parseMoney(e.amtStr, this.curs()[g.cur].exp);
+    if (!amt || e.from === e.to) { this.setEditPay({ error: !amt ? 'Enter an amount greater than zero' : 'Pick two different people' }); return; }
+    const date = e.date === 'Today' ? '2026-12-19' : (e.date === 'Yesterday' ? '2026-12-18' : this.shortDate(e.date));
+    this.updGroup(g.id, (x) => Object.assign({}, x, { settlements: x.settlements.map((s) => (s.id === e.id ? Object.assign({}, s, { from: e.from, to: e.to, amt: amt, date: date, note: (e.note || '').trim(), pending: true }) : s)) }));
+    this.setState({ editPay: null, flashId: e.id, gtab: 'settlements' });
+    this.later(() => this.runSync(), 1600);
+  }
+  askDeletePayment() { const e = this.state.editPay; if (!e) return; this.setState({ confirm: { kind: 'deleteSettlement', gid: e.gid, sid: e.id } }); }
   joinNow() {
     const p = this.state.joinPreview;
     const existing = this.state.groups.find((x) => x.id === 'gjoin');
@@ -900,7 +942,7 @@ class Component extends DCLogic {
   jump(key) {
     const base = {
       add: 'off', pad: false, saved: false, ng: 'off', inviteSheet: null, syncSheet: false, signoutSheet: false, confirm: null, addMember: null,
-      custom: null, notice: null, forgotSent: false, resetDone: false, welcomeUnreachable: false, signInError: false,
+      custom: null, editPay: null, notice: null, forgotSent: false, resetDone: false, welcomeUnreachable: false, signInError: false,
       checkEmailError: '', forgotError: false, resetExpired: false, serverError: false,
       serverFromAccount: false, fresh: false, settle: null, all: null, banner: 'off', boot: 'off'
     };
@@ -933,6 +975,28 @@ class Component extends DCLogic {
         const lane = this.ledger(g1).plan[0];
         go(['groups', 'group', 'settle']);
         this.setState({ custom: { gid: 'g1', from: lane ? lane.from : 'a', to: lane ? lane.to : 'b', amtStr: lane ? this.fmtInput(lane.amt, g1.cur) : '', note: '', date: 'Today', error: '' } });
+        break;
+      }
+      case 'edit-payment': {
+        let gx = this.state.groups.find((x) => x.id === 'g1');
+        let sx = gx && gx.settlements[0];
+        if (gx && !sx) {
+          sx = { id: 'x-edit', seq: ++this.seq, from: 'b', to: 'a', amt: 1500, date: '2026-12-19', note: 'Cash', pending: true };
+          this.updGroup('g1', (x) => Object.assign({}, x, { settlements: [sx] }));
+        }
+        go(['groups', 'group'], { gtab: 'settlements' });
+        if (sx) this.setState({ editPay: this.editPayState(gx, sx) });
+        break;
+      }
+      case 'confirm-delete-payment': {
+        let gx = this.state.groups.find((x) => x.id === 'g1');
+        let sx = gx && gx.settlements[0];
+        if (gx && !sx) {
+          sx = { id: 'x-edit', seq: ++this.seq, from: 'b', to: 'a', amt: 1500, date: '2026-12-19', note: 'Cash', pending: true };
+          this.updGroup('g1', (x) => Object.assign({}, x, { settlements: [sx] }));
+        }
+        go(['groups', 'group'], { gtab: 'settlements' });
+        if (sx) this.setState({ editPay: this.editPayState(gx, sx), confirm: { kind: 'deleteSettlement', gid: 'g1', sid: sx.id } });
         break;
       }
       case 'share-invite': go(['groups', 'group', 'members']); this.openInvite('g1'); break;
@@ -1140,7 +1204,8 @@ class Component extends DCLogic {
     });
     const setRows = g.settlements.slice().sort((p, q2) => q2.seq - p.seq).map((x) => ({
       cls: 'lrow' + (st.flashId === x.id ? ' flash' : ''), title: this.who(x.from) + ' paid ' + this.who(x.to, true),
-      meta: this.dayLabel(x.date) + ' · recorded', amt: this.fmt(x.amt, g.cur), pending: !!x.pending
+      meta: this.shortDate(x.date) + ' · recorded', amt: this.fmt(x.amt, g.cur), pending: !!x.pending,
+      open: () => this.openEditPayment(x)
     }));
     const paidBy = {};
     g.members.forEach((i) => { paidBy[i] = 0; });
@@ -1272,6 +1337,7 @@ class Component extends DCLogic {
       else if (cf.kind === 'deleteGroup') { confirmTitle = 'Delete ' + g.name + '?'; confirmBody = 'This permanently deletes the group. It is only allowed while the group has no expenses or payments.'; confirmCta = 'Delete group'; confirmDanger = true; }
       else if (cf.kind === 'deleteAccount') { confirmTitle = 'Delete your account?'; confirmBody = 'This is permanent. Your profile is anonymised to “Deleted user”, your email and devices are removed, and historical expenses stay correct for other members.'; confirmCta = 'Delete account'; confirmDanger = true; }
       else if (cf.kind === 'deleteExpense') { confirmTitle = 'Delete this expense?'; confirmBody = 'The expense disappears from lists and balances for everyone. Its history entry stays as deleted.'; confirmCta = 'Delete expense'; confirmDanger = true; }
+      else if (cf.kind === 'deleteSettlement') { confirmTitle = 'Delete this payment?'; confirmBody = 'The payment disappears from lists and balances for everyone. Its history entry stays as deleted.'; confirmCta = 'Delete payment'; confirmDanger = true; }
       else if (cf.kind === 'removeMember') { const mp = P[cf.memberId] || { name: 'Member' }; confirmTitle = 'Remove ' + mp.name + '?'; confirmBody = mp.name + ' will be removed from this group. Only zero-balance members can be removed.'; confirmCta = 'Remove member'; confirmDanger = true; }
       else if (cf.kind === 'changeServer') { confirmTitle = 'Change server?'; confirmBody = 'Changing the server signs you out and wipes this device’s local data, including unsynced changes.'; confirmCta = 'Change server'; confirmDanger = true; }
     }
@@ -1300,6 +1366,13 @@ class Component extends DCLogic {
     const cuToP = cu ? (P[cu.to] || P.a) : P.a;
     const cuMinor = cu ? this.parseMoney(cu.amtStr, cuCur.exp) : 0;
     const cuValid = !!(cu && cuMinor > 0 && cu.from !== cu.to);
+    const ep = st.editPay;
+    const epGroup = ep ? (st.groups.find((x) => x.id === ep.gid) || g) : g;
+    const epCur = (CU[epGroup.cur] || { exp: 2, sym: '' });
+    const epFromP = ep ? (P[ep.from] || P.a) : P.a;
+    const epToP = ep ? (P[ep.to] || P.a) : P.a;
+    const epMinor = ep ? this.parseMoney(ep.amtStr, epCur.exp) : 0;
+    const epValid = !!(ep && epMinor > 0 && ep.from !== ep.to);
 
     // new group icon/search
     const ngQ = ngd ? String(ngd.q || '').trim().toLowerCase() : '';
@@ -1400,7 +1473,7 @@ class Component extends DCLogic {
         return { ini: P[i].ini, tone: P[i].tone, head: v > 0 ? (i === 'a' ? 'You get back' : P[i].name + ' gets back') : (i === 'a' ? 'You pay' : P[i].name + ' pays'), cls: 'pamt ' + (v > 0 ? 'pos' : 'neg'), amt: this.fmt(Math.abs(v), g.cur), lines: lines };
       }),
       allCtaCls: 'cta' + (plan.length ? '' : ' off'), allOff: !plan.length,
-      allCtaLbl: plan.length ? 'Record all ' + plan.length + (plan.length === 1 ? ' payment' : ' payments') : 'Nothing to record',
+      allCtaLbl: plan.length ? (plan.length === 1 ? 'Record 1 payment' : 'Record all ' + plan.length + ' payments') : 'Nothing to record',
       recordAll: () => this.recordAll(), allDone: !!st.all, allDoneLbl: st.all ? st.all.n + (st.all.n === 1 ? ' payment' : ' payments') + ' · ' + g.name : '',
 
       stTotal: this.fmt(total, g.cur),
@@ -1589,6 +1662,19 @@ class Component extends DCLogic {
       cError: cu ? (cu.error || (!cuValid && cu.amtStr ? '' : '')) : '',
       cycleCustomFrom: () => this.cycleCustomFrom(), cycleCustomTo: () => this.cycleCustomTo(), cycleCustomDate: () => this.cycleCustomDate(),
       closeCustomPay: () => this.closeCustomPay(), confirmCustomPay: () => this.confirmCustomPay(),
+
+      /* edit payment sheet */
+      editPayOn: !!ep && !cf, editPayPending: !!(ep && ep.pending), editPayValid: epValid,
+      epCtaCls: 'cta' + (epValid ? '' : ' off'),
+      epFromName: ep ? (ep.from === 'a' ? 'You' : epFromP.name) : '', epFromIni: epFromP.ini, epFromTone: epFromP.tone,
+      epToName: ep ? (ep.to === 'a' ? 'You' : epToP.name) : '', epToIni: epToP.ini, epToTone: epToP.tone,
+      epAmtStr: ep ? ep.amtStr : '', onEditAmt: (e) => this.setEditPay({ amtStr: e.target.value, error: '' }),
+      epNote: ep ? ep.note : '', onEditNote: (e) => this.setEditPay({ note: e.target.value }),
+      epDate: ep ? ep.date : 'Today', epGroupName: epGroup.name, epCur: epGroup.cur,
+      epPreview: ep ? this.fmt(epMinor, epGroup.cur) : '',
+      epError: ep ? ep.error : '',
+      cycleEditFrom: () => this.cycleEditFrom(), cycleEditTo: () => this.cycleEditTo(), cycleEditDate: () => this.cycleEditDate(),
+      closeEditPay: () => this.closeEditPay(), confirmEditPay: () => this.confirmEditPay(), askDeletePayment: () => this.askDeletePayment(),
 
       bootOn: st.boot !== 'off', bootCls: 'boot' + (st.boot === 'leaving' ? ' leaving' : ''), bootPct: pad2(st.pct) + '%'
     };

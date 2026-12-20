@@ -40,6 +40,14 @@ abstract final class OperationalTimings {
   /// Bound for best-effort local auth cleanup during sign-out.
   static const Duration authCleanupTimeout = Duration(seconds: 5);
 
+  /// Hold before closing the record-one payment success state.
+  static const Duration settleRecordedSheetHold = Duration(milliseconds: 1250);
+
+  /// Hold before recording all payments and returning to Payments.
+  static const Duration settleRecordedOverlayHold = Duration(
+    milliseconds: 1350,
+  );
+
   /// Converts a server-provided number of seconds into a [Duration].
   ///
   /// Used for `Retry-After` headers while keeping raw `Duration` constructors

@@ -17,6 +17,7 @@ import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/config/config_repository.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
+import 'package:teilo/core/sync/connectivity_gateway.dart';
 import 'package:teilo/core/sync/triggers.dart';
 
 import '../../core/api/test_helpers.dart';
@@ -25,6 +26,7 @@ import '../../core/database/database_test_utils.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_auth_gateway.dart';
 import '../../support/fake_clock.dart';
+import '../../support/fake_connectivity.dart';
 import '../../support/fake_secure_storage.dart';
 
 /// Test context wiring real auth/boot controllers with a scripted
@@ -85,6 +87,8 @@ class AuthHarness {
       clock: clock,
     );
     final store = SecureSessionStore(storage: InMemorySecureStorage());
+    final connectivity = FakeConnectivity();
+    addTearDown(connectivity.dispose);
     var first = true;
     final factory = FakeAuthGatewayFactory(
       builder: (_) {
@@ -100,6 +104,7 @@ class AuthHarness {
     final container = ProviderContainer(
       overrides: <Override>[
         appDatabaseProvider.overrideWithValue(db),
+        connectivityGatewayProvider.overrideWithValue(connectivity),
         configRepositoryProvider.overrideWithValue(configRepository),
         secureSessionStoreProvider.overrideWithValue(store),
         authGatewayFactoryProvider.overrideWithValue(factory),

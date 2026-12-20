@@ -1003,4 +1003,314 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get inviteOtherDeviceNote =>
       'This link was created on another device, so its URL isn\'t available here.';
+
+  @override
+  String balancesSettleUpCta(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Settle up · $count payments',
+      one: 'Settle up · 1 payment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get balancesRecordPayment => 'Record a payment';
+
+  @override
+  String balancesPaidMeta(String amount) {
+    return 'Paid $amount';
+  }
+
+  @override
+  String get balancesGetsBack => 'Gets back';
+
+  @override
+  String get balancesPays => 'Pays';
+
+  @override
+  String get balancesSquare => 'Square';
+
+  @override
+  String get balancesYouTag => 'You';
+
+  @override
+  String get balancesSpentByYou => 'Spent by you';
+
+  @override
+  String get balancesPaidOutOfPocket => 'Paid out of pocket';
+
+  @override
+  String get balancesTotalSpent => 'Total spent';
+
+  @override
+  String balancesExpenseCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count expenses',
+      one: '1 expense',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String balancesNote(String currency) {
+    return 'Net per person in $currency. Positive gets money back, negative pays. Each group settles on its own.';
+  }
+
+  @override
+  String balancesRowAria(
+    String name,
+    String paid,
+    String label,
+    String amount,
+    String currency,
+  ) {
+    return '$name, $paid, $label, $amount in $currency';
+  }
+
+  @override
+  String paymentsRowTitle(String from, String to) {
+    return '$from paid $to';
+  }
+
+  @override
+  String paymentsRecordedMeta(String date) {
+    return '$date · recorded';
+  }
+
+  @override
+  String get paymentsLabelPayment => 'Payment';
+
+  @override
+  String paymentsRowAria(String title, String meta, String amount) {
+    return '$title, $meta, $amount';
+  }
+
+  @override
+  String get paymentsEmptyTitle => 'No payments yet';
+
+  @override
+  String get paymentsEmptyBody =>
+      'When someone pays back, record it from Balances → Settle up. Teilo records payments; it never moves money.';
+
+  @override
+  String get paymentsEditTitle => 'Edit payment';
+
+  @override
+  String get paymentsDeleteAction => 'Delete payment';
+
+  @override
+  String paymentsEditLede(String group) {
+    return 'Edit or delete this payment for $group. Tap either person to change who paid whom.';
+  }
+
+  @override
+  String get paymentsEditPending => 'Syncing · saved on this device';
+
+  @override
+  String get saveChanges => 'Save changes';
+
+  @override
+  String get recordPaymentTitle => 'Record a payment';
+
+  @override
+  String recordCustomLede(String group) {
+    return 'Record a partial or custom payment for $group. Tap either person to change who paid whom.';
+  }
+
+  @override
+  String recordPaymentAmountLabel(String currency) {
+    return 'Amount · $currency';
+  }
+
+  @override
+  String recordPaymentPreview(String amount) {
+    return '$amount · exact minor units';
+  }
+
+  @override
+  String get recordPaymentDateLabel => 'Date';
+
+  @override
+  String get recordNoteLabel => 'Note · optional';
+
+  @override
+  String get recordNotePlaceholder => 'Cash, bank transfer…';
+
+  @override
+  String recordPaymentFromPays(String name) {
+    return '$name pays';
+  }
+
+  @override
+  String get recordPaymentYouPay => 'You pay';
+
+  @override
+  String get recordPaymentErrorAmount => 'Enter an amount greater than zero';
+
+  @override
+  String get recordPaymentErrorSamePerson => 'Pick two different people';
+
+  @override
+  String get recordPaymentCta => 'Record payment';
+
+  @override
+  String recordPaymentNote(String group, String currency) {
+    return 'Records a settlement in $group using $currency. Teilo records payments; it never moves money.';
+  }
+
+  @override
+  String get settleRecordPaymentEllipsis => 'Record a payment…';
+
+  @override
+  String settleRecordOneCta(String amount) {
+    return 'Record $amount';
+  }
+
+  @override
+  String get settleRecordOneHintSimplify => 'Suggested by Simplify debts';
+
+  @override
+  String get settleRecordOneHintDirect => 'Clears this direct IOU';
+
+  @override
+  String get settleRecordOneNote =>
+      'Records the payment · Teilo never moves money';
+
+  @override
+  String get settleRecordedTitle => 'Recorded';
+
+  @override
+  String settleRecordedOneLine(String from, String to, String amount) {
+    return '$from → $to · $amount';
+  }
+
+  @override
+  String settleRecordedSummary(int count, String group) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments',
+      one: '1 payment',
+    );
+    return '$_temp0 · $group';
+  }
+
+  @override
+  String get settlePlanCardTitle => 'Payment plan';
+
+  @override
+  String get settlePlanSimplified => 'Simplified';
+
+  @override
+  String get settlePlanDirect => 'Direct';
+
+  @override
+  String settlePlanNoteSimplifiedSaves(int count, int saves) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments',
+      one: '1 payment',
+    );
+    return '$_temp0 · saves $saves';
+  }
+
+  @override
+  String settlePlanNoteSimplifiedMinimal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments',
+      one: '1 payment',
+    );
+    return '$_temp0 · already minimal';
+  }
+
+  @override
+  String settlePlanNoteDirect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count direct IOUs',
+      one: '1 direct IOU',
+    );
+    return '$_temp0 · paid as they stand';
+  }
+
+  @override
+  String get settleAllSquareNote => 'All square · nothing left to settle';
+
+  @override
+  String get settleLede =>
+      'Record payments people made outside Teilo. Tap one payment to record it alone, or record them all at once.';
+
+  @override
+  String get settleWhoStandsWhere => 'Who stands where';
+
+  @override
+  String settleRecordAllCta(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Record all $count payments',
+      one: 'Record 1 payment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settleNothingToRecord => 'Nothing to record';
+
+  @override
+  String settleTopbarTitle(String group, String currency) {
+    return '$group · $currency';
+  }
+
+  @override
+  String settleLaneAria(String from, String to, String amount) {
+    return '$from pays $to $amount';
+  }
+
+  @override
+  String get settleYouGetBack => 'You get back';
+
+  @override
+  String get settleYouPay => 'You pay';
+
+  @override
+  String settleNameGetsBack(String name) {
+    return '$name gets back';
+  }
+
+  @override
+  String settleNamePays(String name) {
+    return '$name pays';
+  }
+
+  @override
+  String settleFromLine(String name) {
+    return 'from $name';
+  }
+
+  @override
+  String settleToLine(String name) {
+    return 'to $name';
+  }
+
+  @override
+  String settleStandAria(String head, String amount) {
+    return '$head, $amount';
+  }
+
+  @override
+  String get recordPaymentAmountPlaceholder => '0.00';
+
+  @override
+  String recordPaymentDateAria(String label, String value) {
+    return '$label $value';
+  }
 }

@@ -23,11 +23,11 @@ import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/group_members_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_settings_placeholder.dart';
-import 'package:teilo/features/groups/presentation/group_settle_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_stats_placeholder.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
 import 'package:teilo/features/invites/presentation/invite_join_placeholder.dart';
 import 'package:teilo/features/invites/presentation/join_error_placeholder.dart';
+import 'package:teilo/features/settle/presentation/settle_up_screen.dart';
 
 /// Canonical route paths and builders shared by the router and features.
 abstract final class TeiloRoutes {
@@ -91,6 +91,11 @@ abstract final class TeiloRoutes {
   /// Returns the group payments location for [groupId].
   static String groupPayments(String groupId) {
     return '$groups/${Uri.encodeComponent(groupId)}/payments';
+  }
+
+  /// Returns the Settle up location for [groupId].
+  static String settle(String groupId) {
+    return '$groups/${Uri.encodeComponent(groupId)}/settle';
   }
 
   /// Returns the expense detail location for [groupId] and [expenseId].
@@ -279,7 +284,7 @@ List<RouteBase> buildTeiloRoutes() {
                       path: 'settle',
                       pageBuilder: (context, state) => _teiloRoutePage(
                         state,
-                        GroupSettlePlaceholderScreen(
+                        SettleUpScreen(
                           groupId: state.pathParameters['groupId']!,
                         ),
                         kind: TeiloTransitionKind.push,

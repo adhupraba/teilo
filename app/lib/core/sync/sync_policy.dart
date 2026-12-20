@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:teilo/core/api/failures.dart';
 import 'package:teilo/core/sync/conflict.dart';
 import 'package:teilo/core/sync/outbox.dart';
@@ -80,6 +82,11 @@ OutboxCoalesceAction coalesceOutbox({
     nextBaseVersion = existing.baseVersion ?? incoming.baseVersion;
   }
 
+  final payload =
+      existing.op == OutboxOp.create && incoming.op == OutboxOp.update
+      ? _mergeCreatePayload(existing.payload, incoming.payload)
+      : incoming.payload;
+
   return OutboxCoalesceAction(
     OutboxCoalesceKind.update,
     OutboxEntry(
@@ -88,7 +95,7 @@ OutboxCoalesceAction coalesceOutbox({
       entityId: incoming.entityId,
       groupId: incoming.groupId ?? existing.groupId,
       op: nextOp,
-      payload: incoming.payload,
+      payload: payload,
       baseVersion: nextBaseVersion,
       opId: freshOpId,
       localSeq: localSeq,
@@ -99,6 +106,25 @@ OutboxCoalesceAction coalesceOutbox({
       attempt: existing.attempt,
     ),
   );
+}
+
+String? _mergeCreatePayload(String? createPayload, String? updatePayload) {
+  if (createPayload == null || updatePayload == null) {
+    return updatePayload;
+  }
+  try {
+    final existing = jsonDecode(createPayload);
+    final incoming = jsonDecode(updatePayload);
+    if (existing is! Map<String, dynamic> ||
+        incoming is! Map<String, dynamic>) {
+      return updatePayload;
+    }
+    final merged = <String, dynamic>{...existing, ...incoming}
+      ..remove('base_version');
+    return jsonEncode(merged);
+  } on FormatException {
+    return updatePayload;
+  }
 }
 
 /// Pure result of applying a successful push response to an outbox row.

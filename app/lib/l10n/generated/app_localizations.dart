@@ -1841,6 +1841,414 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This link was created on another device, so its URL isn\'t available here.'**
   String get inviteOtherDeviceNote;
+
+  /// Primary CTA on the Balances tab linking to Settle up.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Settle up · 1 payment} other{Settle up · {count} payments}}'**
+  String balancesSettleUpCta(int count);
+
+  /// Text link on the Balances tab opening the custom payment sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a payment'**
+  String get balancesRecordPayment;
+
+  /// Meta line under a Balances net row showing the paid total.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid {amount}'**
+  String balancesPaidMeta(String amount);
+
+  /// Net row label for a member who gets money back.
+  ///
+  /// In en, this message translates to:
+  /// **'Gets back'**
+  String get balancesGetsBack;
+
+  /// Net row label for a member who pays.
+  ///
+  /// In en, this message translates to:
+  /// **'Pays'**
+  String get balancesPays;
+
+  /// Net row label for a square member.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get balancesSquare;
+
+  /// Small tag beside the viewer's name in the Balances net list.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get balancesYouTag;
+
+  /// Label on the first Balances bento tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent by you'**
+  String get balancesSpentByYou;
+
+  /// Caption on the Spent by you bento tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid out of pocket'**
+  String get balancesPaidOutOfPocket;
+
+  /// Label on the second Balances bento tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Total spent'**
+  String get balancesTotalSpent;
+
+  /// Expense count caption on the Total spent bento tile.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 expense} other{{count} expenses}}'**
+  String balancesExpenseCount(int count);
+
+  /// Note at the bottom of the Balances tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Net per person in {currency}. Positive gets money back, negative pays. Each group settles on its own.'**
+  String balancesNote(String currency);
+
+  /// Accessibility label for a Balances net row.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {paid}, {label}, {amount} in {currency}'**
+  String balancesRowAria(
+    String name,
+    String paid,
+    String label,
+    String amount,
+    String currency,
+  );
+
+  /// Payment row title with sender and recipient names.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} paid {to}'**
+  String paymentsRowTitle(String from, String to);
+
+  /// Payment row meta line with the short date label.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · recorded'**
+  String paymentsRecordedMeta(String date);
+
+  /// Small label under a payment row amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get paymentsLabelPayment;
+
+  /// Accessibility label for a payment row.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, {meta}, {amount}'**
+  String paymentsRowAria(String title, String meta, String amount);
+
+  /// Empty payments card kicker.
+  ///
+  /// In en, this message translates to:
+  /// **'No payments yet'**
+  String get paymentsEmptyTitle;
+
+  /// Empty payments card body copy.
+  ///
+  /// In en, this message translates to:
+  /// **'When someone pays back, record it from Balances → Settle up. Teilo records payments; it never moves money.'**
+  String get paymentsEmptyBody;
+
+  /// Full sheet title for editing an existing payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit payment'**
+  String get paymentsEditTitle;
+
+  /// Rose text action on the Edit payment sheet opening the delete confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete payment'**
+  String get paymentsDeleteAction;
+
+  /// Intro copy on the Edit payment sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit or delete this payment for {group}. Tap either person to change who paid whom.'**
+  String paymentsEditLede(String group);
+
+  /// Mono pending marker on the Edit payment sheet for queued rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing · saved on this device'**
+  String get paymentsEditPending;
+
+  /// Generic save-changes action label on edit sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get saveChanges;
+
+  /// Title shared by the record-one, custom and edit payment sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a payment'**
+  String get recordPaymentTitle;
+
+  /// Intro copy on the custom payment sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a partial or custom payment for {group}. Tap either person to change who paid whom.'**
+  String recordCustomLede(String group);
+
+  /// Label above the amount field on payment sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount · {currency}'**
+  String recordPaymentAmountLabel(String currency);
+
+  /// Live amount preview under the amount field.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} · exact minor units'**
+  String recordPaymentPreview(String amount);
+
+  /// Label above the payment date field.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get recordPaymentDateLabel;
+
+  /// Label above the optional payment note field.
+  ///
+  /// In en, this message translates to:
+  /// **'Note · optional'**
+  String get recordNoteLabel;
+
+  /// Placeholder for the optional payment note field.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash, bank transfer…'**
+  String get recordNotePlaceholder;
+
+  /// Mono label for the paying person's column.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} pays'**
+  String recordPaymentFromPays(String name);
+
+  /// Mono label when the viewer pays.
+  ///
+  /// In en, this message translates to:
+  /// **'You pay'**
+  String get recordPaymentYouPay;
+
+  /// Inline error when the payment amount is invalid or zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero'**
+  String get recordPaymentErrorAmount;
+
+  /// Inline error when payer and recipient are the same person.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick two different people'**
+  String get recordPaymentErrorSamePerson;
+
+  /// Primary CTA on the custom payment sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Record payment'**
+  String get recordPaymentCta;
+
+  /// Note at the bottom of custom and edit payment sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Records a settlement in {group} using {currency}. Teilo records payments; it never moves money.'**
+  String recordPaymentNote(String group, String currency);
+
+  /// Text link on Settle up opening the custom payment sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a payment…'**
+  String get settleRecordPaymentEllipsis;
+
+  /// Primary CTA on the record-one payment sheet with the formatted amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Record {amount}'**
+  String settleRecordOneCta(String amount);
+
+  /// Mono hint under the record-one amount in Simplified mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested by Simplify debts'**
+  String get settleRecordOneHintSimplify;
+
+  /// Mono hint under the record-one amount in Direct mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears this direct IOU'**
+  String get settleRecordOneHintDirect;
+
+  /// Footer note on the record-one payment sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Records the payment · Teilo never moves money'**
+  String get settleRecordOneNote;
+
+  /// Success title shown after recording payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get settleRecordedTitle;
+
+  /// Success line naming the recorded payment direction and amount.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} → {to} · {amount}'**
+  String settleRecordedOneLine(String from, String to, String amount);
+
+  /// Summary line on the record-all overlay.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment} other{{count} payments}} · {group}'**
+  String settleRecordedSummary(int count, String group);
+
+  /// Header label on the Settle up payment plan card.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment plan'**
+  String get settlePlanCardTitle;
+
+  /// Simplified option in the payment plan segmented control.
+  ///
+  /// In en, this message translates to:
+  /// **'Simplified'**
+  String get settlePlanSimplified;
+
+  /// Direct option in the payment plan segmented control.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get settlePlanDirect;
+
+  /// Simplified plan note when fewer payments than direct IOUs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment} other{{count} payments}} · saves {saves}'**
+  String settlePlanNoteSimplifiedSaves(int count, int saves);
+
+  /// Simplified plan note when the plan is already minimal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment} other{{count} payments}} · already minimal'**
+  String settlePlanNoteSimplifiedMinimal(int count);
+
+  /// Direct plan note counting direct IOUs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 direct IOU} other{{count} direct IOUs}} · paid as they stand'**
+  String settlePlanNoteDirect(int count);
+
+  /// Acid mono note on the Settle up plan card when all square.
+  ///
+  /// In en, this message translates to:
+  /// **'All square · nothing left to settle'**
+  String get settleAllSquareNote;
+
+  /// Intro copy under the Settle up title.
+  ///
+  /// In en, this message translates to:
+  /// **'Record payments people made outside Teilo. Tap one payment to record it alone, or record them all at once.'**
+  String get settleLede;
+
+  /// Section header above the Who stands where cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Who stands where'**
+  String get settleWhoStandsWhere;
+
+  /// Primary dock CTA on Settle up recording every plan payment.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Record 1 payment} other{Record all {count} payments}}'**
+  String settleRecordAllCta(int count);
+
+  /// Disabled dock CTA on Settle up when the plan is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to record'**
+  String get settleNothingToRecord;
+
+  /// Centered top-bar label on Settle up.
+  ///
+  /// In en, this message translates to:
+  /// **'{group} · {currency}'**
+  String settleTopbarTitle(String group, String currency);
+
+  /// Accessibility label for a Settle up payment lane.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} pays {to} {amount}'**
+  String settleLaneAria(String from, String to, String amount);
+
+  /// Who stands where head for the viewer when owed.
+  ///
+  /// In en, this message translates to:
+  /// **'You get back'**
+  String get settleYouGetBack;
+
+  /// Who stands where head for the viewer when owing.
+  ///
+  /// In en, this message translates to:
+  /// **'You pay'**
+  String get settleYouPay;
+
+  /// Who stands where head for another member who is owed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets back'**
+  String settleNameGetsBack(String name);
+
+  /// Who stands where head for another member who owes.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} pays'**
+  String settleNamePays(String name);
+
+  /// Payment line label naming the sender in a Who stands where card.
+  ///
+  /// In en, this message translates to:
+  /// **'from {name}'**
+  String settleFromLine(String name);
+
+  /// Payment line label naming the recipient in a Who stands where card.
+  ///
+  /// In en, this message translates to:
+  /// **'to {name}'**
+  String settleToLine(String name);
+
+  /// Accessibility label for a Who stands where card.
+  ///
+  /// In en, this message translates to:
+  /// **'{head}, {amount}'**
+  String settleStandAria(String head, String amount);
+
+  /// Placeholder for the payment amount field on custom and edit payment sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'0.00'**
+  String get recordPaymentAmountPlaceholder;
+
+  /// Accessibility label for the payment date field combining label and displayed date.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} {value}'**
+  String recordPaymentDateAria(String label, String value);
 }
 
 class _AppLocalizationsDelegate

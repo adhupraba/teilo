@@ -64,6 +64,8 @@
             <option value="edit-expense">Edit expense sheet</option>
             <option value="settle">Settle up</option>
             <option value="custom-pay">Record a payment sheet</option>
+            <option value="edit-payment">Edit payment sheet</option>
+            <option value="confirm-delete-payment">Delete payment confirm</option>
             <option value="stats">Group stats</option>
             <option value="new-group">New group sheet</option>
           </optgroup>
@@ -333,7 +335,7 @@
 <sc-if value="{{gtSet}}" hint-placeholder-val="{{ false }}"><div class="tabbody">
 <sc-if value="{{hasSets}}" hint-placeholder-val="{{ true }}"><div class="tile list" style="margin-top: 12px">
 <sc-for list="{{setRows}}" as="r" hint-placeholder-count="2">
-<div class="{{r.cls}}"><span class="code acid">ST</span><span class="lmain"><span class="lt">{{r.title}}</span><span class="lm"><sc-if value="{{r.pending}}" hint-placeholder-val="{{ false }}"><span class="pend">Syncing · </span></sc-if>{{r.meta}}</span></span><span class="la">{{r.amt}}<small class="pos">Payment</small></span></div>
+<button class="{{r.cls}}" type="button" onClick="{{r.open}}"><span class="code acid">ST</span><span class="lmain"><span class="lt">{{r.title}}</span><span class="lm"><sc-if value="{{r.pending}}" hint-placeholder-val="{{ false }}"><span class="pend">Syncing · </span></sc-if>{{r.meta}}</span></span><span class="la">{{r.amt}}<small class="pos">Payment</small></span></button>
 </sc-for>
 </div></sc-if>
 <sc-if value="{{noSets}}" hint-placeholder-val="{{ false }}"><div class="tile emptyc"><span class="mono">No payments yet</span><p>When someone pays back, record it from Balances → Settle up. Teilo records payments; it never moves money.</p></div></sc-if>
@@ -1098,6 +1100,33 @@
 <sc-if value="{{cError}}" hint-placeholder-val="{{ false }}"><p class="vnote err">{{cError}}</p></sc-if>
 <button class="{{customCtaCls}}" type="button" onClick="{{confirmCustomPay}}" aria-disabled="{{customOff}}"><span>Record payment</span></button>
 <p class="note" style="text-align: center">Records a settlement in {{cGroupName}} using {{cCur}}. Teilo records payments; it never moves money.</p>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- EDIT PAYMENT SHEET -->
+<sc-if value="{{editPayOn}}" hint-placeholder-val="{{ false }}">
+<div class="shw">
+<button class="scrim" type="button" aria-label="Dismiss" onClick="{{closeEditPay}}"></button>
+<section class="sheet" role="dialog" aria-label="Edit payment">
+<div class="grab" aria-hidden="true"></div>
+<div class="shhead"><button class="txtbtn" type="button" onClick="{{closeEditPay}}">Cancel</button><h2 class="shtitle">Edit payment</h2><span class="mono">{{epCur}}</span></div>
+<div class="shbody">
+<p class="lede" style="margin: 4px 0 8px">Edit or delete this payment for {{epGroupName}}. Tap either person to change who paid whom.</p>
+<sc-if value="{{editPayPending}}" hint-placeholder-val="{{ false }}"><p class="mono" style="color:#ff6a2b; margin: 6px 0 0">Syncing · saved on this device</p></sc-if>
+<div class="sflow" style="margin-top: 14px">
+<button class="sp" type="button" onClick="{{cycleEditFrom}}"><span class="av lg av-{{epFromTone}}">{{epFromIni}}</span><span class="mono">{{epFromName}} pays</span></button>
+<span class="track big"><i class="dot"></i></span>
+<button class="sp" type="button" onClick="{{cycleEditTo}}"><span class="av lg av-{{epToTone}}">{{epToIni}}</span><span class="mono">{{epToName}}</span></button>
+</div>
+<div class="tile field"><label class="mono" for="teilo-eamt">Amount · {{epCur}}</label><input id="teilo-eamt" class="desc num" inputmode="decimal" value="{{epAmtStr}}" onChange="{{onEditAmt}}" placeholder="0.00" autocomplete="off"><span class="mono fa" style="display:block; margin-top:4px">{{epPreview}} · exact minor units</span></div>
+<div class="tile field"><label class="mono">Date</label><button class="desc" type="button" onClick="{{cycleEditDate}}">{{epDate}}</button></div>
+<div class="tile field"><label class="mono" for="teilo-enote">Note · optional</label><input id="teilo-enote" class="desc" value="{{epNote}}" onChange="{{onEditNote}}" placeholder="Cash, bank transfer…" autocomplete="off"></div>
+<sc-if value="{{epError}}" hint-placeholder-val="{{ false }}"><p class="vnote err">{{epError}}</p></sc-if>
+<button class="{{epCtaCls}}" type="button" onClick="{{confirmEditPay}}" aria-disabled="{{editPayValid}}"><span>Save changes</span></button>
+<button class="txtbtn danger linkrow" type="button" onClick="{{askDeletePayment}}">Delete payment</button>
+<p class="note" style="text-align: center">Records a settlement in {{epGroupName}} using {{epCur}}. Teilo records payments; it never moves money.</p>
 </div>
 </section>
 </div>
