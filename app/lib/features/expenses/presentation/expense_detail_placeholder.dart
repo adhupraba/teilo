@@ -1,5 +1,10 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/placeholder_scaffold.dart';
+import 'package:teilo/app/routes.dart';
+import 'package:teilo/design/components/components.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Expense detail route placeholder replaced by the real screen later.
@@ -27,6 +32,21 @@ class ExpenseDetailPlaceholderScreen extends StatelessWidget {
         PlaceholderDetail(
           value: expenseId,
           valueKey: const Key('expense-detail-expense-id'),
+        ),
+      ],
+      actions: <Widget>[
+        TeiloKey(
+          l10n.expenseEditAction,
+          key: const Key('expense-detail-edit'),
+          variant: TeiloKeyVariant.signal,
+          onTap: () {
+            final router = GoRouter.maybeOf(context);
+            if (router != null) {
+              unawaited(
+                router.push(TeiloRoutes.expenseEdit(groupId, expenseId)),
+              );
+            }
+          },
         ),
       ],
     );

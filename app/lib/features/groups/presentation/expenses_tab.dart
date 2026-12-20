@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/routes.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
+import 'package:teilo/features/expenses/data/expenses_repository.dart'
+    show expenseFlashProvider;
 import 'package:teilo/features/groups/data/group_detail_repository.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/groups/presentation/share_invite_sheet.dart';
@@ -47,26 +49,44 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
   String _query = '';
   bool _seenInitialized = false;
   bool _copied = false;
+  Timer? _pruneTimer;
 
   @override
   void dispose() {
+    _pruneTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  void _syncSeen(List<GroupExpenseRowData> rows) {
+  void _syncSeen(List<GroupExpenseRowData> rows, Set<String> flashIds) {
     if (!_seenInitialized) {
       _seenInitialized = true;
       for (final row in rows) {
         _seenIds.add(row.expense.id);
+        if (flashIds.contains(row.expense.id)) {
+          _newIds.add(row.expense.id);
+        }
       }
       return;
     }
     for (final row in rows) {
-      if (_seenIds.add(row.expense.id)) {
+      if (_seenIds.add(row.expense.id) || flashIds.contains(row.expense.id)) {
         _newIds.add(row.expense.id);
       }
     }
+  }
+
+  void _schedulePrune() {
+    if (_newIds.isEmpty || (_pruneTimer?.isActive ?? false)) {
+      return;
+    }
+    final duration = TeiloMotion.resolve(context).flash;
+    _pruneTimer = Timer(duration, () {
+      _pruneTimer = null;
+      if (mounted && _newIds.isNotEmpty) {
+        setState(_newIds.clear);
+      }
+    });
   }
 
   void _openExpense(String expenseId) {
@@ -105,10 +125,24 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
     final l10n = AppLocalizations.of(context)!;
     final asyncRows = ref.watch(groupExpensesProvider(widget.groupId));
     final rows = widget.expensesOverride ?? asyncRows.value;
+    final flashIds = ref.watch(expenseFlashProvider);
     if (rows == null) {
       return const SizedBox.shrink();
     }
-    _syncSeen(rows);
+    _syncSeen(rows, flashIds);
+    if (_newIds.isNotEmpty) {
+      _schedulePrune();
+    }
+    if (flashIds.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        if (ref.read(expenseFlashProvider).isNotEmpty) {
+          ref.read(expenseFlashProvider.notifier).clear();
+        }
+      });
+    }
     final now = ref.watch(groupsClockProvider).now().toLocal();
     final filtered = filterExpenseRows(rows, _query);
     final sections = groupExpenseRowsByLocalDay(filtered, now);

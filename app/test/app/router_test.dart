@@ -69,6 +69,7 @@ void main() {
           '/account',
           '/account/profile',
           '/groups/g1/expenses/e1',
+          '/groups/g1/expenses/e1/edit',
           '/friends/u1',
         ]) {
           harness.router.go(protected);

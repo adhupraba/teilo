@@ -140,10 +140,16 @@ class AuthGuard {
         if (segments.length == 3 && segments[1].isNotEmpty) {
           return _groupSubroutes.contains(segments[2]);
         }
-        return segments.length == 4 &&
+        if (segments.length == 4) {
+          return segments[1].isNotEmpty &&
+              segments[2] == 'expenses' &&
+              segments[3].isNotEmpty;
+        }
+        return segments.length == 5 &&
             segments[1].isNotEmpty &&
             segments[2] == 'expenses' &&
-            segments[3].isNotEmpty;
+            segments[3].isNotEmpty &&
+            segments[4] == 'edit';
       case 'friends':
         return segments.length == 2 && segments[1].isNotEmpty;
       case 'account':

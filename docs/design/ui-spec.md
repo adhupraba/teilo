@@ -653,7 +653,9 @@ are from `theme-tokens.md`.
 
 - **Entry:** FAB on Group detail Expenses/Balances (Add); Edit key on Expense detail (Edit,
   prefilled with current state; title `Edit expense`, CTA `Save changes`, date kept). Not
-  available in left groups.
+  available in left groups. Add opens as a full-screen modal from the FAB; the Edit sheet is
+  hosted by the modal route `/groups/{groupId}/expenses/{expenseId}/edit` so a detail Edit key
+  pushes the prefilled sheet and Cancel/Save pops back to the owning screen.
 - **Layout (full sheet):**
   - Header Cancel · title `New expense` / `Edit expense` · mono group name + currency
     (ellipsised).
@@ -665,34 +667,43 @@ are from `theme-tokens.md`.
     focus hides keypad. Inline validation if empty on save (or disable CTA) — mock-up uses
     title fallback `Untitled expense` but production validates required **[Call: disable CTA
     until title and amount non-zero]**; ui-spec prefers inline validation not silent default.
+    Inline field copy: `Enter what this was for.` when touched/empty and
+    `Use 200 characters or fewer.` when over 200 characters. No notes field is shown in this
+    sheet; existing expense notes are preserved round-trip on edit (notes are read on Expense
+    detail).
   - Meta row 3 tiles: **Paid by** (avatar + name; tap cycles single payer when not multi),
     **Category** (code + label; tap cycles fixed category order), **Date** (Today; tap opens
-    date picker; edit shows kept date).
+    date picker; edit shows the kept date as Today / Yesterday / `d MMM`).
   - **Multiple payers** toggle row (`Paid by more than one person`); turning on reveals a payer
-    list: each active member row with avatar + name + stepper (− amount +) where amount is in
-    group currency; validation note ensures payer amounts sum to the total (positive payers
-    only; a member with 0 is not a payer). Default when enabled: the current single payer has
-    the whole total. When on, the Paid by tile shows `Multiple payers` and cycling is disabled.
+    list: each active member row with avatar + name + stepper (− amount +, step 100 minor units)
+    where amount is in group currency; validation note ensures payer amounts sum to the total
+    (positive payers only; a member with 0 is not a payer): `{amount} left to assign to payers` /
+    `{amount} over the total in payers`. Default when enabled: the current single payer has the
+    whole total. When on, the Paid by tile shows `Multiple payers` and cycling is disabled.
   - Split header `Split` + count `3 people`.
   - Split mode segmented 4: **Equally · Percent · Shares · Exact** (thumb slides).
   - Participant list tile: rows with checkbox (checked signal), avatar, name, optional
     stepper/value for non-equal modes, right allocated amount (`€15.00` or `—` when excluded).
     - Equally: no steppers; allocator weights 1 for selected active members.
     - Percent: stepper ±5.00 % in basis points (0–10000), value `33.33%`, must sum 10000; note
-      `X left to assign` / `over 100%`.
+      `{value} left to assign` / `{value} over 100%` where `{value}` is a percentage such as
+      `66.67%`.
     - Shares: stepper ±1 share (0–99 in mock-up; production 0–1,000,000), value `1×`, positive
-      sum required; native representation for 2:1:1.
-    - Exact: stepper ± currency minor unit (mock-up ±1.00 or 100 yen; production keypad/input
-      per person), value formatted amount, must sum to total; note `€X left to assign` /
-      `over the total`.
+      sum required; native representation for 2:1:1; zero-sum note `Give someone at least one
+      share`.
+    - Exact: stepper ±100 minor units (1.00 in 2-decimal currencies, 100 yen in JPY), value
+      formatted amount, must sum to total; note `{amount} left to assign` /
+      `{amount} over the total`.
     - All modes: at least one participant; amount > 0. Live allocation computed with largest
       remainder in integer minor units; validation note is acid when ok ("Adds up to €45.00 ·
-      exact to the cent" / "· 3 payers" / "· exact to the yen") and rose when invalid.
+      exact to the cent" / "Adds up to €45.00 · 3 payers" / "Adds up to ¥500 · exact to the
+      yen") and rose when invalid. Rose copy precedence: `Enter an amount`, then
+      `Pick at least one person`, split-mode error, then payer-sum error.
   - Split bar preview (participant segments by tone, widths tween 550 ms spring).
-  - CTA **Save expense** / **Save changes**; disabled `.off` when invalid; saved state turns
-    acid with drawn check and label `Saved`, sheet slides down after ~620 ms, returns to
-    Expenses (or stays on Expense detail for edit) with new/edited row flashed; pending marker
-    appears; sync kicks in (~2.6 s demo / immediately in app, background).
+  - CTA **Save expense** / **Save changes**; disabled `.off` when invalid; busy label `Saving…`;
+    saved state turns acid with drawn check and label `Saved`, sheet slides down after ~620 ms,
+    returns to Expenses (or stays on Expense detail for edit) with new/edited row flashed;
+    pending marker appears; sync kicks in (~2.6 s demo / immediately in app, background).
   - Footer mono faint: "Saved on this device instantly · syncs in the background".
   - Keypad (Add only until Done): glass panel with header hint and Done signal key; 3×4 keys
     (1–9, 00, 0, ⌫); digits append to minor-unit string (cap 10 digits, strip leading zeros);
@@ -1273,7 +1284,7 @@ implementation):
 | Empty expenses | `No expenses yet` / `Share an invite link so people can join, then add the first expense with the orange button.` / `Share invite link` |
 | Empty payments | `No payments yet` / `When someone pays back, record it from Balances → Settle up. Teilo records payments; it never moves money.` |
 | Settle | `Payment plan`, `Simplified`, `Direct`, `{n} payments · saves {n}`, `{n} payment · already minimal`, `{n} direct IOUs · paid as they stand`, `Who stands where`, `Record all {n} payments`, `Nothing to record`, `All square · nothing left to settle`, `Record a payment`, `Edit payment`, `Save changes`, `Delete payment`, `Recorded` |
-| Add expense | `New expense`, `Edit expense`, `Amount`, `For`, `What was it for?`, `Paid by`, `Multiple payers`, `Paid by more than one person`, `Category`, `Date`, `Split`, `Equally`, `Percent`, `Shares`, `Exact`, `Adds up to {amount} · exact to the cent`, `{amount} left to assign`, `{amount} over the total`, `Give someone at least one share`, `Pick at least one person`, `Enter an amount`, `Save expense`, `Save changes`, `Saved`, `Saved on this device instantly · syncs in the background` |
+| Add expense | `New expense`, `Edit expense`, `Edit`, `Amount`, `{currency} · exact cents`, `{currency} · whole yen`, `For`, `What was it for?`, `Enter what this was for.`, `Use 200 characters or fewer.`, `Paid by`, `Multiple payers`, `Paid by more than one person`, `Category`, `Date`, `Split`, `{count} people`, `Equally`, `Percent`, `Shares`, `Exact`, `Adds up to {amount} · exact to the cent`, `Adds up to {amount} · exact to the yen`, `Adds up to {amount} · {count} payers`, `{value} left to assign`, `{value} over 100%`, `{amount} left to assign`, `{amount} over the total`, `{amount} left to assign to payers`, `{amount} over the total in payers`, `Give someone at least one share`, `Pick at least one person`, `Enter an amount`, `Amount is too large`, `Check the split values`, `Save expense`, `Save changes`, `Saving…`, `Saved`, `Saved on this device instantly · syncs in the background`, `Less from {name}`, `More from {name}`, `Less for {name}`, `More for {name}` |
 | Expense detail | `Expense · {group}`, `Edit`, `Paid by {names}`, `Synced`, `Saved · syncing`, `{n} participants`, `Note`, `Comments`, `Add a comment…`, `Post`, `History`, `Delete expense` |
 | Friends | `People you share groups with`, `Search friends`, `Your friends · {n}`, `Per currency`, `Settled`, `Nobody matches “{query}”`, `No friends yet` / `Friends are everyone you share an active group with. Create a group and invite someone to get started.` |
 | Friend detail | `Pairwise balances`, `Owes you`, `You owe`, `No open balance` / `You are all square with {name} across every shared currency.`, `Shared groups` |

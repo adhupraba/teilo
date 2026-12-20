@@ -1240,6 +1240,11 @@ class Component extends DCLogic {
     const dg = d ? (st.groups.find((x) => x.id === d.gid) || g) : g;
     const dc = d ? this.draftCalc(d, dg) : null;
     const dC = CU[dg.cur];
+    const dDate = d
+      ? d.editId
+        ? (() => { const editEx = dg.expenses.find((e) => e.id === d.editId); return editEx ? this.shortDate(editEx.date) : 'Today'; })()
+        : 'Today'
+      : '';
     const modeIdx = d ? ['equal', 'percent', 'shares', 'exact'].indexOf(d.mode) : 0;
     const s = st.settle;
     const ngd = st.ngd;
@@ -1504,7 +1509,7 @@ class Component extends DCLogic {
       dMultiOn: dMulti, dMultiCls: 'sw2' + (dMulti ? ' on' : ''), toggleMulti: () => this.toggleMulti(), dPayers: dPayers,
       dCat: d ? C[d.cat].label : '', dCatCode: d ? C[d.cat].code : '', dCatTone: d ? C[d.cat].tone : '',
       cycleCat: () => { const o = this.catOrder(); this.setDraft({ cat: o[(o.indexOf(d.cat) + 1) % o.length] }); },
-      dDate: d && d.editId ? 'Kept' : 'Today',
+      dDate: dDate,
       dCount: dc ? dc.count + (dc.count === 1 ? ' person' : ' people') : '',
       segX: modeIdx * 100,
       modes: [['equal', 'Equally'], ['percent', 'Percent'], ['shares', 'Shares'], ['exact', 'Exact']].map((m) => ({ label: m[1], on: !!d && d.mode === m[0], cls: 'seg-b' + (d && d.mode === m[0] ? ' on' : ''), pick: () => this.setMode(m[0]) })),

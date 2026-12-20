@@ -207,6 +207,15 @@ abstract final class TeiloSizes {
   /// Avatar stack ring width.
   static const double avatarRing = 2;
 
+  /// Bottom body padding added while the add-expense keypad is open.
+  static const double keypadOpenBodyPadding = 330;
+
+  /// Minimum height of a payer or split participant row.
+  static const double expenseListRowMinHeight = 56;
+
+  /// Right-hand allocated amount column width on split participant rows.
+  static const double expenseAllocatedWidth = 66;
+
   /// Split bar height.
   static const double splitBarHeight = 10;
 
