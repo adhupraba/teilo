@@ -34,6 +34,28 @@ abstract final class TeiloTypography {
     fontVariations: <FontVariation>[FontVariation('wdth', 110)],
   );
 
+  /// Boot wordmark (`display.bootWordmark`): Archivo 125 % / 900, 94 px.
+  static const TextStyle bootWordmark = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 94,
+    height: 0.9,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -0.065 * 94,
+    color: TeiloColors.paper,
+    fontVariations: <FontVariation>[FontVariation('wdth', 125)],
+  );
+
+  /// Confirm sheet title (`title.confirm`): Archivo 90 % / 800, 24 px.
+  static const TextStyle confirmTitle = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 24,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.02 * 24,
+    color: TeiloColors.paper,
+    fontVariations: <FontVariation>[FontVariation('wdth', 90)],
+  );
+
   /// Balance and insights hero (`display.heroAmount`).
   static const TextStyle heroAmount = TextStyle(
     fontFamily: fontFamilyDisplay,

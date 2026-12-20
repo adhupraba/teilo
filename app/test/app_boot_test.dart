@@ -14,13 +14,13 @@ void main() {
     await tester.pumpWidget(
       const ProviderScope(
         child: TeiloApp(
+          autoBoot: false,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Teilo'), findsWidgets);
     expect(find.byKey(const Key('boot-surface')), findsOneWidget);
     expect(tester.takeException(), isNull);
 

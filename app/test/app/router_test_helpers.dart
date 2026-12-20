@@ -150,7 +150,10 @@ Future<RouterHarness> pumpTeiloRouter(
     ..read(bootControllerProvider);
 
   await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: const TeiloApp()),
+    UncontrolledProviderScope(
+      container: container,
+      child: const TeiloApp(autoBoot: false),
+    ),
   );
   if (settle) {
     await tester.pumpAndSettle();

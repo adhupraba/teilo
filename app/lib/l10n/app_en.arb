@@ -60,9 +60,9 @@
   "@tabAccount": {
     "description": "Navigation tab label and root screen title for the Account tab."
   },
-  "welcomeTagline": "Split expenses with friends, offline-first, in each group’s own currency.",
+  "welcomeTagline": "Split expenses with friends, offline-first, in each group’s own currency. Money that is always right.",
   "@welcomeTagline": {
-    "description": "Supporting lede on the Welcome screen."
+    "description": "Full supporting lede on the Welcome screen."
   },
   "welcomeBack": "Welcome back",
   "@welcomeBack": {
@@ -175,5 +175,539 @@
   "pageNotFoundBody": "That link doesn't lead anywhere in Teilo.",
   "@pageNotFoundBody": {
     "description": "Fallback supporting copy for an unresolved route."
+  },
+  "brandMarkLetter": "T",
+  "@brandMarkLetter": {
+    "description": "Single letter inside the Welcome brandmark tile."
+  },
+  "welcomeBrandKicker": "Teilo · expense splitting",
+  "@welcomeBrandKicker": {
+    "description": "Mono brand line beside the Welcome brandmark."
+  },
+  "welcomeWordmarkDot": ".",
+  "@welcomeWordmarkDot": {
+    "description": "Signal-coloured full stop after the Welcome wordmark."
+  },
+  "welcomeBentoKicker": "One currency per group",
+  "@welcomeBentoKicker": {
+    "description": "Kicker on the Welcome paper bento card."
+  },
+  "welcomeBentoTitle": "Nothing converted, nothing guessed.",
+  "@welcomeBentoTitle": {
+    "description": "Hero copy on the Welcome paper bento card."
+  },
+  "welcomeBentoOfflineKicker": "Offline first",
+  "@welcomeBentoOfflineKicker": {
+    "description": "Kicker on the Welcome offline mini tile."
+  },
+  "welcomeBentoOfflineValue": "0 ms",
+  "@welcomeBentoOfflineValue": {
+    "description": "Value on the Welcome offline mini tile."
+  },
+  "welcomeBentoOfflineCaption": "waits on the network",
+  "@welcomeBentoOfflineCaption": {
+    "description": "Caption on the Welcome offline mini tile."
+  },
+  "welcomeBentoExactKicker": "Exact",
+  "@welcomeBentoExactKicker": {
+    "description": "Kicker on the Welcome signal mini tile."
+  },
+  "welcomeBentoExactSymbol": "€",
+  "@welcomeBentoExactSymbol": {
+    "description": "Currency symbol on the Welcome signal mini tile."
+  },
+  "welcomeBentoExactCaption": "integer minor units",
+  "@welcomeBentoExactCaption": {
+    "description": "Caption on the Welcome signal mini tile."
+  },
+  "welcomeServerEntry": "Server · {host}",
+  "@welcomeServerEntry": {
+    "description": "Quiet server entry showing the current server host.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "api.teilo.app"
+      }
+    }
+  },
+  "welcomeFooterOpenSource": "Open source · MIT",
+  "@welcomeFooterOpenSource": {
+    "description": "Left footer label on Welcome."
+  },
+  "welcomeFooterNoTelemetry": "No telemetry",
+  "@welcomeFooterNoTelemetry": {
+    "description": "Right footer label on Welcome."
+  },
+  "back": "Back",
+  "@back": {
+    "description": "Semantic label for top-bar back keys."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Cancel action on compact confirmation sheets."
+  },
+  "signInKicker": "Your groups are on this device",
+  "@signInKicker": {
+    "description": "Kicker above the Sign in heading."
+  },
+  "emailLabel": "Email",
+  "@emailLabel": {
+    "description": "Label for email fields."
+  },
+  "passwordLabel": "Password",
+  "@passwordLabel": {
+    "description": "Label for password fields."
+  },
+  "emailPlaceholder": "you@example.com",
+  "@emailPlaceholder": {
+    "description": "Placeholder for email fields."
+  },
+  "passwordPlaceholder": "••••••••",
+  "@passwordPlaceholder": {
+    "description": "Placeholder for password fields."
+  },
+  "forgotPasswordLink": "Forgot password?",
+  "@forgotPasswordLink": {
+    "description": "Link to the Forgot password screen from Sign in."
+  },
+  "signingIn": "Signing in…",
+  "@signingIn": {
+    "description": "Busy label on the Sign in CTA."
+  },
+  "orContinueWith": "or continue with",
+  "@orContinueWith": {
+    "description": "Divider label above social sign-in keys."
+  },
+  "continueWithGoogle": "Continue with Google",
+  "@continueWithGoogle": {
+    "description": "Google sign-in key on Sign in and Sign up."
+  },
+  "continueWithApple": "Continue with Apple",
+  "@continueWithApple": {
+    "description": "Apple sign-in key on Sign in and Sign up."
+  },
+  "newToTeilo": "New to Teilo?",
+  "@newToTeilo": {
+    "description": "Swap-line prompt on Sign in."
+  },
+  "signInLegalNote": "By continuing you agree to the MIT-licensed app’s terms. Teilo has no analytics or tracking.",
+  "@signInLegalNote": {
+    "description": "Legal note at the bottom of Sign in."
+  },
+  "errorEnterEmail": "Enter your email.",
+  "@errorEnterEmail": {
+    "description": "Validation error for an empty email field."
+  },
+  "errorInvalidEmail": "Enter a valid email address.",
+  "@errorInvalidEmail": {
+    "description": "Validation error for an invalid email address."
+  },
+  "errorEnterPassword": "Enter your password.",
+  "@errorEnterPassword": {
+    "description": "Validation error for an empty password field."
+  },
+  "errorInvalidCredentials": "Email or password is incorrect",
+  "@errorInvalidCredentials": {
+    "description": "Inline sign-in error for invalid credentials."
+  },
+  "errorEmailNotConfirmed": "Confirm your email before signing in.",
+  "@errorEmailNotConfirmed": {
+    "description": "Inline error when the email is not confirmed yet."
+  },
+  "errorEmailInUse": "An account with this email already exists — sign in instead.",
+  "@errorEmailInUse": {
+    "description": "Inline sign-up error for a duplicate email."
+  },
+  "errorWeakPassword": "Use a password with at least 8 characters.",
+  "@errorWeakPassword": {
+    "description": "Inline error when the password is too weak."
+  },
+  "errorRateLimited": "Too many attempts. Try again in a moment.",
+  "@errorRateLimited": {
+    "description": "Inline auth error for rate limiting."
+  },
+  "errorNetwork": "Couldn't reach the server. Check your connection and try again.",
+  "@errorNetwork": {
+    "description": "Inline network error for auth operations."
+  },
+  "errorUnknown": "Something went wrong. Try again.",
+  "@errorUnknown": {
+    "description": "Fallback inline auth error."
+  },
+  "errorEnterName": "Enter your name.",
+  "@errorEnterName": {
+    "description": "Validation error for an empty display name."
+  },
+  "errorNameTooLong": "Use 80 characters or fewer.",
+  "@errorNameTooLong": {
+    "description": "Validation error for a display name longer than 80 characters."
+  },
+  "errorPasswordLength": "Use at least 8 characters.",
+  "@errorPasswordLength": {
+    "description": "Validation error for a password shorter than 8 characters."
+  },
+  "errorPasswordMismatch": "Passwords do not match.",
+  "@errorPasswordMismatch": {
+    "description": "Validation error when the two password fields differ."
+  },
+  "signUpJoinKicker": "Join Teilo",
+  "@signUpJoinKicker": {
+    "description": "Mono top-bar label on Sign up."
+  },
+  "signUpKicker": "Email + password",
+  "@signUpKicker": {
+    "description": "Kicker above the Create account heading."
+  },
+  "displayNameLabel": "Display name",
+  "@displayNameLabel": {
+    "description": "Label for the display name field."
+  },
+  "displayNamePlaceholder": "Your name",
+  "@displayNamePlaceholder": {
+    "description": "Placeholder for the display name field."
+  },
+  "passwordHelper": "At least 8 characters",
+  "@passwordHelper": {
+    "description": "Helper under the password field on Sign up."
+  },
+  "signUpVerificationHint": "We’ll send a confirmation link to your email if the server requires verification.",
+  "@signUpVerificationHint": {
+    "description": "Hint about email verification on Sign up."
+  },
+  "creatingAccount": "Creating account…",
+  "@creatingAccount": {
+    "description": "Busy label on the Create account CTA."
+  },
+  "alreadyHaveAccount": "Already have an account?",
+  "@alreadyHaveAccount": {
+    "description": "Swap-line prompt on Sign up."
+  },
+  "checkEmailKicker": "Step 2 of 2",
+  "@checkEmailKicker": {
+    "description": "Mono top-bar label on Check email."
+  },
+  "checkEmailBody": "We sent a confirmation link to {email}. Open it on this device to finish signing in.",
+  "@checkEmailBody": {
+    "description": "Body copy on Check email with the recipient email.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "alice@example.com"
+      }
+    }
+  },
+  "checkEmailGenericEmail": "your email",
+  "@checkEmailGenericEmail": {
+    "description": "Fallback recipient label when no email is available on Check email."
+  },
+  "resendEmail": "Resend email",
+  "@resendEmail": {
+    "description": "Resend confirmation email key on Check email."
+  },
+  "resendingEmail": "Sending email…",
+  "@resendingEmail": {
+    "description": "Busy label while resending the confirmation email."
+  },
+  "useDifferentEmail": "Use a different email",
+  "@useDifferentEmail": {
+    "description": "Link back to Sign in from Check email."
+  },
+  "checkEmailNote": "The link opens Teilo through a deep link and returns you to your groups. Links expire after 24 hours.",
+  "@checkEmailNote": {
+    "description": "Note at the bottom of Check email."
+  },
+  "confirmationResentNotice": "Confirmation email sent again to {email}.",
+  "@confirmationResentNotice": {
+    "description": "Notice after resending a confirmation email.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "alice@example.com"
+      }
+    }
+  },
+  "resendFailedNotice": "Couldn't resend the email. Check your connection and try again.",
+  "@resendFailedNotice": {
+    "description": "Inline error when resending the confirmation email fails."
+  },
+  "forgotPasswordTopKicker": "Sign in",
+  "@forgotPasswordTopKicker": {
+    "description": "Mono top-bar label on Forgot password."
+  },
+  "forgotPasswordKicker": "Account recovery",
+  "@forgotPasswordKicker": {
+    "description": "Kicker above the Forgot password heading."
+  },
+  "forgotPasswordLede": "Enter the email you use for Teilo. We’ll send a link to choose a new password.",
+  "@forgotPasswordLede": {
+    "description": "Intro copy on Forgot password."
+  },
+  "sendResetLink": "Send reset link",
+  "@sendResetLink": {
+    "description": "CTA on Forgot password."
+  },
+  "sendingResetLink": "Sending link…",
+  "@sendingResetLink": {
+    "description": "Busy label on the Send reset link CTA."
+  },
+  "backToSignIn": "Back to sign in",
+  "@backToSignIn": {
+    "description": "Link back to Sign in from Forgot password."
+  },
+  "checkInboxTitle": "Check your inbox",
+  "@checkInboxTitle": {
+    "description": "Heading of the Forgot password sent state."
+  },
+  "checkInboxBody": "If an account exists for {email}, a reset link is on its way. Open it on this device to choose a new password.",
+  "@checkInboxBody": {
+    "description": "Neutral sent copy on Forgot password.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "alice@example.com"
+      }
+    }
+  },
+  "resetTopKicker": "Reset link",
+  "@resetTopKicker": {
+    "description": "Mono top-bar label on Reset password."
+  },
+  "resetKicker": "Choose a new password",
+  "@resetKicker": {
+    "description": "Kicker above the Reset password heading."
+  },
+  "newPasswordLabel": "New password",
+  "@newPasswordLabel": {
+    "description": "Label for the new password field."
+  },
+  "confirmPasswordLabel": "Confirm password",
+  "@confirmPasswordLabel": {
+    "description": "Label for the confirm password field."
+  },
+  "confirmPasswordPlaceholder": "Repeat the password",
+  "@confirmPasswordPlaceholder": {
+    "description": "Placeholder for the confirm password field."
+  },
+  "updatePassword": "Update password",
+  "@updatePassword": {
+    "description": "CTA on Reset password."
+  },
+  "updatingPassword": "Updating…",
+  "@updatingPassword": {
+    "description": "Busy label on the Update password CTA."
+  },
+  "resetNote": "This screen opens from the email deep link. If the link has expired, request a new one from Forgot password.",
+  "@resetNote": {
+    "description": "Note at the bottom of Reset password."
+  },
+  "passwordUpdatedTitle": "Password updated",
+  "@passwordUpdatedTitle": {
+    "description": "Heading of the Reset password success state."
+  },
+  "passwordUpdatedBody": "Your password has been changed. Sign in with your new password on this device.",
+  "@passwordUpdatedBody": {
+    "description": "Body copy of the Reset password success state."
+  },
+  "resetExpiredTitle": "This reset link has expired",
+  "@resetExpiredTitle": {
+    "description": "Heading of the Reset password expired link card."
+  },
+  "resetExpiredBody": "Request a new link from Forgot password to choose a new password.",
+  "@resetExpiredBody": {
+    "description": "Body copy of the Reset password expired link card."
+  },
+  "requestNewLink": "Request a new link",
+  "@requestNewLink": {
+    "description": "Action on the Reset password expired link card."
+  },
+  "serverKicker": "Connection",
+  "@serverKicker": {
+    "description": "Mono top-bar label on Server address."
+  },
+  "serverSubKicker": "Self-hosters welcome",
+  "@serverSubKicker": {
+    "description": "Kicker above the Server address heading."
+  },
+  "serverLede": "Point Teilo at any Teilo server. The app reads its public auth config from /v1/config before signing in.",
+  "@serverLede": {
+    "description": "Intro copy on Server address."
+  },
+  "serverUrlLabel": "Server URL",
+  "@serverUrlLabel": {
+    "description": "Label for the Server URL field."
+  },
+  "serverDefaultUrl": "https://api.teilo.app",
+  "@serverDefaultUrl": {
+    "description": "Default server URL shown in the Server URL field."
+  },
+  "beforeChangeServer": "Before you change the server",
+  "@beforeChangeServer": {
+    "description": "Kicker on the signed-in Server address warning card."
+  },
+  "changeServerWarning": "Changing the server signs you out and wipes this device’s local data, including unsynced changes.",
+  "@changeServerWarning": {
+    "description": "Body of the signed-in Server address warning card."
+  },
+  "serverHint": "The hosted instance uses Supabase Auth for identity. To self-host, run one Go binary plus PostgreSQL and point this at it.",
+  "@serverHint": {
+    "description": "Hint copy on Server address."
+  },
+  "useThisServer": "Use this server",
+  "@useThisServer": {
+    "description": "CTA on the signed-out Server address screen."
+  },
+  "changeServer": "Change server",
+  "@changeServer": {
+    "description": "CTA on the signed-in Server address screen."
+  },
+  "serverNote": "The server address is saved on this device only. Nothing is sent until you continue.",
+  "@serverNote": {
+    "description": "Note at the bottom of Server address."
+  },
+  "serverReachError": "Can't reach that server at /v1/config",
+  "@serverReachError": {
+    "description": "Inline error when fetching the candidate server config fails."
+  },
+  "serverUrlInvalidError": "Enter a valid https server address.",
+  "@serverUrlInvalidError": {
+    "description": "Inline validation error for an invalid server URL."
+  },
+  "serverValidating": "Checking server…",
+  "@serverValidating": {
+    "description": "Busy label while validating a server address."
+  },
+  "serverSaving": "Saving server…",
+  "@serverSaving": {
+    "description": "Busy label while saving a server address."
+  },
+  "serverChangedNotice": "Server changed. Sign in again.",
+  "@serverChangedNotice": {
+    "description": "Notice after changing the server from a signed-in account."
+  },
+  "serverSavedNotice": "Server saved. Sign in with an account on this server.",
+  "@serverSavedNotice": {
+    "description": "Notice after saving a server while signed out."
+  },
+  "confirmKicker": "Please confirm",
+  "@confirmKicker": {
+    "description": "Mono kicker on the compact Confirm sheet."
+  },
+  "confirmLeaveTitle": "Leave {group}?",
+  "@confirmLeaveTitle": {
+    "description": "Confirm title for leaving a group.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "Lisbon Weekend"
+      }
+    }
+  },
+  "confirmLeaveBody": "The group will move to Left groups and become read-only on this device. Your history stays.",
+  "@confirmLeaveBody": {
+    "description": "Confirm body for leaving a group."
+  },
+  "confirmLeaveCta": "Leave group",
+  "@confirmLeaveCta": {
+    "description": "Danger CTA for leaving a group."
+  },
+  "confirmDeleteGroupTitle": "Delete {group}?",
+  "@confirmDeleteGroupTitle": {
+    "description": "Confirm title for deleting a group.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "Lisbon Weekend"
+      }
+    }
+  },
+  "confirmDeleteGroupBody": "This permanently deletes the group. It is only allowed while the group has no expenses or payments.",
+  "@confirmDeleteGroupBody": {
+    "description": "Confirm body for deleting a group."
+  },
+  "confirmDeleteGroupCta": "Delete group",
+  "@confirmDeleteGroupCta": {
+    "description": "Danger CTA for deleting a group."
+  },
+  "confirmDeleteExpenseTitle": "Delete this expense?",
+  "@confirmDeleteExpenseTitle": {
+    "description": "Confirm title for deleting an expense."
+  },
+  "confirmDeleteExpenseBody": "The expense disappears from lists and balances for everyone. Its history entry stays as deleted.",
+  "@confirmDeleteExpenseBody": {
+    "description": "Confirm body for deleting an expense."
+  },
+  "confirmDeleteExpenseCta": "Delete expense",
+  "@confirmDeleteExpenseCta": {
+    "description": "Danger CTA for deleting an expense."
+  },
+  "confirmDeleteSettlementTitle": "Delete this payment?",
+  "@confirmDeleteSettlementTitle": {
+    "description": "Confirm title for deleting a payment."
+  },
+  "confirmDeleteSettlementBody": "The payment disappears from lists and balances for everyone. Its history entry stays as deleted.",
+  "@confirmDeleteSettlementBody": {
+    "description": "Confirm body for deleting a payment."
+  },
+  "confirmDeleteSettlementCta": "Delete payment",
+  "@confirmDeleteSettlementCta": {
+    "description": "Danger CTA for deleting a payment."
+  },
+  "confirmDeleteAccountTitle": "Delete your account?",
+  "@confirmDeleteAccountTitle": {
+    "description": "Confirm title for deleting the account."
+  },
+  "confirmDeleteAccountBody": "This is permanent. Your profile is anonymised to “Deleted user”, your email and devices are removed, and historical expenses stay correct for other members.",
+  "@confirmDeleteAccountBody": {
+    "description": "Confirm body for deleting the account."
+  },
+  "confirmDeleteAccountCta": "Delete account",
+  "@confirmDeleteAccountCta": {
+    "description": "Danger CTA for deleting the account."
+  },
+  "confirmRemoveMemberTitle": "Remove {name}?",
+  "@confirmRemoveMemberTitle": {
+    "description": "Confirm title for removing a member.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "confirmRemoveMemberBody": "{name} will be removed from this group. Only zero-balance members can be removed.",
+  "@confirmRemoveMemberBody": {
+    "description": "Confirm body for removing a member.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "confirmRemoveMemberCta": "Remove member",
+  "@confirmRemoveMemberCta": {
+    "description": "Danger CTA for removing a member."
+  },
+  "confirmChangeServerTitle": "Change server?",
+  "@confirmChangeServerTitle": {
+    "description": "Confirm title for changing the server."
+  },
+  "confirmChangeServerBody": "Changing the server signs you out and wipes this device’s local data, including unsynced changes.",
+  "@confirmChangeServerBody": {
+    "description": "Confirm body for changing the server."
+  },
+  "confirmChangeServerCta": "Change server",
+  "@confirmChangeServerCta": {
+    "description": "Danger CTA for changing the server."
+  },
+  "bootPercent": "{percent}%",
+  "@bootPercent": {
+    "description": "Boot progress percentage label.",
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "example": "99"
+      }
+    }
   }
 }

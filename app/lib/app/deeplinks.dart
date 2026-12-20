@@ -1,12 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:teilo/app/app_links_service.dart';
 import 'package:teilo/core/sync/triggers.dart';
+
+/// Provides the owned [AppLinksService] and disposes it with the container.
+final appLinksServiceProvider = Provider<AppLinksService>((ref) {
+  final service = AppLinksService();
+  ref.onDispose(() {
+    unawaited(service.dispose());
+  });
+  return service;
+});
 
 /// Provides the platform app-link listener used by the router.
 ///
-/// Defaults to `null` until Phase 4 wires the `app_links` service. Tests and
-/// later phases override this provider with an [AppLinkListener].
-final appLinkListenerProvider = Provider<AppLinkListener?>((ref) => null);
+/// Defaults to the owned [AppLinksService] for auth callbacks and password
+/// reset links. Tests override this provider with an [AppLinkListener].
+final appLinkListenerProvider = Provider<AppLinkListener?>(
+  (ref) => ref.watch(appLinksServiceProvider),
+);
 
 /// Tab selected by a group detail deep link.
 enum GroupLinkTab {

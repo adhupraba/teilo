@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/router.dart';
+import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
@@ -37,7 +40,7 @@ ThemeData teiloTheme() {
 }
 
 /// Root widget for the Teilo application.
-class TeiloApp extends StatelessWidget {
+class TeiloApp extends ConsumerStatefulWidget {
   /// Creates the root Teilo application widget.
   const new({
     super.key,
@@ -45,6 +48,7 @@ class TeiloApp extends StatelessWidget {
     this.supportedLocales = const <Locale>[Locale('en')],
     this.home,
     this.router,
+    this.autoBoot = true,
   });
 
   /// Overrides the localization delegates used by [MaterialApp].
@@ -59,12 +63,37 @@ class TeiloApp extends StatelessWidget {
   /// Optional router override, primarily for focused widget tests.
   final GoRouter? router;
 
+  /// Whether this widget starts [BootController.boot] in `initState`.
+  ///
+  /// Production leaves this enabled; focused router/widget tests that drive
+  /// auth and boot controllers directly pass `false`.
+  final bool autoBoot;
+
+  @override
+  ConsumerState<TeiloApp> createState() => _TeiloAppState();
+}
+
+class _TeiloAppState extends ConsumerState<TeiloApp> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoBoot && widget.home == null && widget.router == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        unawaited(ref.read(bootControllerProvider.notifier).boot());
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final delegates =
-        localizationsDelegates ?? AppLocalizations.localizationsDelegates;
+        widget.localizationsDelegates ??
+        AppLocalizations.localizationsDelegates;
     final theme = teiloTheme();
-    final legacyHome = home;
+    final legacyHome = widget.home;
     if (legacyHome != null) {
       return MaterialApp(
         onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
@@ -73,22 +102,28 @@ class TeiloApp extends StatelessWidget {
         theme: theme,
         darkTheme: theme,
         localizationsDelegates: delegates,
-        supportedLocales: supportedLocales,
+        supportedLocales: widget.supportedLocales,
         home: legacyHome,
       );
     }
-    final explicitRouter = router;
+    final explicitRouter = widget.router;
     if (explicitRouter != null) {
       return _buildRouterApp(
         explicitRouter,
         delegates: delegates,
         theme: theme,
+        supportedLocales: widget.supportedLocales,
       );
     }
     return Consumer(
       builder: (context, ref, _) {
         final appRouter = ref.watch(teiloRouterProvider);
-        return _buildRouterApp(appRouter, delegates: delegates, theme: theme);
+        return _buildRouterApp(
+          appRouter,
+          delegates: delegates,
+          theme: theme,
+          supportedLocales: widget.supportedLocales,
+        );
       },
     );
   }
@@ -97,6 +132,7 @@ class TeiloApp extends StatelessWidget {
     GoRouter appRouter, {
     required Iterable<LocalizationsDelegate<dynamic>> delegates,
     required ThemeData theme,
+    required Iterable<Locale> supportedLocales,
   }) {
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,

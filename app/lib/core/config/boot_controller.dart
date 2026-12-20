@@ -226,29 +226,69 @@ class BootController extends Notifier<BootState> {
   /// Switches to [serverUrl] in-process: fetch new config, sign out, wipe,
   /// dispose the old gateway and create a fresh gateway for the new server.
   ///
+  /// When [config] is supplied, the already validated configuration is used
+  /// instead of fetching `/v1/config` again. Setting [force] signs out and
+  /// wipes even when [serverUrl] matches the already attached server.
+  ///
   /// If the new server config cannot be fetched, the current server, session
   /// and data remain untouched and the failure is rethrown.
-  Future<void> changeServer(Uri serverUrl) async {
+  Future<void> changeServer(
+    Uri serverUrl, {
+    ServerConfig? config,
+    bool force = false,
+  }) async {
     final normalized = normalizeServerUrl(serverUrl);
     final auth = ref.read(authControllerProvider.notifier);
-    if (auth.serverUrl() == normalized && auth.gateway() != null) {
+    if (!force && auth.serverUrl() == normalized && auth.gateway() != null) {
       return;
     }
-    final config = await ref
-        .read(configRepositoryProvider)
-        .fetchConfig(Uri.parse(normalized));
+    final resolved =
+        config ??
+        await ref
+            .read(configRepositoryProvider)
+            .fetchConfig(Uri.parse(normalized));
     final sessionStore = ref.read(secureSessionStoreProvider);
     await auth.signOut(discardPending: true);
     await sessionStore.clear();
     await ref
         .read(localMetaDaoProvider)
         .set(LocalMetaKeys.serverUrl, normalized);
-    final gateway = await ref.read(authGatewayFactoryProvider).create(config);
+    final gateway = await ref.read(authGatewayFactoryProvider).create(resolved);
     await auth.attachGateway(
       gateway: gateway,
-      config: config,
+      config: resolved,
       serverUrl: normalized,
     );
+    _setSignedOutReady();
+  }
+
+  /// Saves [serverUrl] while signed out, attaches a fresh gateway and clears
+  /// local session data without a remote sign-out call.
+  ///
+  /// When [config] is supplied, the already validated configuration is used
+  /// instead of fetching `/v1/config` again. If fetching fails, the current
+  /// server selection and state remain untouched and the failure is rethrown.
+  Future<void> saveServer(Uri serverUrl, {ServerConfig? config}) async {
+    final normalized = normalizeServerUrl(serverUrl);
+    final resolved =
+        config ??
+        await ref
+            .read(configRepositoryProvider)
+            .fetchConfig(Uri.parse(normalized));
+    final sessionStore = ref.read(secureSessionStoreProvider);
+    await sessionStore.clear();
+    await ref.read(appDatabaseProvider).wipeUserData();
+    await ref
+        .read(localMetaDaoProvider)
+        .set(LocalMetaKeys.serverUrl, normalized);
+    final gateway = await ref.read(authGatewayFactoryProvider).create(resolved);
+    await ref
+        .read(authControllerProvider.notifier)
+        .attachGateway(
+          gateway: gateway,
+          config: resolved,
+          serverUrl: normalized,
+        );
     _setSignedOutReady();
   }
 
@@ -263,7 +303,14 @@ class BootController extends Notifier<BootState> {
           ? saved.trim()
           : ref.read(apiBaseUrlProvider).trim();
       final normalized = normalizeServerUrl(Uri.parse(rawUrl));
-      final config = await ref
+      ServerConfig? config;
+      final bootstrapDone = await localMeta.get(LocalMetaKeys.bootstrapDone);
+      if (bootstrapDone == 'true') {
+        config = await ref
+            .read(configRepositoryProvider)
+            .readCachedConfig(Uri.parse(normalized));
+      }
+      config ??= await ref
           .read(configRepositoryProvider)
           .fetchConfig(Uri.parse(normalized));
       final gateway = await ref.read(authGatewayFactoryProvider).create(config);

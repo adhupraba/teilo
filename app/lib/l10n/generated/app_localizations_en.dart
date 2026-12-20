@@ -56,7 +56,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeTagline =>
-      'Split expenses with friends, offline-first, in each group’s own currency.';
+      'Split expenses with friends, offline-first, in each group’s own currency. Money that is always right.';
 
   @override
   String get welcomeBack => 'Welcome back';
@@ -142,4 +142,403 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageNotFoundBody => 'That link doesn\'t lead anywhere in Teilo.';
+
+  @override
+  String get brandMarkLetter => 'T';
+
+  @override
+  String get welcomeBrandKicker => 'Teilo · expense splitting';
+
+  @override
+  String get welcomeWordmarkDot => '.';
+
+  @override
+  String get welcomeBentoKicker => 'One currency per group';
+
+  @override
+  String get welcomeBentoTitle => 'Nothing converted, nothing guessed.';
+
+  @override
+  String get welcomeBentoOfflineKicker => 'Offline first';
+
+  @override
+  String get welcomeBentoOfflineValue => '0 ms';
+
+  @override
+  String get welcomeBentoOfflineCaption => 'waits on the network';
+
+  @override
+  String get welcomeBentoExactKicker => 'Exact';
+
+  @override
+  String get welcomeBentoExactSymbol => '€';
+
+  @override
+  String get welcomeBentoExactCaption => 'integer minor units';
+
+  @override
+  String welcomeServerEntry(String host) {
+    return 'Server · $host';
+  }
+
+  @override
+  String get welcomeFooterOpenSource => 'Open source · MIT';
+
+  @override
+  String get welcomeFooterNoTelemetry => 'No telemetry';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get signInKicker => 'Your groups are on this device';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get emailPlaceholder => 'you@example.com';
+
+  @override
+  String get passwordPlaceholder => '••••••••';
+
+  @override
+  String get forgotPasswordLink => 'Forgot password?';
+
+  @override
+  String get signingIn => 'Signing in…';
+
+  @override
+  String get orContinueWith => 'or continue with';
+
+  @override
+  String get continueWithGoogle => 'Continue with Google';
+
+  @override
+  String get continueWithApple => 'Continue with Apple';
+
+  @override
+  String get newToTeilo => 'New to Teilo?';
+
+  @override
+  String get signInLegalNote =>
+      'By continuing you agree to the MIT-licensed app’s terms. Teilo has no analytics or tracking.';
+
+  @override
+  String get errorEnterEmail => 'Enter your email.';
+
+  @override
+  String get errorInvalidEmail => 'Enter a valid email address.';
+
+  @override
+  String get errorEnterPassword => 'Enter your password.';
+
+  @override
+  String get errorInvalidCredentials => 'Email or password is incorrect';
+
+  @override
+  String get errorEmailNotConfirmed => 'Confirm your email before signing in.';
+
+  @override
+  String get errorEmailInUse =>
+      'An account with this email already exists — sign in instead.';
+
+  @override
+  String get errorWeakPassword => 'Use a password with at least 8 characters.';
+
+  @override
+  String get errorRateLimited => 'Too many attempts. Try again in a moment.';
+
+  @override
+  String get errorNetwork =>
+      'Couldn\'t reach the server. Check your connection and try again.';
+
+  @override
+  String get errorUnknown => 'Something went wrong. Try again.';
+
+  @override
+  String get errorEnterName => 'Enter your name.';
+
+  @override
+  String get errorNameTooLong => 'Use 80 characters or fewer.';
+
+  @override
+  String get errorPasswordLength => 'Use at least 8 characters.';
+
+  @override
+  String get errorPasswordMismatch => 'Passwords do not match.';
+
+  @override
+  String get signUpJoinKicker => 'Join Teilo';
+
+  @override
+  String get signUpKicker => 'Email + password';
+
+  @override
+  String get displayNameLabel => 'Display name';
+
+  @override
+  String get displayNamePlaceholder => 'Your name';
+
+  @override
+  String get passwordHelper => 'At least 8 characters';
+
+  @override
+  String get signUpVerificationHint =>
+      'We’ll send a confirmation link to your email if the server requires verification.';
+
+  @override
+  String get creatingAccount => 'Creating account…';
+
+  @override
+  String get alreadyHaveAccount => 'Already have an account?';
+
+  @override
+  String get checkEmailKicker => 'Step 2 of 2';
+
+  @override
+  String checkEmailBody(String email) {
+    return 'We sent a confirmation link to $email. Open it on this device to finish signing in.';
+  }
+
+  @override
+  String get checkEmailGenericEmail => 'your email';
+
+  @override
+  String get resendEmail => 'Resend email';
+
+  @override
+  String get resendingEmail => 'Sending email…';
+
+  @override
+  String get useDifferentEmail => 'Use a different email';
+
+  @override
+  String get checkEmailNote =>
+      'The link opens Teilo through a deep link and returns you to your groups. Links expire after 24 hours.';
+
+  @override
+  String confirmationResentNotice(String email) {
+    return 'Confirmation email sent again to $email.';
+  }
+
+  @override
+  String get resendFailedNotice =>
+      'Couldn\'t resend the email. Check your connection and try again.';
+
+  @override
+  String get forgotPasswordTopKicker => 'Sign in';
+
+  @override
+  String get forgotPasswordKicker => 'Account recovery';
+
+  @override
+  String get forgotPasswordLede =>
+      'Enter the email you use for Teilo. We’ll send a link to choose a new password.';
+
+  @override
+  String get sendResetLink => 'Send reset link';
+
+  @override
+  String get sendingResetLink => 'Sending link…';
+
+  @override
+  String get backToSignIn => 'Back to sign in';
+
+  @override
+  String get checkInboxTitle => 'Check your inbox';
+
+  @override
+  String checkInboxBody(String email) {
+    return 'If an account exists for $email, a reset link is on its way. Open it on this device to choose a new password.';
+  }
+
+  @override
+  String get resetTopKicker => 'Reset link';
+
+  @override
+  String get resetKicker => 'Choose a new password';
+
+  @override
+  String get newPasswordLabel => 'New password';
+
+  @override
+  String get confirmPasswordLabel => 'Confirm password';
+
+  @override
+  String get confirmPasswordPlaceholder => 'Repeat the password';
+
+  @override
+  String get updatePassword => 'Update password';
+
+  @override
+  String get updatingPassword => 'Updating…';
+
+  @override
+  String get resetNote =>
+      'This screen opens from the email deep link. If the link has expired, request a new one from Forgot password.';
+
+  @override
+  String get passwordUpdatedTitle => 'Password updated';
+
+  @override
+  String get passwordUpdatedBody =>
+      'Your password has been changed. Sign in with your new password on this device.';
+
+  @override
+  String get resetExpiredTitle => 'This reset link has expired';
+
+  @override
+  String get resetExpiredBody =>
+      'Request a new link from Forgot password to choose a new password.';
+
+  @override
+  String get requestNewLink => 'Request a new link';
+
+  @override
+  String get serverKicker => 'Connection';
+
+  @override
+  String get serverSubKicker => 'Self-hosters welcome';
+
+  @override
+  String get serverLede =>
+      'Point Teilo at any Teilo server. The app reads its public auth config from /v1/config before signing in.';
+
+  @override
+  String get serverUrlLabel => 'Server URL';
+
+  @override
+  String get serverDefaultUrl => 'https://api.teilo.app';
+
+  @override
+  String get beforeChangeServer => 'Before you change the server';
+
+  @override
+  String get changeServerWarning =>
+      'Changing the server signs you out and wipes this device’s local data, including unsynced changes.';
+
+  @override
+  String get serverHint =>
+      'The hosted instance uses Supabase Auth for identity. To self-host, run one Go binary plus PostgreSQL and point this at it.';
+
+  @override
+  String get useThisServer => 'Use this server';
+
+  @override
+  String get changeServer => 'Change server';
+
+  @override
+  String get serverNote =>
+      'The server address is saved on this device only. Nothing is sent until you continue.';
+
+  @override
+  String get serverReachError => 'Can\'t reach that server at /v1/config';
+
+  @override
+  String get serverUrlInvalidError => 'Enter a valid https server address.';
+
+  @override
+  String get serverValidating => 'Checking server…';
+
+  @override
+  String get serverSaving => 'Saving server…';
+
+  @override
+  String get serverChangedNotice => 'Server changed. Sign in again.';
+
+  @override
+  String get serverSavedNotice =>
+      'Server saved. Sign in with an account on this server.';
+
+  @override
+  String get confirmKicker => 'Please confirm';
+
+  @override
+  String confirmLeaveTitle(String group) {
+    return 'Leave $group?';
+  }
+
+  @override
+  String get confirmLeaveBody =>
+      'The group will move to Left groups and become read-only on this device. Your history stays.';
+
+  @override
+  String get confirmLeaveCta => 'Leave group';
+
+  @override
+  String confirmDeleteGroupTitle(String group) {
+    return 'Delete $group?';
+  }
+
+  @override
+  String get confirmDeleteGroupBody =>
+      'This permanently deletes the group. It is only allowed while the group has no expenses or payments.';
+
+  @override
+  String get confirmDeleteGroupCta => 'Delete group';
+
+  @override
+  String get confirmDeleteExpenseTitle => 'Delete this expense?';
+
+  @override
+  String get confirmDeleteExpenseBody =>
+      'The expense disappears from lists and balances for everyone. Its history entry stays as deleted.';
+
+  @override
+  String get confirmDeleteExpenseCta => 'Delete expense';
+
+  @override
+  String get confirmDeleteSettlementTitle => 'Delete this payment?';
+
+  @override
+  String get confirmDeleteSettlementBody =>
+      'The payment disappears from lists and balances for everyone. Its history entry stays as deleted.';
+
+  @override
+  String get confirmDeleteSettlementCta => 'Delete payment';
+
+  @override
+  String get confirmDeleteAccountTitle => 'Delete your account?';
+
+  @override
+  String get confirmDeleteAccountBody =>
+      'This is permanent. Your profile is anonymised to “Deleted user”, your email and devices are removed, and historical expenses stay correct for other members.';
+
+  @override
+  String get confirmDeleteAccountCta => 'Delete account';
+
+  @override
+  String confirmRemoveMemberTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String confirmRemoveMemberBody(String name) {
+    return '$name will be removed from this group. Only zero-balance members can be removed.';
+  }
+
+  @override
+  String get confirmRemoveMemberCta => 'Remove member';
+
+  @override
+  String get confirmChangeServerTitle => 'Change server?';
+
+  @override
+  String get confirmChangeServerBody =>
+      'Changing the server signs you out and wipes this device’s local data, including unsynced changes.';
+
+  @override
+  String get confirmChangeServerCta => 'Change server';
+
+  @override
+  String bootPercent(int percent) {
+    return '$percent%';
+  }
 }

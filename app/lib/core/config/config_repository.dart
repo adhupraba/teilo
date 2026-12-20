@@ -84,6 +84,16 @@ class ConfigRepository {
     }
   }
 
+  /// Reads the cached config for [serverUrl], if it belongs to that server.
+  ///
+  /// Returns a config with [ServerConfig.stale] set. Returns `null` when no
+  /// cache exists, when the cache belongs to another server or when the cached
+  /// body is unreadable.
+  Future<ServerConfig?> readCachedConfig(Uri serverUrl) {
+    final normalized = normalizeServerUrl(serverUrl);
+    return _readCached(normalized);
+  }
+
   /// Removes the cached config and its normalized server key.
   Future<void> clearCache() async {
     await _configDao.clear();

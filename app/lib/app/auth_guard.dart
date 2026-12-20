@@ -94,6 +94,10 @@ class AuthGuard {
       return null;
     }
 
+    if (path == '/account/server') {
+      return '/welcome';
+    }
+
     final target = _safeInternalRedirect(uri.toString());
     if (target == null) {
       return '/welcome';

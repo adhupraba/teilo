@@ -227,4 +227,22 @@ abstract final class TeiloSizes {
 
   /// Flash accent bar inset width.
   static const double flashBarWidth = 3;
+
+  /// Auth brandmark square size on Welcome.
+  static const double authBrandMark = 28;
+
+  /// Auth centered icon tile size on Check email, Forgot and Reset success.
+  static const double authIconTile = 92;
+
+  /// Auth centered icon glyph size inside the paper tile.
+  static const double authIconGlyph = 42;
+
+  /// Welcome bento paper card height.
+  static const double authBentoLargeHeight = 150;
+
+  /// Welcome bento mini tile height.
+  static const double authBentoSmallHeight = 92;
+
+  /// Boot progress track height.
+  static const double bootProgressHeight = 4;
 }
