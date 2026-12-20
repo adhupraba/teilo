@@ -45,6 +45,14 @@ sealed class NoticeEvent {
     String? entityId,
   }) = AlreadyExistsNotice;
 
+  /// A non-membership not-found rejection (404 not_found).
+  const factory notFound({
+    required String entityType,
+    String? groupId,
+    String? entityId,
+    String? code,
+  }) = NotFoundNotice;
+
   /// The caller is no longer an active member of [groupId].
   const factory leftGroup({
     required String groupId,
@@ -191,6 +199,38 @@ final class AlreadyExistsNotice extends NoticeEvent {
   int get hashCode => Object.hash(runtimeType, entityType, groupId, entityId);
 }
 
+/// Non-membership not-found rejection notice.
+@immutable
+final class NotFoundNotice extends NoticeEvent {
+  /// Creates a non-membership not-found notice.
+  const new({required this.entityType, this.groupId, this.entityId, this.code});
+
+  /// Entity type of the rejected edit.
+  final String entityType;
+
+  /// Owning group id, when the entity is group scoped.
+  final String? groupId;
+
+  /// Affected entity id.
+  final String? entityId;
+
+  /// Stable server problem code, when provided.
+  final String? code;
+
+  @override
+  bool operator ==(Object other) {
+    return other is NotFoundNotice &&
+        other.entityType == entityType &&
+        other.groupId == groupId &&
+        other.entityId == entityId &&
+        other.code == code;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(runtimeType, entityType, groupId, entityId, code);
+}
+
 /// Membership rejection notice for a group the caller has left.
 @immutable
 final class LeftGroupNotice extends NoticeEvent {
@@ -276,6 +316,9 @@ enum RejectionKind {
 
   /// Create collision (409 already_exists).
   alreadyExists,
+
+  /// Non-membership not-found rejection (404 not_found).
+  notFound,
 
   /// Membership no longer valid (404 not_member).
   membership,

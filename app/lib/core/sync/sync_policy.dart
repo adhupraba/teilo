@@ -290,7 +290,7 @@ RejectionDecision onRejection({
       restore: _groupRestore(groupId),
       dropGroupRows: false,
     ),
-    MemberFailure() || NotFoundFailure() => RejectionDecision(
+    MemberFailure() || NotFoundFailure(code: 'not_member') => RejectionDecision(
       kind: RejectionKind.membership,
       notice: NoticeEvent.leftGroup(
         groupId: groupId ?? '',
@@ -299,6 +299,17 @@ RejectionDecision onRejection({
       ),
       restore: RestoreTarget.markGroupLeft,
       dropGroupRows: true,
+    ),
+    NotFoundFailure(:final code) => RejectionDecision(
+      kind: RejectionKind.notFound,
+      notice: NoticeEvent.notFound(
+        entityType: entityType,
+        groupId: groupId,
+        entityId: entityId,
+        code: code,
+      ),
+      restore: _groupRestore(groupId),
+      dropGroupRows: false,
     ),
     _ => throw ArgumentError.value(failure, 'failure', 'not a rejection'),
   };

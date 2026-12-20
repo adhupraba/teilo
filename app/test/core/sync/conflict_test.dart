@@ -238,6 +238,25 @@ void main() {
       expect(decision.restore, RestoreTarget.markGroupLeft);
     });
 
+    test('non-membership NotFoundFailure keeps membership intact', () {
+      final decision = onRejection(
+        row: _entry(
+          scopeKey: 'group_member_add:g1:u3',
+          entityType: 'group_member',
+          entityId: 'u3',
+        ),
+        failure: const NotFoundFailure(code: 'not_found'),
+      );
+      expect(decision.kind, RejectionKind.notFound);
+      expect(decision.dropGroupRows, isFalse);
+      expect(decision.restore, RestoreTarget.groupSnapshot);
+      final notice = decision.notice as NotFoundNotice;
+      expect(notice.entityType, 'group_member');
+      expect(notice.groupId, 'g1');
+      expect(notice.entityId, 'u3');
+      expect(notice.code, 'not_found');
+    });
+
     test('validation profile route uses profile restore', () {
       final decision = onRejection(
         row: _entry(

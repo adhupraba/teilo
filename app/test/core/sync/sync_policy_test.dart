@@ -605,7 +605,7 @@ void main() {
         const ForbiddenFailure(),
         const AlreadyExistsFailure(),
         const MemberFailure(),
-        const NotFoundFailure(code: 'not_member'),
+        const NotFoundFailure(code: 'not_found'),
       ];
       for (final failure in failures) {
         final decision = onPushFailure(
@@ -772,27 +772,56 @@ void main() {
       },
     );
 
-    test('membership rejections mark group left and drop all group rows', () {
-      for (final failure in <ApiFailure>[
-        const MemberFailure(),
-        const NotFoundFailure(code: 'not_member'),
-      ]) {
+    test('membership rejection marks group left and drops all group rows', () {
+      final decision = onRejection(
+        row: entry(
+          scopeKey: 'group_member_mute:g1:u1',
+          entityType: 'group_member',
+          entityId: 'u1',
+        ),
+        failure: const MemberFailure(),
+      );
+      expect(decision.kind, RejectionKind.membership);
+      expect(decision.dropGroupRows, isTrue);
+      expect(decision.restore, RestoreTarget.markGroupLeft);
+      final notice = decision.notice as LeftGroupNotice;
+      expect(notice.groupId, 'g1');
+      expect(notice.entityType, 'group_member');
+      expect(notice.entityId, 'u1');
+    });
+
+    test(
+      'non-membership NotFoundFailure drops only the row and refreshes group',
+      () {
         final decision = onRejection(
           row: entry(
-            scopeKey: 'group_member_mute:g1:u1',
+            scopeKey: 'group_member_add:g1:u3',
             entityType: 'group_member',
-            entityId: 'u1',
+            entityId: 'u3',
           ),
-          failure: failure,
+          failure: const NotFoundFailure(code: 'not_found'),
         );
-        expect(decision.kind, RejectionKind.membership);
-        expect(decision.dropGroupRows, isTrue);
-        expect(decision.restore, RestoreTarget.markGroupLeft);
-        final notice = decision.notice as LeftGroupNotice;
-        expect(notice.groupId, 'g1');
+        expect(decision.kind, RejectionKind.notFound);
+        expect(decision.dropGroupRows, isFalse);
+        expect(decision.restore, RestoreTarget.groupSnapshot);
+        final notice = decision.notice as NotFoundNotice;
         expect(notice.entityType, 'group_member');
-        expect(notice.entityId, 'u1');
-      }
+        expect(notice.groupId, 'g1');
+        expect(notice.entityId, 'u3');
+        expect(notice.code, 'not_found');
+      },
+    );
+
+    test('non-membership NotFoundFailure outside a group restores nothing', () {
+      final decision = onRejection(
+        row: entry(entityType: 'profile', entityId: 'u1', groupId: null),
+        failure: const NotFoundFailure(code: 'not_found'),
+      );
+      expect(decision.kind, RejectionKind.notFound);
+      expect(decision.dropGroupRows, isFalse);
+      expect(decision.restore, RestoreTarget.none);
+      final notice = decision.notice as NotFoundNotice;
+      expect(notice.groupId, isNull);
     });
 
     test(

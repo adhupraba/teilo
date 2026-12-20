@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,32 @@ import '../../support/fake_api.dart';
 import '../../support/fake_clock.dart';
 import '../database/database_test_utils.dart';
 import 'sync_test_helpers.dart';
+
+class _DelayedUpdateGroupApi extends FakeApi {
+  final Completer<void> entered = Completer<void>();
+  final Completer<void> release = Completer<void>();
+  int updateGroupCalls = 0;
+
+  @override
+  Future<api.Group> updateGroup(
+    String groupId,
+    api.UpdateGroupRequest request, {
+    api.IdempotencyKey? idempotencyKey,
+    api.MutationContext? context,
+  }) async {
+    updateGroupCalls++;
+    if (!entered.isCompleted) {
+      entered.complete();
+    }
+    await release.future;
+    return await super.updateGroup(
+      groupId,
+      request,
+      idempotencyKey: idempotencyKey,
+      context: context,
+    );
+  }
+}
 
 class _MappingExpectation {
   const new({
@@ -1123,6 +1150,169 @@ void main() {
         expect(refresher.calls, ['g1', 'g1']);
         expect(await readResyncGroupIdsForTest(db), isEmpty);
         expect(fakeApi.calls, hasLength(1));
+      },
+    );
+  });
+
+  group('fix round regressions', () {
+    test('non-membership NotFound drops row and refreshes snapshot', () async {
+      await writer.addMember('g1', 'u3');
+      await writer.updateGroup('g1', _updateGroupReq());
+      fakeApi
+        ..enqueueError(
+          'addGroupMember',
+          const api.NotFoundFailure(code: 'not_found'),
+        )
+        ..enqueueResult('updateGroup', testGroupDto(version: 3));
+
+      await makeEngine().drain();
+
+      expect(await db.outboxDao.getAll(), isEmpty);
+      expect(refresher.calls, ['g1']);
+      final own = await db.groupMembersDao.getMember('g1', 'u1');
+      expect(own!.leftAt, isNull);
+      final notice = notices.single as NotFoundNotice;
+      expect(notice.entityType, 'group_member');
+      expect(notice.entityId, 'u3');
+      expect(notice.groupId, 'g1');
+      expect(notice.code, 'not_found');
+      expect(notices.whereType<LeftGroupNotice>(), isEmpty);
+      expect(fakeApi.calls.map((call) => call.operation), [
+        'addGroupMember',
+        'updateGroup',
+      ]);
+    });
+
+    test('profile update sends preserved outbox baseVersion', () async {
+      await writer.upsertProfile(_updateMeReq());
+      await writer.upsertProfile(
+        const api.UpdateMeRequest(
+          displayName: 'Second',
+          avatarColor: 5,
+          locale: 'fr',
+          notificationPrefs: testPrefs,
+          baseVersion: 9,
+        ),
+      );
+      final row = await onlyRow('profile:u1');
+      expect(row.baseVersion, 3);
+      final payload = jsonDecode(row.payload!) as Map<String, dynamic>;
+      expect(payload['base_version'], 9);
+
+      fakeApi.enqueueResult('updateMe', testProfile(version: 4));
+      await makeEngine().drain();
+
+      expect(fakeApi.calls, hasLength(1));
+      final sent = fakeApi.calls.single.body! as api.UpdateMeRequest;
+      expect(sent.baseVersion, 3);
+      expect(sent.displayName, 'Second');
+      expect(sent.locale, 'fr');
+      expect(await db.outboxDao.getAll(), isEmpty);
+    });
+
+    test(
+      'concurrent drain calls coalesce single-flight without duplicate sends',
+      () async {
+        final delayed = _DelayedUpdateGroupApi();
+        final engine = PushEngine(
+          db: db,
+          api: delayed,
+          userId: 'u1',
+          clock: clock,
+          refresher: refresher,
+          onNotice: notices.add,
+          onAuthRequired: () async {
+            authCalls++;
+          },
+        );
+        await writer.updateGroup('g1', _updateGroupReq());
+        delayed.enqueueResult('updateGroup', testGroupDto(version: 3));
+
+        final first = engine.drain();
+        await delayed.entered.future;
+        final active = await db.outboxDao.get('group:g1');
+        expect(active!.inFlight, isTrue);
+
+        await writer.updateExpense('e1', _updateExpenseReq());
+        final second = engine.drain();
+        expect(identical(first, second), isTrue);
+        await pumpEventQueue(times: 100);
+        expect(delayed.updateGroupCalls, 1);
+        expect((await db.outboxDao.get('group:g1'))!.inFlight, isTrue);
+
+        await engine.recoverFromRestart();
+        expect((await db.outboxDao.get('group:g1'))!.inFlight, isTrue);
+
+        delayed.enqueueResult('updateExpense', testExpenseDto(version: 3));
+        delayed.release.complete();
+        await Future.wait([first, second]);
+
+        expect(delayed.calls.map((call) => call.operation), [
+          'updateGroup',
+          'updateExpense',
+        ]);
+        expect(await db.outboxDao.getAll(), isEmpty);
+      },
+    );
+
+    test('create group + expense then deleteGroup leaves no rows', () async {
+      await writer.createGroup(_createGroupReq());
+      await writer.createExpense(
+        const api.CreateExpenseRequest(
+          id: 'e9',
+          groupId: 'g2',
+          description: 'Snack',
+          amountMinor: 100,
+          category: 'food_drink',
+          expenseDate: '2026-06-01',
+          splitMode: 'equal',
+          payers: [api.ExpensePayerInput(userId: 'u1', amountMinor: 100)],
+          splits: [api.ExpenseSplitInput(userId: 'u1', amountMinor: 100)],
+        ),
+      );
+      await writer.deleteGroup('g2', 1);
+
+      expect(await db.outboxDao.getAll(), isEmpty);
+      expect(await db.groupsDao.getGroup('g2'), isNull);
+      expect(await db.groupMembersDao.getMember('g2', 'u1'), isNull);
+      expect(
+        await (db.select(
+          db.expenses,
+        )..where((table) => table.id.equals('e9'))).getSingleOrNull(),
+        isNull,
+      );
+      expect(await db.expensesDao.getPayers('e9'), isEmpty);
+      expect(await db.expensesDao.getSplits('e9'), isEmpty);
+
+      await makeEngine().drain();
+      expect(fakeApi.calls, isEmpty);
+    });
+
+    test(
+      'create expense + comment then deleteExpense leaves no rows',
+      () async {
+        await writer.createExpense(_createExpenseReq());
+        await writer.createComment('e2', _createCommentReq());
+        await writer.deleteExpense('e2', 1);
+
+        expect(await db.outboxDao.getAll(), isEmpty);
+        expect(
+          await (db.select(
+            db.expenses,
+          )..where((table) => table.id.equals('e2'))).getSingleOrNull(),
+          isNull,
+        );
+        expect(await db.expensesDao.getPayers('e2'), isEmpty);
+        expect(await db.expensesDao.getSplits('e2'), isEmpty);
+        expect(
+          await (db.select(
+            db.comments,
+          )..where((table) => table.id.equals('c2'))).getSingleOrNull(),
+          isNull,
+        );
+
+        await makeEngine().drain();
+        expect(fakeApi.calls, isEmpty);
       },
     );
   });

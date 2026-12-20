@@ -39,11 +39,20 @@ class PushEngine {
   final NoticeSink? _onNotice;
   final Future<void> Function()? _onAuthRequired;
 
+  Future<void>? _drainInFlight;
+  bool _drainRequested = false;
+
   DateTime _now() => _clock.now().toUtc();
 
   /// Clears stale `inFlight` flags after a restart while preserving attempt
   /// snapshots and pending fields.
+  ///
+  /// Call at boot when no drain is active; a no-op while [drain] is running so
+  /// an active request's in-flight marker is never cleared.
   Future<void> recoverFromRestart() async {
+    if (_drainInFlight != null) {
+      return;
+    }
     await _db.outboxDao.resetInFlightFlags();
   }
 
@@ -53,8 +62,34 @@ class PushEngine {
   }
 
   /// Drains all due outbox rows sequentially until none remain due.
-  Future<void> drain() async {
-    await recoverFromRestart();
+  ///
+  /// Concurrent calls share one active single-flight run; a call arriving
+  /// while a run is active requests one follow-up pass before the shared
+  /// future completes, preventing out-of-order or duplicate sends.
+  Future<void> drain() {
+    final active = _drainInFlight;
+    if (active != null) {
+      _drainRequested = true;
+      return active;
+    }
+    late final Future<void> future;
+    future = _drainLoop().whenComplete(() {
+      if (identical(_drainInFlight, future)) {
+        _drainInFlight = null;
+      }
+    });
+    _drainInFlight = future;
+    return future;
+  }
+
+  Future<void> _drainLoop() async {
+    do {
+      _drainRequested = false;
+      await _drainOnce();
+    } while (_drainRequested);
+  }
+
+  Future<void> _drainOnce() async {
     await drainResyncGroups();
     while (true) {
       final now = _now();
@@ -258,7 +293,7 @@ class PushEngine {
     switch (kind) {
       case 'profile':
         return _api.updateMe(
-          api.UpdateMeRequest.fromJson(payload),
+          api.UpdateMeRequest.fromJson(_withBaseVersion(payload, attempt)),
           context: context,
         );
       case 'group':

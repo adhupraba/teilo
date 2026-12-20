@@ -167,6 +167,7 @@ class MutationWriter {
         baseVersion: baseVersion,
       );
       if (action.kind == OutboxCoalesceKind.remove) {
+        await _db.outboxDao.deleteByGroupId(groupId);
         await _hardDeleteGroup(groupId);
         return false;
       }
@@ -419,7 +420,7 @@ class MutationWriter {
         baseVersion: baseVersion,
       );
       if (action.kind == OutboxCoalesceKind.remove) {
-        await _hardDeleteExpense(id);
+        await _hardDeleteExpense(id, groupId: existing.groupId);
         return false;
       }
       await _db.expensesDao.softDeleteExpense(
@@ -800,7 +801,18 @@ class MutationWriter {
     await (_db.delete(_db.groups)..where((row) => row.id.equals(groupId))).go();
   }
 
-  Future<void> _hardDeleteExpense(String id) async {
+  Future<void> _hardDeleteExpense(String id, {required String groupId}) async {
+    final commentIds = await (_db.select(
+      _db.comments,
+    )..where((row) => row.expenseId.equals(id))).map((row) => row.id).get();
+    for (final commentId in commentIds) {
+      await _db.outboxDao.deleteByScopeKey(
+        OutboxScopeKeys.comment(groupId, commentId),
+      );
+    }
+    await (_db.delete(
+      _db.comments,
+    )..where((row) => row.expenseId.equals(id))).go();
     await (_db.delete(
       _db.expensePayers,
     )..where((row) => row.expenseId.equals(id))).go();
