@@ -250,7 +250,8 @@ class Component extends DCLogic {
       profileName: 'Alice Lindqvist', profileTone: 'sig',
       authEmail: 'alice@example.com', authName: 'Alice Lindqvist', authPass: '', authPass2: '',
       authNewPass: '', authNewPass2: '', authServer: 'https://api.teilo.app',
-      forgotSent: false, resetDone: false,
+      forgotSent: false, resetDone: false, welcomeUnreachable: false, signInError: false,
+      checkEmailError: '', forgotError: false, resetExpired: false, serverError: false,
       notifPrefs: { expense_added: true, expense_updated: true, expense_deleted: true, settlement_recorded: true, comment_added: true, member_joined: true },
       joinPreview: { name: 'Porto Spring', code: 'PS', tone: 'acid', cur: 'EUR', inviter: 'b', inviterName: 'Bob', members: ['b', 'd'], memberCount: 3 },
       invited: false, twBal: null
@@ -745,8 +746,8 @@ class Component extends DCLogic {
   onAuthServer(e) { this.setState({ authServer: e.target.value }); }
   onProfileName(e) { this.setState({ profileName: e.target.value }); }
   saveProfile() { this.setState({ notice: 'Profile saved.' }); this.back(); }
-  goAuth(name) { this.setState(Object.assign({ stack: [name], anim: name === 'welcome' ? 'a-tab' : 'a-push', boot: 'off', notice: null, forgotSent: false, resetDone: false }, this.resetScroll())); }
-  authSuccess() { this.setState(Object.assign({ stack: ['groups'], anim: 'a-tab', forgetSent: false, forgotSent: false, resetDone: false, notice: null, boot: 'off' }, this.resetScroll())); }
+  goAuth(name) { this.setState(Object.assign({ stack: [name], anim: name === 'welcome' ? 'a-tab' : 'a-push', boot: 'off', notice: null, forgotSent: false, resetDone: false, welcomeUnreachable: false, signInError: false, checkEmailError: '', forgotError: false, resetExpired: false, serverError: false }, this.resetScroll())); }
+  authSuccess() { this.setState(Object.assign({ stack: ['groups'], anim: 'a-tab', forgetSent: false, forgotSent: false, resetDone: false, welcomeUnreachable: false, signInError: false, checkEmailError: '', forgotError: false, resetExpired: false, serverError: false, notice: null, boot: 'off' }, this.resetScroll())); }
   authSubmitSignIn() { this.authSuccess(); }
   authSubmitSignUp() { this.setState(Object.assign({ stack: ['checkemail'], anim: 'a-push', boot: 'off' }, this.resetScroll())); }
   authForgotSubmit() { this.setState({ forgotSent: true }); }
@@ -899,7 +900,9 @@ class Component extends DCLogic {
   jump(key) {
     const base = {
       add: 'off', pad: false, saved: false, ng: 'off', inviteSheet: null, syncSheet: false, signoutSheet: false, confirm: null, addMember: null,
-      custom: null, notice: null, forgotSent: false, resetDone: false, serverFromAccount: false, fresh: false, settle: null, all: null, banner: 'off', boot: 'off'
+      custom: null, notice: null, forgotSent: false, resetDone: false, welcomeUnreachable: false, signInError: false,
+      checkEmailError: '', forgotError: false, resetExpired: false, serverError: false,
+      serverFromAccount: false, fresh: false, settle: null, all: null, banner: 'off', boot: 'off'
     };
     const go = (stack, extra, resetSync) => {
       if (resetSync !== false) base.sync = 'idle';
@@ -945,12 +948,19 @@ class Component extends DCLogic {
         go(['account'], { signoutSheet: true });
         break;
       case 'welcome': go(['welcome'], { anim: 'a-push' }); break;
+      case 'welcome-unreachable': go(['welcome'], { anim: 'a-push', welcomeUnreachable: true }); break;
       case 'signin': go(['signin'], { anim: 'a-push' }); break;
+      case 'signin-error': go(['signin'], { anim: 'a-push', signInError: true }); break;
       case 'signup': go(['signup'], { anim: 'a-push' }); break;
       case 'checkemail': go(['checkemail'], { anim: 'a-push' }); break;
+      case 'checkemail-resend-error': go(['checkemail'], { anim: 'a-push', checkEmailError: "Couldn't resend the email. Check your connection and try again." }); break;
+      case 'checkemail-expired': go(['checkemail'], { anim: 'a-push', checkEmailError: 'This confirmation link has expired or is invalid. Resend the email to try again.' }); break;
       case 'forgot': go(['forgot'], { anim: 'a-push' }); break;
+      case 'forgot-error': go(['forgot'], { anim: 'a-push', forgotError: true }); break;
       case 'reset': go(['reset'], { anim: 'a-push' }); break;
+      case 'reset-expired': go(['reset'], { anim: 'a-push', resetExpired: true }); break;
       case 'server': go(['welcome', 'server'], { anim: 'a-push' }); break;
+      case 'server-error': go(['welcome', 'server'], { anim: 'a-push', serverError: true }); break;
       case 'offline':
         this.setState((s) => ({ groups: s.groups.map((g) => (g.id === 'g1' ? Object.assign({}, g, { expenses: g.expenses.map((e) => (e.id === 'e1' ? Object.assign({}, e, { pending: true }) : e)) }) : g)) }));
         go(['groups'], { sync: 'offline' }, false);
@@ -1522,6 +1532,9 @@ class Component extends DCLogic {
       authSuccess: () => this.authSuccess(), authSubmitSignIn: () => this.authSubmitSignIn(), authSubmitSignUp: () => this.authSubmitSignUp(),
       authForgotSubmit: () => this.authForgotSubmit(), authResetSubmit: () => this.authResetSubmit(),
       forgotSent: st.forgotSent, resetDone: st.resetDone, forgotForm: !st.forgotSent, resetForm: !st.resetDone, openServerAuth: () => this.openServerAuth(),
+      welcomeUnreachable: st.welcomeUnreachable, welcomeRetry: () => this.setState({ welcomeUnreachable: false }),
+      signInError: st.signInError, checkEmailError: st.checkEmailError, forgotError: st.forgotError,
+      resetExpired: st.resetExpired, serverError: st.serverError, serverRetry: () => this.setState({ serverError: false }),
       serverSave: () => this.serverSave(), serverFromAccount: st.serverFromAccount,
       serverCta: st.serverFromAccount ? 'Change server' : 'Use this server',
       resendEmail: () => this.setState({ notice: 'Confirmation email sent again to ' + (st.authEmail || 'your email') + '.' }),

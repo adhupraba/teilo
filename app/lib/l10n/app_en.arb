@@ -508,14 +508,6 @@
   "@passwordUpdatedBody": {
     "description": "Body copy of the Reset password success state."
   },
-  "resetExpiredTitle": "This reset link has expired",
-  "@resetExpiredTitle": {
-    "description": "Heading of the Reset password expired link card."
-  },
-  "resetExpiredBody": "Request a new link from Forgot password to choose a new password.",
-  "@resetExpiredBody": {
-    "description": "Body copy of the Reset password expired link card."
-  },
   "requestNewLink": "Request a new link",
   "@requestNewLink": {
     "description": "Action on the Reset password expired link card."
@@ -709,5 +701,13 @@
         "example": "99"
       }
     }
+  },
+  "resetLinkExpired": "This reset link has expired.",
+  "@resetLinkExpired": {
+    "description": "Inline error card copy on Reset password when the link is invalid or expired."
+  },
+  "checkEmailLinkExpiredError": "This confirmation link has expired or is invalid. Resend the email to try again.",
+  "@checkEmailLinkExpiredError": {
+    "description": "Inline error card copy on Check email when the confirmation link failed or expired."
   }
 }

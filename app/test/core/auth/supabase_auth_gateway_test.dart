@@ -349,6 +349,141 @@ void main() {
     });
 
     test(
+      'forwards redirectTo targets and exchanges confirmation/recovery codes',
+      () async {
+        final harness = _buildHarness();
+        when(
+          () => harness.auth.signUp(
+            email: 'alice@example.com',
+            password: 'password-1',
+            data: <String, dynamic>{'display_name': 'Alice'},
+            emailRedirectTo: AuthRedirects.authCallback,
+          ),
+        ).thenAnswer((_) async => AuthResponse());
+        when(
+          () => harness.auth.resend(
+            email: 'alice@example.com',
+            type: OtpType.signup,
+            emailRedirectTo: AuthRedirects.authCallback,
+          ),
+        ).thenAnswer((_) async => ResendResponse());
+        when(
+          () => harness.auth.resetPasswordForEmail(
+            'alice@example.com',
+            redirectTo: AuthRedirects.resetPassword,
+          ),
+        ).thenAnswer((_) async {});
+
+        await harness.gateway.signUp(
+          'alice@example.com',
+          'password-1',
+          'Alice',
+          redirectTo: AuthRedirects.authCallback,
+        );
+        await harness.gateway.resendVerificationEmail(
+          'alice@example.com',
+          redirectTo: AuthRedirects.authCallback,
+        );
+        await harness.gateway.sendPasswordReset(
+          'alice@example.com',
+          redirectTo: AuthRedirects.resetPassword,
+        );
+
+        verify(
+          () => harness.auth.signUp(
+            email: 'alice@example.com',
+            password: 'password-1',
+            data: <String, dynamic>{'display_name': 'Alice'},
+            emailRedirectTo: AuthRedirects.authCallback,
+          ),
+        ).called(1);
+        verify(
+          () => harness.auth.resend(
+            email: 'alice@example.com',
+            type: OtpType.signup,
+            emailRedirectTo: AuthRedirects.authCallback,
+          ),
+        ).called(1);
+        verify(
+          () => harness.auth.resetPasswordForEmail(
+            'alice@example.com',
+            redirectTo: AuthRedirects.resetPassword,
+          ),
+        ).called(1);
+
+        final session = _session();
+        when(() => harness.auth.exchangeCodeForSession('callback-secret-code'))
+            .thenAnswer(
+              (_) async =>
+                  AuthSessionUrlResponse(session: session, redirectType: null),
+            );
+        final confirmed = await harness.gateway.exchangeAuthCode(
+          'callback-secret-code',
+        );
+        expect(confirmed, isA<AuthLinkSignedIn>());
+        expect((confirmed as AuthLinkSignedIn).session.userId, 'user-1');
+        expect(
+          jsonDecode((await harness.store.accessToken())!),
+          session.toJson(),
+        );
+        expect(
+          harness.logs.join('\n'),
+          isNot(contains('callback-secret-code')),
+        );
+        await harness.gateway.dispose();
+
+        final recoveryHarness = _buildHarness();
+        when(
+          () =>
+              recoveryHarness.auth.exchangeCodeForSession('reset-secret-code'),
+        ).thenAnswer(
+          (_) async => AuthSessionUrlResponse(
+            session: session,
+            redirectType: AuthChangeEvent.passwordRecovery.name,
+          ),
+        );
+        final recovery = await recoveryHarness.gateway.exchangeAuthCode(
+          'reset-secret-code',
+        );
+        expect(recovery, isA<AuthLinkPasswordRecovery>());
+        expect((recovery as AuthLinkPasswordRecovery).session.userId, 'user-1');
+        expect(await recoveryHarness.store.accessToken(), isNull);
+        expect(
+          recoveryHarness.logs.join('\n'),
+          isNot(contains('reset-secret-code')),
+        );
+
+        when(
+          () => recoveryHarness.auth.exchangeCodeForSession(
+            'expired-secret-code',
+          ),
+        ).thenThrow(
+          const AuthException(
+            'expired code expired-secret-code token-secret',
+            code: 'flow_state_not_found',
+          ),
+        );
+        try {
+          await recoveryHarness.gateway.exchangeAuthCode('expired-secret-code');
+          fail('expected AuthGatewayException');
+        } on AuthGatewayException catch (error) {
+          expect(error.code, AuthErrorCode.unknown);
+          expect(error.toString(), isNot(contains('expired-secret-code')));
+          expect(error.toString(), isNot(contains('token-secret')));
+        }
+        expect(
+          recoveryHarness.logs.join('\n'),
+          isNot(contains('expired-secret-code')),
+        );
+        expect(
+          recoveryHarness.logs.join('\n'),
+          isNot(contains('token-secret')),
+        );
+        await recoveryHarness.gateway.dispose();
+      },
+    );
+
+    test(
       'Google and Apple social sign-in use injected adapters and ID tokens',
       () async {
         final harness = _buildHarness();

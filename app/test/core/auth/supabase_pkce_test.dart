@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 // ignore: depend_on_referenced_packages
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:teilo/core/auth/auth_gateway.dart';
 import 'package:teilo/core/auth/secure_session_store.dart';
 import 'package:teilo/core/auth/supabase_auth_gateway.dart';
 import 'package:teilo/core/config/cached_config.dart';
@@ -52,6 +53,26 @@ void main() {
           headers: <String, String>{'content-type': 'application/json'},
         );
       }
+      if (request.url.path == '/auth/v1/token') {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'access_token': 'access-token-secret',
+            'token_type': 'bearer',
+            'expires_in': 3600,
+            'refresh_token': 'refresh-token-secret',
+            'user': <String, dynamic>{
+              'id': 'user-1',
+              'email': 'alice@example.com',
+              'aud': 'authenticated',
+              'created_at': '2026-01-01T00:00:00.000Z',
+              'app_metadata': <String, dynamic>{},
+              'user_metadata': <String, dynamic>{},
+            },
+          }),
+          200,
+          headers: <String, String>{'content-type': 'application/json'},
+        );
+      }
       fail('Unexpected auth request: ${request.method} ${request.url}');
     });
 
@@ -89,16 +110,35 @@ void main() {
       'alice@example.com',
       'password-1',
       'Alice',
+      redirectTo: AuthRedirects.authCallback,
     );
     expect(signUp.requiresEmailConfirmation, isTrue);
-    await gateway.resendVerificationEmail('alice@example.com');
-    await gateway.sendPasswordReset('alice@example.com');
+    await gateway.resendVerificationEmail(
+      'alice@example.com',
+      redirectTo: AuthRedirects.authCallback,
+    );
+    await gateway.sendPasswordReset(
+      'alice@example.com',
+      redirectTo: AuthRedirects.resetPassword,
+    );
 
     expect(requests.map((request) => request.url.path).toList(), <String>[
       '/auth/v1/signup',
       '/auth/v1/resend',
       '/auth/v1/recover',
     ]);
+    expect(
+      requests[0].url.queryParameters['redirect_to'],
+      AuthRedirects.authCallback,
+    );
+    expect(
+      requests[1].url.queryParameters['redirect_to'],
+      AuthRedirects.authCallback,
+    );
+    expect(
+      requests[2].url.queryParameters['redirect_to'],
+      AuthRedirects.resetPassword,
+    );
     for (final request in requests) {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       expect(body['code_challenge'], isA<String>());
@@ -110,6 +150,23 @@ void main() {
         (key) => key.endsWith('supabase.auth.token-code-verifier'),
       ),
       isTrue,
+    );
+
+    final exchanged = await gateway.exchangeAuthCode('reset-secret-code');
+    expect(exchanged, isA<AuthLinkPasswordRecovery>());
+    expect((exchanged as AuthLinkPasswordRecovery).session.userId, 'user-1');
+    final tokenRequest = requests.last;
+    expect(tokenRequest.url.path, '/auth/v1/token');
+    expect(tokenRequest.url.queryParameters['grant_type'], 'pkce');
+    final tokenBody = jsonDecode(tokenRequest.body) as Map<String, dynamic>;
+    expect(tokenBody['auth_code'], 'reset-secret-code');
+    expect(tokenBody['code_verifier'], isA<String>());
+    expect((tokenBody['code_verifier'] as String).isNotEmpty, isTrue);
+    expect(
+      storage.data.keys.any(
+        (key) => key.endsWith('supabase.auth.token-code-verifier'),
+      ),
+      isFalse,
     );
 
     await gateway.dispose();

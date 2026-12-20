@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/auth/auth_gateway.dart';
@@ -72,16 +73,22 @@ class DelayedGateway extends FakeAuthGateway {
   Future<SignUpResult> signUp(
     String email,
     String password,
-    String displayName,
-  ) async {
+    String displayName, {
+    String? redirectTo,
+  }) async {
     await signUpGate.future;
-    return await super.signUp(email, password, displayName);
+    return await super.signUp(
+      email,
+      password,
+      displayName,
+      redirectTo: redirectTo,
+    );
   }
 
   @override
-  Future<void> sendPasswordReset(String email) async {
+  Future<void> sendPasswordReset(String email, {String? redirectTo}) async {
     await resetGate.future;
-    await super.sendPasswordReset(email);
+    await super.sendPasswordReset(email, redirectTo: redirectTo);
   }
 
   @override
@@ -107,7 +114,10 @@ class ErrorGateway extends FakeAuthGateway {
   final Exception? updateError;
 
   @override
-  Future<void> resendVerificationEmail(String email) async {
+  Future<void> resendVerificationEmail(
+    String email, {
+    String? redirectTo,
+  }) async {
     calls.add('resendVerificationEmail');
     resendEmails.add(email);
     final error = resendError;
@@ -117,7 +127,7 @@ class ErrorGateway extends FakeAuthGateway {
   }
 
   @override
-  Future<void> sendPasswordReset(String email) async {
+  Future<void> sendPasswordReset(String email, {String? redirectTo}) async {
     calls.add('sendPasswordReset');
     resetEmails.add(email);
     final error = resetError;
@@ -581,7 +591,7 @@ void main() {
       expect(harness.path, '/sign-in');
     });
 
-    testWidgets('shows expired link card with request new link action', (
+    testWidgets('shows inline expired link error card inside the form', (
       tester,
     ) async {
       final harness = await AuthHarness.start(
@@ -600,11 +610,16 @@ void main() {
       await tester.tap(find.byKey(const Key('reset-submit')));
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.resetExpiredTitle), findsOneWidget);
-      expect(find.text(l10n.requestNewLink.toUpperCase()), findsWidgets);
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.text(l10n.resetPasswordTitle), findsOneWidget);
+      expect(find.byKey(const Key('auth-error-card')), findsOneWidget);
+      expect(find.text(l10n.resetLinkExpired), findsOneWidget);
+      expect(find.text(l10n.requestNewLink.toUpperCase()), findsOneWidget);
+      expect(find.byIcon(LucideIcons.circleAlert), findsOneWidget);
       await tester.tap(find.byKey(const Key('reset-expired-action')));
       await tester.pumpAndSettle();
       expect(harness.path, '/forgot-password');
+      expect(find.byType(ForgotPasswordScreen), findsOneWidget);
     });
   });
 
@@ -909,6 +924,7 @@ void main() {
         );
         expect(result.requiresEmailConfirmation, isFalse);
         expect(gateway.signUpDisplayNames, ['Bob']);
+        expect(gateway.signUpRedirects, [AuthRedirects.authCallback]);
 
         await repository.signInWithGoogle();
         await repository.signInWithApple();
@@ -923,6 +939,8 @@ void main() {
         expect(gateway.resetEmails, ['bob@example.com']);
         expect(gateway.resendEmails, ['alice@example.com']);
         expect(gateway.updatedPasswords, ['new-password']);
+        expect(gateway.resetRedirects, [AuthRedirects.resetPassword]);
+        expect(gateway.resendRedirects, [AuthRedirects.authCallback]);
 
         await harness.db.localMetaDao.set(LocalMetaKeys.installationId, 'i1');
         await harness.db.localMetaDao.set(
@@ -948,6 +966,87 @@ void main() {
         );
       },
     );
+
+    test('handles auth callback exchange applying signed-in session', () async {
+      final gateway = FakeAuthGateway(
+        exchangeResult: const AuthLinkSignedIn(session: _signedInSession),
+      );
+      final harness = await AuthHarness.start(
+        initialGateway: gateway,
+        boot: true,
+      );
+      final repository = harness.container.read(authRepositoryProvider);
+
+      await repository.handleAuthCallback(
+        Uri.parse('teilo://auth/callback?code=callback-code&token=secret'),
+      );
+      await pumpEventQueue();
+
+      expect(gateway.exchangeCodes, ['callback-code']);
+      expect(gateway.calls, contains('exchangeAuthCode'));
+      expect(
+        harness.container.read(authControllerProvider),
+        const AuthState.signedIn('user-1'),
+      );
+      expect(
+        harness.container.read(bootControllerProvider),
+        isA<BootReadyAuthenticated>(),
+      );
+    });
+
+    test(
+      'handles recovery exchange and clears session after password update',
+      () async {
+        final gateway = FakeAuthGateway(
+          exchangeResult: const AuthLinkPasswordRecovery(
+            session: _signedInSession,
+          ),
+        );
+        final harness = await AuthHarness.start(
+          initialGateway: gateway,
+          boot: true,
+        );
+        final repository = harness.container.read(authRepositoryProvider);
+
+        await repository.handlePasswordRecovery(
+          Uri.parse('teilo://reset-password?code=reset-code&token=secret'),
+        );
+        expect(gateway.exchangeCodes, ['reset-code']);
+        expect(harness.container.read(passwordRecoveryProvider), isTrue);
+        expect(
+          harness.container.read(authControllerProvider),
+          const AuthState.signedOut(),
+        );
+
+        await repository.updatePassword('new-password');
+        expect(gateway.updatedPasswords, ['new-password']);
+        expect(harness.container.read(passwordRecoveryProvider), isFalse);
+        expect(gateway.clearRecoverySessionCalls, 1);
+        expect(
+          harness.container.read(authControllerProvider),
+          const AuthState.signedOut(),
+        );
+      },
+    );
+
+    test('rejects callback error links without exchanging code', () async {
+      final gateway = FakeAuthGateway();
+      final harness = await AuthHarness.start(
+        initialGateway: gateway,
+        boot: true,
+      );
+      final repository = harness.container.read(authRepositoryProvider);
+
+      await expectLater(
+        repository.handleAuthCallback(
+          Uri.parse(
+            'teilo://auth/callback?error=access_denied&error_code=otp_expired',
+          ),
+        ),
+        throwsA(isA<AuthGatewayException>()),
+      );
+      expect(gateway.exchangeCodes, isEmpty);
+    });
 
     test(
       'changeServer failure leaves current server/session/data intact',
@@ -1059,6 +1158,7 @@ void main() {
           'resendEmail',
           'useDifferentEmail',
           'checkEmailNote',
+          'checkEmailLinkExpiredError',
           'confirmationResentNotice',
           'forgotPasswordKicker',
           'forgotPasswordLede',
@@ -1073,8 +1173,7 @@ void main() {
           'resetNote',
           'passwordUpdatedTitle',
           'passwordUpdatedBody',
-          'resetExpiredTitle',
-          'resetExpiredBody',
+          'resetLinkExpired',
           'requestNewLink',
           'serverKicker',
           'serverSubKicker',
@@ -1133,6 +1232,150 @@ void main() {
           'The payment disappears from lists and balances for everyone. '
           'Its history entry stays as deleted.',
         );
+      },
+    );
+  });
+
+  group('Auth forward navigation and system back', () {
+    Future<void> back(WidgetTester tester) async {
+      final handled = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(handled, isTrue);
+    }
+
+    testWidgets('Welcome → Sign in → system back returns to Welcome', (
+      tester,
+    ) async {
+      final harness = await AuthHarness.start();
+      await harness.pumpApp(tester);
+      await tester.tap(find.byKey(const Key('welcome-sign-in')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SignInScreen), findsOneWidget);
+
+      await back(tester);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(harness.path, '/welcome');
+    });
+
+    testWidgets('Welcome → Sign up → system back returns to Welcome', (
+      tester,
+    ) async {
+      final harness = await AuthHarness.start();
+      await harness.pumpApp(tester);
+      await tester.tap(find.byKey(const Key('welcome-sign-up')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SignUpScreen), findsOneWidget);
+
+      await back(tester);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(harness.path, '/welcome');
+    });
+
+    testWidgets('Welcome → Server → system back returns to Welcome', (
+      tester,
+    ) async {
+      final harness = await AuthHarness.start();
+      await harness.pumpApp(tester);
+      await tester.ensureVisible(find.byKey(const Key('welcome-server')));
+      await tester.tap(find.byKey(const Key('welcome-server')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServerAddressScreen), findsOneWidget);
+
+      await back(tester);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(harness.path, '/welcome');
+    });
+
+    testWidgets('Sign in → Forgot password → system back returns to Sign in', (
+      tester,
+    ) async {
+      final harness = await AuthHarness.start();
+      await harness.pumpApp(tester, route: '/sign-in');
+      await tester.tap(find.byKey(const Key('sign-in-forgot')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ForgotPasswordScreen), findsOneWidget);
+
+      await back(tester);
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(harness.path, '/sign-in');
+    });
+
+    testWidgets(
+      'Sign in → Create an account → system back returns to Sign in',
+      (tester) async {
+        final harness = await AuthHarness.start();
+        await harness.pumpApp(tester, route: '/sign-in');
+        final l10n = _l10n(tester);
+        await tester.ensureVisible(find.text(l10n.createAccount));
+        await tester.tap(find.text(l10n.createAccount));
+        await tester.pumpAndSettle();
+        expect(find.byType(SignUpScreen), findsOneWidget);
+
+        await back(tester);
+        expect(find.byType(SignInScreen), findsOneWidget);
+        expect(harness.path, '/sign-in');
+      },
+    );
+
+    testWidgets('Sign in → Server → system back returns to Sign in', (
+      tester,
+    ) async {
+      final harness = await AuthHarness.start();
+      await harness.pumpApp(tester, route: '/sign-in');
+      await tester.ensureVisible(find.byKey(const Key('sign-in-server')));
+      await tester.tap(find.byKey(const Key('sign-in-server')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServerAddressScreen), findsOneWidget);
+
+      await back(tester);
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(harness.path, '/sign-in');
+    });
+
+    testWidgets('Sign up → Check email → system back returns to Sign up', (
+      tester,
+    ) async {
+      final harness = await AuthHarness.start(
+        initialGateway: FakeAuthGateway(
+          signUpResult: const SignUpResult(requiresEmailConfirmation: true),
+        ),
+      );
+      await harness.pumpApp(tester, route: '/sign-up');
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Alice');
+      await tester.enterText(fields.at(1), 'alice@example.com');
+      await tester.enterText(fields.at(2), 'password-1');
+      await tester.tap(find.byKey(const Key('sign-up-cta')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CheckEmailScreen), findsOneWidget);
+
+      await back(tester);
+      expect(find.byType(SignUpScreen), findsOneWidget);
+      expect(harness.path, '/sign-up');
+    });
+
+    testWidgets(
+      'Reset password Request a new link pushes Forgot and system back returns',
+      (tester) async {
+        final harness = await AuthHarness.start(
+          initialGateway: ErrorGateway(
+            updateError: const AuthGatewayException.fromCode(
+              AuthErrorCode.unknown,
+            ),
+          ),
+        );
+        await harness.pumpApp(tester, route: '/reset-password');
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'new-password');
+        await tester.enterText(fields.at(1), 'new-password');
+        await tester.tap(find.byKey(const Key('reset-submit')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('reset-expired-action')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ForgotPasswordScreen), findsOneWidget);
+
+        await back(tester);
+        expect(find.byType(ResetPasswordScreen), findsOneWidget);
       },
     );
   });

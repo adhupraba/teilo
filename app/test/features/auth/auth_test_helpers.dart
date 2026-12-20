@@ -17,6 +17,7 @@ import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/config/config_repository.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
+import 'package:teilo/core/sync/triggers.dart';
 
 import '../../core/api/test_helpers.dart';
 import '../../core/config/test_config_fixtures.dart';
@@ -69,6 +70,7 @@ class AuthHarness {
     List<Override> extraOverrides = const <Override>[],
     String baseUrl = apiBaseUrl,
     BootstrapRunner? bootstrapRunner,
+    AppLinkListener? appLinkListener,
   }) async {
     final db = openTestDatabase();
     final adapter = TestApiAdapter();
@@ -119,7 +121,7 @@ class AuthHarness {
         bootstrapRunnerProvider.overrideWithValue(
           bootstrapRunner ?? () async {},
         ),
-        appLinkListenerProvider.overrideWithValue(null),
+        appLinkListenerProvider.overrideWithValue(appLinkListener),
         ...extraOverrides,
       ],
     );
@@ -147,11 +149,24 @@ class AuthHarness {
   /// Current router of the app container.
   GoRouter get router => container.read(teiloRouterProvider);
 
-  /// Current router location path.
-  String get path => router.routerDelegate.currentConfiguration.uri.path;
+  /// Current top location path, including imperative pushed routes.
+  String get path {
+    final configuration = router.routerDelegate.currentConfiguration;
+    if (configuration.matches.isEmpty) {
+      return configuration.uri.path;
+    }
+    return configuration.last.matchedLocation;
+  }
 
-  /// Current router location URI.
-  Uri get uri => router.routerDelegate.currentConfiguration.uri;
+  /// Current top location URI, including imperative pushed routes.
+  Uri get uri {
+    final configuration = router.routerDelegate.currentConfiguration;
+    if (configuration.matches.isNotEmpty &&
+        configuration.matches.last is ImperativeRouteMatch) {
+      return (configuration.matches.last as ImperativeRouteMatch).matches.uri;
+    }
+    return configuration.uri;
+  }
 
   /// Pumps the real [TeiloApp] on a 390×844 phone surface and optionally
   /// navigates to [route] after the first frame.

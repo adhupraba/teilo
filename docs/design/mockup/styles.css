@@ -539,6 +539,11 @@ a{color:#ff6a2b}a:hover{color:#ff8a55}
 .authicon svg{width:42px;height:42px;color:var(--ink)}
 .warncard{padding:14px 16px;border-color:rgba(255,107,132,.35);background:rgba(255,107,132,.08)}
 .warncard p{font-size:13px;line-height:1.45;color:var(--mu);margin-top:6px}
+.errcard{padding:12px 14px;border-color:rgba(255,107,132,.35);background:rgba(255,107,132,.08);display:flex;flex-direction:column;gap:8px}
+.errcard p{margin:0;font-size:13px;line-height:1.45;color:var(--tx)}
+.errcard .errmeta{color:var(--mu)}
+.errcard .erractions{display:flex;gap:8px;flex-wrap:wrap}
+.errcard .txtbtn.linkrow.left{margin:0;padding:0;text-align:left}
 .invname{font-family:var(--disp);font-stretch:90%;font-weight:800;font-size:26px;letter-spacing:-.03em;text-align:center;margin:0 0 8px}
 .linkbox{padding:14px 16px;border-radius:16px;background:var(--bg);border:1px dashed var(--line2);word-break:break-all}
 .linkbox .mono{color:var(--tx);font-size:10.5px;letter-spacing:.02em;text-transform:none}

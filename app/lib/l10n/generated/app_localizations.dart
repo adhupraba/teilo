@@ -817,18 +817,6 @@ abstract class AppLocalizations {
   /// **'Your password has been changed. Sign in with your new password on this device.'**
   String get passwordUpdatedBody;
 
-  /// Heading of the Reset password expired link card.
-  ///
-  /// In en, this message translates to:
-  /// **'This reset link has expired'**
-  String get resetExpiredTitle;
-
-  /// Body copy of the Reset password expired link card.
-  ///
-  /// In en, this message translates to:
-  /// **'Request a new link from Forgot password to choose a new password.'**
-  String get resetExpiredBody;
-
   /// Action on the Reset password expired link card.
   ///
   /// In en, this message translates to:
@@ -1074,6 +1062,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{percent}%'**
   String bootPercent(int percent);
+
+  /// Inline error card copy on Reset password when the link is invalid or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'This reset link has expired.'**
+  String get resetLinkExpired;
+
+  /// Inline error card copy on Check email when the confirmation link failed or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'This confirmation link has expired or is invalid. Resend the email to try again.'**
+  String get checkEmailLinkExpiredError;
 }
 
 class _AppLocalizationsDelegate

@@ -119,7 +119,7 @@ class WelcomeScreen extends ConsumerWidget {
               onRetry: () {
                 unawaited(ref.read(bootControllerProvider.notifier).boot());
               },
-              onOpenServer: () => context.go(serverLocation),
+              onOpenServer: () => context.push(serverLocation),
             ),
           ],
           const SizedBox(height: TeiloSpacing.x10),
@@ -131,7 +131,7 @@ class WelcomeScreen extends ConsumerWidget {
                 TeiloCta(
                   l10n.signIn,
                   key: const Key('welcome-sign-in'),
-                  onTap: () => context.go(signInLocation),
+                  onTap: () => context.push(signInLocation),
                 ),
                 const SizedBox(height: TeiloSpacing.x5),
                 TeiloKey(
@@ -139,14 +139,14 @@ class WelcomeScreen extends ConsumerWidget {
                   key: const Key('welcome-sign-up'),
                   size: TeiloKeySize.tall,
                   fullWidth: true,
-                  onTap: () => context.go(signUpLocation),
+                  onTap: () => context.push(signUpLocation),
                 ),
                 const SizedBox(height: TeiloSpacing.x4),
                 TeiloTextButton(
                   l10n.welcomeServerEntry(host),
                   key: const Key('welcome-server'),
                   variant: TeiloTextButtonVariant.quiet,
-                  onTap: () => context.go(serverLocation),
+                  onTap: () => context.push(serverLocation),
                 ),
               ],
             ),

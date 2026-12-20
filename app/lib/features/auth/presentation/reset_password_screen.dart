@@ -15,7 +15,10 @@ import 'package:teilo/l10n/generated/app_localizations.dart';
 /// (`ui-spec.md` §5.7).
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   /// Creates the Reset password screen.
-  const new({super.key});
+  const new({super.key, this.expired = false});
+
+  /// Whether the recovery deep link failed or expired before opening.
+  final bool expired;
 
   @override
   ConsumerState<ResetPasswordScreen> createState() =>
@@ -31,12 +34,13 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   String? _confirmPasswordError;
   String? _formError;
   bool _submitting = false;
-  bool _expired = false;
+  late bool _expired;
   bool _success = false;
 
   @override
   void initState() {
     super.initState();
+    _expired = widget.expired;
     _newPasswordController.addListener(_clearErrors);
     _confirmPasswordController.addListener(_clearErrors);
   }
@@ -118,11 +122,13 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           case AuthErrorCode.unknown:
             setState(() {
               _expired = true;
+              _formError = null;
             });
         }
       } else {
         setState(() {
           _expired = true;
+          _formError = null;
         });
       }
     } finally {
@@ -164,31 +170,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             TeiloCta(
               l10n.signIn,
               key: const Key('reset-success-signin'),
-              onTap: () => context.go(signInLocation),
-            ),
-          ],
-        ),
-      );
-    } else if (_expired) {
-      body = StaggeredEntrance(
-        1,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            const Center(child: AuthIconTile(LucideIcons.circleAlert)),
-            const SizedBox(height: TeiloSpacing.x9),
-            AuthHeader(title: l10n.resetExpiredTitle, centered: true),
-            const SizedBox(height: TeiloSpacing.x4),
-            Text(
-              l10n.resetExpiredBody,
-              textAlign: TextAlign.center,
-              style: TeiloTypography.bodyLede,
-            ),
-            const SizedBox(height: TeiloSpacing.x10),
-            TeiloCta(
-              l10n.requestNewLink,
-              key: const Key('reset-expired-action'),
-              onTap: () => context.go(forgotLocation),
+              onTap: () => context.push(signInLocation),
             ),
           ],
         ),
@@ -221,9 +203,23 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               autofillHints: const <String>[AutofillHints.newPassword],
               errorText: _confirmPasswordError,
             ),
-            if (_formError != null) ...<Widget>[
+            if (_expired || _formError != null) ...<Widget>[
               const SizedBox(height: TeiloSpacing.x4),
-              AuthErrorCard(_formError!),
+              if (_expired)
+                AuthErrorCard(
+                  l10n.resetLinkExpired,
+                  action: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TeiloKey(
+                      l10n.requestNewLink,
+                      key: const Key('reset-expired-action'),
+                      size: TeiloKeySize.small,
+                      onTap: () => context.push(forgotLocation),
+                    ),
+                  ),
+                )
+              else
+                AuthErrorCard(_formError!),
             ],
             const SizedBox(height: TeiloSpacing.x8),
             TeiloCta(

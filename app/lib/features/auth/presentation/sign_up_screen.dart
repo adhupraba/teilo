@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,11 +116,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       }
       if (result.requiresEmailConfirmation) {
         final redirect = authRedirectOf(context);
-        context.go(
-          authLocation(
-            TeiloRoutes.checkEmail,
-            email: email,
-            redirect: redirect,
+        unawaited(
+          context.push(
+            authLocation(
+              TeiloRoutes.checkEmail,
+              email: email,
+              redirect: redirect,
+            ),
           ),
         );
       }
@@ -284,7 +288,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             AuthSwapLine(
               prompt: l10n.alreadyHaveAccount,
               actionLabel: l10n.signIn,
-              onTap: () => context.go(signInLocation),
+              onTap: () => context.push(signInLocation),
             ),
           ),
         ],

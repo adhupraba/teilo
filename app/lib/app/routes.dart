@@ -161,7 +161,10 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/check-email',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        CheckEmailScreen(email: state.uri.queryParameters['email']),
+        CheckEmailScreen(
+          email: state.uri.queryParameters['email'],
+          linkExpired: state.uri.queryParameters['error'] == 'expired',
+        ),
         kind: TeiloTransitionKind.push,
       ),
     ),
@@ -177,7 +180,9 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/reset-password',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const ResetPasswordScreen(),
+        ResetPasswordScreen(
+          expired: state.uri.queryParameters['error'] == 'expired',
+        ),
         kind: TeiloTransitionKind.push,
       ),
     ),

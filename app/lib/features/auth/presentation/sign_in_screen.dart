@@ -214,7 +214,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   child: TeiloTextButton(
                     l10n.forgotPasswordLink,
                     key: const Key('sign-in-forgot'),
-                    onTap: () => context.go(forgotLocation),
+                    onTap: () => context.push(forgotLocation),
                   ),
                 ),
               ],
@@ -269,14 +269,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 AuthSwapLine(
                   prompt: l10n.newToTeilo,
                   actionLabel: l10n.createAccount,
-                  onTap: () => context.go(signUpLocation),
+                  onTap: () => context.push(signUpLocation),
                 ),
                 const SizedBox(height: TeiloSpacing.x4),
                 TeiloTextButton(
                   l10n.welcomeServerEntry(host),
                   key: const Key('sign-in-server'),
                   variant: TeiloTextButtonVariant.quiet,
-                  onTap: () => context.go(serverLocation),
+                  onTap: () => context.push(serverLocation),
                 ),
                 const SizedBox(height: TeiloSpacing.x4),
                 AuthNote(l10n.signInLegalNote),

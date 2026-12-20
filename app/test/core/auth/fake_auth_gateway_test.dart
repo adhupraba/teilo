@@ -125,6 +125,55 @@ void main() {
       await gateway.dispose();
     });
 
+    test('records redirectTo targets and exchanges auth link codes', () async {
+      const session = AuthSession(
+        userId: 'user-1',
+        accessToken: 'access-token-1',
+        refreshToken: 'refresh-token-1',
+        email: 'alice@example.com',
+      );
+      final gateway = FakeAuthGateway(
+        exchangeResult: const AuthLinkSignedIn(session: session),
+      );
+      await gateway.signUp(
+        'alice@example.com',
+        'password-1',
+        'Alice',
+        redirectTo: AuthRedirects.authCallback,
+      );
+      await gateway.resendVerificationEmail(
+        'alice@example.com',
+        redirectTo: AuthRedirects.authCallback,
+      );
+      await gateway.sendPasswordReset(
+        'alice@example.com',
+        redirectTo: AuthRedirects.resetPassword,
+      );
+
+      expect(gateway.signUpRedirects, [AuthRedirects.authCallback]);
+      expect(gateway.resendRedirects, [AuthRedirects.authCallback]);
+      expect(gateway.resetRedirects, [AuthRedirects.resetPassword]);
+
+      final exchanged = await gateway.exchangeAuthCode('callback-code');
+      expect(exchanged, const AuthLinkSignedIn(session: session));
+      expect(gateway.exchangeCodes, ['callback-code']);
+      expect(gateway.calls, contains('exchangeAuthCode'));
+
+      const recovery = AuthLinkPasswordRecovery(session: session);
+      final recoveryGateway = FakeAuthGateway(exchangeResult: recovery);
+      expect(await recoveryGateway.exchangeAuthCode('reset-code'), recovery);
+
+      const error = AuthGatewayException.fromCode(AuthErrorCode.unknown);
+      final failing = FakeAuthGateway(exchangeError: error);
+      await expectLater(
+        failing.exchangeAuthCode('bad-code'),
+        throwsA(same(error)),
+      );
+      await gateway.dispose();
+      await recoveryGateway.dispose();
+      await failing.dispose();
+    });
+
     test('sign-out clears session, emits null and tracks dispose', () async {
       final gateway = FakeAuthGateway()
         ..emitAuthState(const AuthSession(userId: 'u1', accessToken: 'token'));

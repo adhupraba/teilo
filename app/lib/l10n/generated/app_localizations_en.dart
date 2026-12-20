@@ -392,13 +392,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your password has been changed. Sign in with your new password on this device.';
 
   @override
-  String get resetExpiredTitle => 'This reset link has expired';
-
-  @override
-  String get resetExpiredBody =>
-      'Request a new link from Forgot password to choose a new password.';
-
-  @override
   String get requestNewLink => 'Request a new link';
 
   @override
@@ -541,4 +534,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String bootPercent(int percent) {
     return '$percent%';
   }
+
+  @override
+  String get resetLinkExpired => 'This reset link has expired.';
+
+  @override
+  String get checkEmailLinkExpiredError =>
+      'This confirmation link has expired or is invalid. Resend the email to try again.';
 }

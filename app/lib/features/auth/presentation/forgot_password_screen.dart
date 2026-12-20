@@ -104,6 +104,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final redirect = authRedirectOf(context);
     final signInLocation = authLocation(TeiloRoutes.signIn, redirect: redirect);
     final sentEmail = _sentEmail;
+    void backToSignIn() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(signInLocation);
+      }
+    }
 
     return AuthScaffold(
       key: const Key('forgot-password-screen'),
@@ -137,7 +144,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   TeiloCta(
                     l10n.backToSignIn,
                     key: const Key('forgot-sent-back'),
-                    onTap: () => context.go(signInLocation),
+                    onTap: backToSignIn,
                   ),
                 ],
               ),
@@ -185,7 +192,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     l10n.backToSignIn,
                     key: const Key('forgot-back-link'),
                     variant: TeiloTextButtonVariant.linkrow,
-                    onTap: () => context.go(signInLocation),
+                    onTap: backToSignIn,
                   ),
                 ],
               ),
