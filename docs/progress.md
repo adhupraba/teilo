@@ -13,6 +13,7 @@ Dated record of milestones and decisions. Newest entries are appended below.
 ## 2026-12-20
 
 - Phase 2 final-review and round 1 independent-review fix waves completed on `phase-2-server-core`: transaction lock-order deadlock fixes, pruned sync cursor floor, deleted-account auth gate and idempotency PII purge, group/invite membership locking, device token serialization, consistent repeatable-read pull snapshot, bounded FCM send timeout, Dependabot server Dockerfile coverage and refreshed completion docs, with regression tests.
+- Phase 3 app foundation started on `phase-3-app-foundation`: Task 1 scaffolded the Flutter app (`app.teilo`, pinned dependencies, bundled OFL fonts, ARB localization, brandmark launcher icons and splash, l10n and analysis config).
 
 ## Sources
 

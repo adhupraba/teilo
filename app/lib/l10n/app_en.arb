@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appTitle": "Teilo",
+  "@appTitle": {
+    "description": "Application name shown in the OS task switcher and on the boot surface."
+  },
+  "bootOpening": "Opening ledger",
+  "@bootOpening": {
+    "description": "Progress label on the boot screen while local data opens."
+  }
+}

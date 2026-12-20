@@ -29,9 +29,9 @@ help:
 	@echo "  make server-security    Run govulncheck and gosec"
 	@echo "  make server-licences    Check dependency licences against the allowlist"
 	@echo "  make server-build       Build all Go server packages"
-	@echo "  make app-run            Run the Flutter app (available in Phase 3)"
-	@echo "  make app-test           Run Flutter app tests (available in Phase 3)"
-	@echo "  make app-analyze        Analyze Flutter app code (available in Phase 3)"
+	@echo "  make app-run            Run the Flutter app"
+	@echo "  make app-test           Run Flutter app tests"
+	@echo "  make app-analyze        Analyze Flutter app code"
 	@echo "  make e2e                Run end-to-end tests (available in Phase 5)"
 
 tool-test:
@@ -94,13 +94,13 @@ server-build:
 	cd server && $(GO) build ./...
 
 app-run:
-	@echo "error: app-run is not available yet; app/ implementation arrives in Phase 3" >&2; exit 1
+	cd app && $(FLUTTER) run
 
 app-test:
-	@echo "error: app-test is not available yet; app/ implementation arrives in Phase 3" >&2; exit 1
+	cd app && $(FLUTTER) test
 
 app-analyze:
-	@echo "error: app-analyze is not available yet; app/ implementation arrives in Phase 3" >&2; exit 1
+	cd app && $(FLUTTER) analyze --fatal-infos
 
 e2e:
 	@echo "error: e2e is not available yet; end-to-end tests arrive in Phase 5" >&2; exit 1

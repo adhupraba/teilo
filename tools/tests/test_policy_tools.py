@@ -73,6 +73,17 @@ class PiiToolTest(unittest.TestCase):
             result = run_script(CHECK_PII, "--files", str(sample))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_ios_asset_scale_filenames_allowed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = pathlib.Path(tmp) / "Contents.json"
+            sample.write_text(
+                '{"filename":"Icon-App-29x29@3x.png"}\n'
+                '{"filename":"LaunchImage@2x.png"}\n',
+                encoding="utf-8",
+            )
+            result = run_script(CHECK_PII, "--files", str(sample))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_real_email_rejected_without_echoing_it(self):
         bad_email = "real.person" + "@" + "gmail.com"
         with tempfile.TemporaryDirectory() as tmp:
