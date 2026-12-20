@@ -50,7 +50,7 @@ def parse_jobs(text):
 
 
 def parse_dependabot_updates(text):
-    """Return {ecosystem: (directory, interval)} for top-level update entries."""
+    """Return {(ecosystem, directory): interval} for top-level update entries."""
     self_check = re.search(r"(?m)^version:\s*2\s*$", text)
     assert self_check, "dependabot config must declare version: 2"
     updates_match = re.search(r"(?m)^updates:\s*$", text)
@@ -74,10 +74,9 @@ def parse_dependabot_updates(text):
         assert ecosystem_match, chunk
         assert directory_match, chunk
         assert interval_match, chunk
-        entries[ecosystem_match.group(1)] = (
-            directory_match.group(1),
-            interval_match.group(1),
-        )
+        key = (ecosystem_match.group(1), directory_match.group(1))
+        assert key not in entries, f"duplicate dependabot entry {key}"
+        entries[key] = interval_match.group(1)
     return entries
 
 
@@ -198,13 +197,60 @@ class GithubConfigTest(unittest.TestCase):
         )
         self.assertIn("~1..", block)
 
-    def test_gate_server_job_uses_go_toolchain_and_skip_path(self):
+    def test_gate_server_job_runs_real_gates_with_postgres_service(self):
         block = self.jobs["gate/server"]
         self.assertIn("go-version-file: .go-version", block)
         self.assertRegex(block, r"uses:\s*actions/setup-go@[0-9a-f]{40}")
-        self.assertIn("server/go.mod", block)
-        self.assertIn("make server-lint server-test", block)
-        self.assertIn('echo "server not yet added"', block)
+        self.assertRegex(block, r"(?m)^\s+cache:\s*true\s*$")
+        self.assertRegex(
+            block, r"(?m)^\s+cache-dependency-path:\s*server/go\.sum\s*$"
+        )
+        self.assertRegex(block, r"(?m)^\s+services:\s*$")
+        self.assertRegex(block, r"(?m)^\s+image:\s*postgres:19\s*$")
+        self.assertIn("pg_isready", block)
+        self.assertRegex(
+            block,
+            r"(?m)^\s+TEILO_TEST_POSTGRES_IMAGE:\s*postgres:19\s*$",
+        )
+        self.assertIn(
+            "POSTGRES_TEST_DSN: postgres://postgres:postgres@127.0.0.1:5432/teilo_test?sslmode=disable",
+            block,
+        )
+        installs = [
+            line.strip()
+            for line in block.splitlines()
+            if "go install " in line
+        ]
+        self.assertGreaterEqual(len(installs), 7)
+        expected_tools = [
+            "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0",
+            "golang.org/x/vuln/cmd/govulncheck@v1.11.0",
+            "github.com/securego/gosec/v2/cmd/gosec@v2.30.0",
+            "github.com/google/go-licenses/v2@v2.0.1",
+            "github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1",
+            "github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0",
+            "github.com/daveshanley/vacuum@v0.43.2",
+        ]
+        install_text = "\n".join(installs)
+        for tool in expected_tools:
+            self.assertIn(tool, install_text)
+        for line in installs:
+            self.assertRegex(
+                line,
+                r"@v\d+\.\d+\.\d+$",
+                f"tool install must be pinned to an exact version: {line}",
+            )
+            self.assertNotIn("@latest", line)
+            self.assertNotIn("@main", line)
+        self.assertIn(
+            "make server-drift server-lint server-test server-cover "
+            "server-security server-licences server-build",
+            block,
+        )
+        self.assertNotIn("server/go.mod", block)
+        self.assertNotIn("if [ -f server/go.mod ]", block)
+        self.assertNotIn('echo "server not yet added"', block)
+        self.assertNotIn("not yet added", block)
 
     def test_gate_app_job_uses_fvmrc_and_skip_path(self):
         block = self.jobs["gate/app"]
@@ -227,10 +273,11 @@ class GithubConfigTest(unittest.TestCase):
         self.assertEqual(
             updates,
             {
-                "gomod": ("/server", "weekly"),
-                "pub": ("/app", "weekly"),
-                "github-actions": ("/", "weekly"),
-                "docker": ("/deploy", "weekly"),
+                ("gomod", "/server"): "weekly",
+                ("pub", "/app"): "weekly",
+                ("github-actions", "/"): "weekly",
+                ("docker", "/deploy"): "weekly",
+                ("docker", "/server"): "weekly",
             },
         )
 
@@ -259,6 +306,29 @@ class GithubConfigTest(unittest.TestCase):
         self.assertIn("ruleset", text.lower())
         self.assertIn("squash", text.lower())
         self.assertIn("linear history", text.lower())
+
+    def test_strategy_documents_server_gate_commands_and_scripts(self):
+        text = STRATEGY.read_text(encoding="utf-8")
+        for needle in (
+            "server-drift",
+            "server-lint",
+            "server-test",
+            "server-cover",
+            "server-security",
+            "server-licences",
+            "server-build",
+            "check_server_coverage.sh",
+            "check_server_licences.sh",
+            "licence-allowlist.txt",
+            "check_go_prints.py",
+            "golangci-lint",
+            "gosec",
+            "govulncheck",
+            "go-licenses",
+            "postgres:19",
+            "POSTGRES_TEST_DSN",
+        ):
+            self.assertIn(needle, text, f"testing strategy must mention {needle}")
 
 
 if __name__ == "__main__":

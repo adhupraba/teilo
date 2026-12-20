@@ -1,8 +1,9 @@
 # Architecture
 
 Architecture overview seeded from the approved [design spec](superpowers/specs/2026-12-19-teilo-design.md)
-(§6, §7). The full DDL and OpenAPI contract arrive in later phases; `server/migrations/` and
-`api/openapi.yaml` are authoritative once present.
+(§6, §7) and implemented by the Phase 2 server core. The full DDL lives in
+`server/migrations/` and the OpenAPI contract in `api/openapi.yaml`; both are authoritative and
+drift-checked (`make server-drift`).
 
 ## Repository layout
 
@@ -17,13 +18,13 @@ teilo/
 ├── server/             Go module (cmd/teilo/, internal/…, migrations/, sql/ (sqlc), sqlc.yaml, Dockerfile)
 ├── deploy/             docker-compose.yml (api + postgres:19 + migrate), .env.example
 ├── docs/               knowledge base (see docs/README.md)
-├── tools/              scripts: currency fixture generator, licence check, commit lint, docs/PII checks
-├── Makefile            dev tasks: server-lint, server-test, app-analyze, app-test, e2e
+├── tools/              scripts: currency fixture generator, licence/coverage/print checks, commit lint, docs/PII checks
+├── Makefile            dev tasks: server-generate/drift/lint/test/cover/security/licences/build, app-*, e2e
 └── .editorconfig  .gitattributes  .gitignore
 ```
 
-Go module path is the repository URL + `/server` (placeholder `github.com/OWNER/teilo/server`
-until the remote exists; tracked in the [verify register](verify-register.md)).
+Go module path is `github.com/adhupraba/teilo/server` (tracked in the
+[verify register](verify-register.md)).
 
 ## Flutter app layers (`app/`)
 
@@ -68,21 +69,34 @@ SQL inside explicit transactions. Middleware order: recover → request id → a
 
 Packages:
 
-- `cmd/teilo`
+- `cmd/teilo` — CLI entrypoint (`serve`, `migrate up|down|status|create`, `version`)
 - `internal/config` — `TEILO_*` env parsing (`caarlos0/env`), fail fast at startup
-- `internal/httpapi` — generated glue, middleware, problem writer, routes
+- `internal/httpapi` — generated glue, middleware, problem writer, routes, idempotent mutation helper (`tx.go`)
 - `internal/auth` — JWKS-cached JWT verification (`lestrrat-go/jwx/v3`), principal, Supabase Admin client
 - `internal/accounts` — profiles, settings, devices
 - `internal/groups` — groups, memberships, invites, association files
 - `internal/expenses`, `internal/settlements`, `internal/comments`, `internal/activity`
 - `internal/sync` — change-log writers, bootstrap, pull, snapshot, SSE hub + Postgres listener
-- `internal/money` — currency fixture, minor-unit rules, canonical split allocator
+- `internal/money` — currency fixture, minor-unit rules, canonical split allocator (100 % line coverage gate)
 - `internal/notifications` — outbox worker, FCM sender behind `PushSender`, templates, preferences
 - `internal/ratelimit` — in-memory token buckets
 - `internal/obs` — slog, OTel providers (no-op unless configured), `obs.Attr` PII allowlist, route templates
-- `internal/store` — sqlc-generated queries over `pgxpool`
+- `internal/store` — sqlc-generated queries over `pgxpool`, plus `WithTx`
+- `internal/testdb` — isolated PostgreSQL test harness (testcontainers image override or `POSTGRES_TEST_DSN`)
+- `internal/apperr` — typed domain errors mapped to RFC 9457 problem responses
+- `internal/idempotency` — `Idempotency-Key` storage, replay and reuse checks
+- `internal/maintenance` — change-log pruning, expired-key/invite cleanup and deletion retries
 - `internal/idgen` — UUIDv7
 - `migrations/` — goose SQL embedded in the binary
+
+**Quality gates:** `server/.golangci.yml` configures golangci-lint v2 (formatters plus
+`govet`, `staticcheck`, `errcheck`, `ineffassign`, `unused`, `bodyclose`, `rowserrcheck`),
+`tools/check_go_prints.py` bans `fmt.Print*`/`log.Print*` in `internal/`, and
+`tools/check_server_coverage.sh` enforces line coverage (≥ 90 % on non-generated `internal/…`,
+100 % on `internal/money`). `make server-drift server-lint server-test server-cover
+server-security server-licences server-build` run the same checks as `gate/server`;
+`tools/licence-allowlist.txt` limits shipped Go dependencies to MIT, Apache-2.0, BSD-2-Clause,
+BSD-3-Clause and ISC.
 
 **Write path:** handlers are thin; domain services open one SQL transaction that writes the
 entity, bumps `version`, appends `activity` and `change_log` rows, inserts a
@@ -138,9 +152,11 @@ soft deletes (`deleted_at`) so tombstones sync.
 - **Snapshot:** `GET /v1/groups/{id}/snapshot` returns the same shape for one group; applying is
   idempotent. Used when a change references a missing group.
 - **Mutations:** contract-first REST; create returns version 1, update is full replacement with
-  `base_version`, delete is `DELETE …?base_version=`; mismatch → 409 `conflict_version`. Every
-  mutation requires `Idempotency-Key`; accepted mutations bump version and write entity,
-  activity, change_log and outbox in one transaction.
+  `base_version`, delete is `DELETE …?base_version=`; mismatch → 409 `conflict_version`. Conflict
+  `Problem` bodies carry only `actor_id`, `current_version` and `current_deleted`; entity state is
+  fetched over sync/snapshot and never embedded in errors. Every mutation requires
+  `Idempotency-Key`; accepted mutations bump version and write entity, activity, change_log and
+  outbox in one transaction.
 - **Client outbox:** one row per changed entity with latest full payload, `base_version`,
   `op_id`, `local_seq`, attempts/backoff; edits coalesce in place; in-flight ops keep their
   `op_id`; deletes replace pending upserts.
@@ -164,7 +180,7 @@ soft deletes (`deleted_at`) so tombstones sync.
 | `PUT /v1/devices/{installationId}`, `DELETE /v1/devices/{installationId}` | ✓ | Register / unregister push token |
 | `POST /v1/groups`, `PATCH /v1/groups/{id}`, `DELETE /v1/groups/{id}` | ✓ | Create, update settings, delete empty group |
 | `POST /v1/groups/{id}/members`, `DELETE /v1/groups/{id}/members/{userId}`, `PATCH /v1/groups/{id}/members/me` | ✓ | Add known connection; leave / remove zero-balance member; set own mute flag |
-| `POST /v1/groups/{id}/invites`, `DELETE /v1/groups/{id}/invites/{inviteId}` | ✓ | Create / revoke invite links |
+| `GET /v1/groups/{id}/invites`, `POST /v1/groups/{id}/invites`, `DELETE /v1/groups/{id}/invites/{inviteId}` | ✓ | List invite metadata (no token), create / revoke invite links |
 | `GET /v1/invites/{token}`, `POST /v1/invites/{token}/accept` | ✓ | Preview and accept an invite |
 | `POST /v1/expenses`, `PATCH /v1/expenses/{id}`, `DELETE /v1/expenses/{id}?base_version=` | ✓ | Expense create / full update / soft delete |
 | `POST /v1/settlements`, `PATCH /v1/settlements/{id}`, `DELETE /v1/settlements/{id}?base_version=` | ✓ | Settlement create / update / delete |

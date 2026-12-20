@@ -7,9 +7,11 @@ available.
 
 ## Status
 
-**Phase 0 — repository foundation.** The design source, specifications, ADRs, repository tooling
-and CI gates are being established. The Go server and Flutter app are added in later phases; see
-[`docs/roadmap.md`](docs/roadmap.md) and [`docs/progress.md`](docs/progress.md).
+**Phase 2 — server core complete.** Phases 0 and 1 are complete, and the Go/PostgreSQL server
+core is implemented on `phase-2-server-core` (migrations and sqlc, auth, profiles/devices,
+groups/invites/members, expenses/settlements/comments/activity, sync/SSE, notification outbox and
+FCM, rate limits, metrics, container/compose, tests and CI gates). The Flutter app is added in
+Phase 3; see [`docs/roadmap.md`](docs/roadmap.md) and [`docs/progress.md`](docs/progress.md).
 
 ## Features
 

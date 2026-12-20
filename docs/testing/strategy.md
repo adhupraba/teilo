@@ -30,10 +30,19 @@ behaviour; all gates must be green with output reported before a change is done.
 
 ## Gates (per pull request)
 
-- **Server (`gate/server`):** `gofmt`/`go vet`, `golangci-lint`, `go test -race ./...` with
-  coverage gates (line ≥ 90 % on `internal/…`, `internal/money` 100 %), PostgreSQL 19 integration
-  tests, `govulncheck`, `gosec`, licence allowlist (`go-licenses`), OpenAPI lint, generated-code
-  drift, `go build`.
+- **Server (`gate/server`):** `gofmt`/`go vet`, `golangci-lint` v2.16.0 (with `gofmt`/`goimports`
+  formatters and `govet`, `staticcheck`, `errcheck`, `ineffassign`, `unused`, `bodyclose`,
+  `rowserrcheck`; `gosec` runs separately), a check forbidding `fmt.Print*`/`log.Print*` under
+  `server/internal`, `go test -race ./...` with PostgreSQL 19 integration tests (service container
+  or testcontainers via `TEILO_TEST_POSTGRES_IMAGE`, with `POSTGRES_TEST_DSN` pointing CI at the
+  service), coverage gates enforced by `tools/check_server_coverage.sh` (`go test -race
+  -coverpkg=./internal/...` cross-package profile; `go tool cover -func` line ≥ 90 % on
+  non-generated `internal/…` files, `internal/money` 100 %; sources marked
+  `Code generated … DO NOT EDIT.` are excluded), `govulncheck` v1.11.0, `gosec` v2.30.0
+  (`-exclude-generated`, with justified `#nosec G115` annotations for bounded conversions),
+  licence allowlist (`go-licenses` v2.0.1 via `tools/check_server_licences.sh` and
+  `tools/licence-allowlist.txt`), OpenAPI lint, generated-code drift (`server-drift` runs `sqlc`
+  v1.31.1 + `oapi-codegen` v2.9.0 and fails on `git diff --exit-code`), and `go build`.
 - **App (`gate/app`):** `dart format --set-exit-if-changed`, `flutter analyze --fatal-infos`
   (`very_good_analysis`), `flutter test --coverage` with gates (pure domain directories 100 %
   line; `lib/` overall ≥ 85 %), golden tests, Android debug + unsigned release build, iOS
@@ -54,9 +63,20 @@ behaviour; all gates must be green with output reported before a change is done.
 - `gate/api` installs Vacuum v0.43.2, lints the OpenAPI contract, checks fixture sync drift and
   runs the repository tool tests. `gate/repo` runs the docs check, PII scan and Conventional
   Commits check on pull-request base/head ranges (never the synthetic merge commit) and on push
-  ranges, with a skip path for an initial commit. `gate/server` and `gate/app` run
-  `make server-lint server-test` and `make app-analyze app-test` once `server/go.mod` and
-  `app/pubspec.yaml` exist and skip cleanly before then.
+  ranges, with a skip path for an initial commit.
+- `gate/server` has no skip path: it starts a PostgreSQL 19 service container (`postgres:19`,
+  healthy before tests), sets `TEILO_TEST_POSTGRES_IMAGE=postgres:19` and `POSTGRES_TEST_DSN`
+  for the service, reads Go from `.go-version` with module caching, installs the pinned tools
+  (`golangci-lint` v2.16.0, `govulncheck` v1.11.0, `gosec` v2.30.0, `go-licenses` v2.0.1,
+  `sqlc` v1.31.1, `oapi-codegen` v2.9.0, `vacuum` v0.43.2) and runs
+  `make server-drift server-lint server-test server-cover server-security server-licences server-build`.
+  Local equivalents use the installed pinned tool when present and otherwise fall back to the
+  same pinned version through `go run`; `tools/check_server_coverage.sh`,
+  `tools/check_server_licences.sh`, `tools/check_go_prints.py` and `tools/licence-allowlist.txt`
+  are covered by Python `unittest` tests (`make tool-test`). `gate/app` keeps its skip path until
+  `app/pubspec.yaml` arrives in Phase 3.
+- Server secrets and personal data stay out of logs/spans by construction (`obs.Attr` allowlist)
+  and the `gate/server` tests cover fixtures, PII redaction and no-op telemetry defaults.
 - `.github/rulesets/main.json` requires `gate/server`, `gate/app`, `gate/api` and `gate/repo` on
   `main` and blocks force pushes and branch deletion. Repository-level settings that ruleset JSON
   cannot express — squash merge only, linear history, and deleting the head branch on merge — are

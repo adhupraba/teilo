@@ -4,7 +4,8 @@ Phase plan from the approved [design spec](superpowers/specs/2026-12-19-teilo-de
 Sizes are indicative; detailed plans live in `docs/superpowers/plans/`.
 
 **Design source status:** Kern Glass, groups-first — written and approved by the owner
-(2026-12-19), so Phase 1 is complete and Phase 0 is in progress.
+(2026-12-19). Phases 0 and 1 are complete, Phase 2 (server core) is complete on
+`phase-2-server-core`, and Phase 3 (app foundation) is next.
 
 | Phase | Goal and scope |
 |---|---|
@@ -22,7 +23,7 @@ Open items needed before store release, not before design; tracked in the
 
 - Reverse-DNS app id — placeholder `app.teilo`.
 - Hosted API domain and default `API_BASE_URL`.
-- Repository URL / Go module path (placeholder `github.com/OWNER/teilo/server`).
+- Repository URL / Go module path — `github.com/adhupraba/teilo/server`.
 - Final fonts — already chosen in the design source: Archivo, Inter Tight and JetBrains Mono
   (bundled OFL files); confirm final binaries and third-party notices in Phase 3.
 

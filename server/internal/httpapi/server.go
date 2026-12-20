@@ -1,0 +1,263 @@
+// Package httpapi contains the generated OpenAPI contract server, the thin
+// middleware chain, request validation and problem+json error mapping.
+package httpapi
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"sync/atomic"
+	"time"
+
+	"github.com/adhupraba/teilo/server/internal/apperr"
+	"github.com/adhupraba/teilo/server/internal/auth"
+	"github.com/adhupraba/teilo/server/internal/config"
+	"github.com/adhupraba/teilo/server/internal/obs"
+	syncpkg "github.com/adhupraba/teilo/server/internal/sync"
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/routers"
+	"github.com/getkin/kin-openapi/routers/gorillamux"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.yaml.in/yaml/v3"
+)
+
+// CommitEvent identifies one committed change-log row for post-commit hooks.
+type CommitEvent struct {
+	Seq     int64
+	GroupID uuid.UUID
+}
+
+// Hooks are optional callbacks wired by later tasks. A nil callback is a safe
+// no-op, which keeps middleware tests and incremental wiring simple.
+type Hooks struct {
+	// PreAuthRateLimit runs before authentication on every request. It returns
+	// true to continue; false means the hook already wrote the rejection response.
+	PreAuthRateLimit func(w http.ResponseWriter, r *http.Request) bool
+	// PostAuthRateLimit runs after authentication with the resolved principal
+	// (zero value for public routes). It returns true to continue; false means
+	// the hook already wrote the rejection response.
+	PostAuthRateLimit func(w http.ResponseWriter, r *http.Request, principal auth.Principal) bool
+	// OnRequestWake is called after a request handler completes so a lazy
+	// listener/worker can re-arm.
+	OnRequestWake func(ctx context.Context)
+	// OnWatchOpen is called before an SSE watch stream starts so lazy
+	// listeners and the worker re-arm while the long-lived stream is open.
+	OnWatchOpen func(ctx context.Context)
+	// OnSweep is called after a request handler completes for opportunistic
+	// maintenance sweeps.
+	OnSweep func(ctx context.Context)
+	// OnCommit is called by mutation handlers after a transaction commits.
+	OnCommit func(ctx context.Context, events []CommitEvent)
+}
+
+// Dependencies are the collaborators injected into the HTTP server.
+type Dependencies struct {
+	Telemetry *obs.Telemetry
+	Verifier  auth.Verifier
+	Admin     *auth.AdminClient
+	Hooks     Hooks
+	Hub       *syncpkg.Hub
+}
+
+// Server implements the generated StrictServerInterface and owns the HTTP
+// middleware chain.
+type Server struct {
+	cfg         config.Config
+	pool        *pgxpool.Pool
+	deps        Dependencies
+	telemetry   *obs.Telemetry
+	router      routers.Router
+	swagger     *openapi3.T
+	docsHTML    string
+	openAPISpec []byte
+	draining    atomic.Bool
+}
+
+// SetDraining marks the server as shutting down so /readyz returns 503 while
+// in-flight requests drain.
+func (s *Server) SetDraining() {
+	if s != nil {
+		s.draining.Store(true)
+	}
+}
+
+// Draining reports whether graceful shutdown has started.
+func (s *Server) Draining() bool {
+	return s != nil && s.draining.Load()
+}
+
+// New constructs the HTTP API server. Telemetry defaults to a fresh local
+// logger/registry when nil, and all hooks are nil-safe.
+func New(cfg config.Config, pool *pgxpool.Pool, deps Dependencies) *Server {
+	telemetry := deps.Telemetry
+	if telemetry == nil {
+		telemetry = newDefaultTelemetry(cfg)
+	}
+	deps.Telemetry = telemetry
+
+	spec, err := GetSpec()
+	if err != nil {
+		panic("httpapi: embedded OpenAPI spec failed to load")
+	}
+	router, err := gorillamux.NewRouter(spec)
+	if err != nil {
+		panic("httpapi: embedded OpenAPI spec failed to build router")
+	}
+	specJSON, err := GetSpecJSON()
+	if err != nil {
+		panic("httpapi: embedded OpenAPI spec failed to decode")
+	}
+	yamlBytes := specJSON
+	var doc any
+	if err := yaml.Unmarshal(specJSON, &doc); err == nil {
+		if out, err := yaml.Marshal(doc); err == nil {
+			yamlBytes = out
+		}
+	}
+	return &Server{
+		cfg:         cfg,
+		pool:        pool,
+		deps:        deps,
+		telemetry:   telemetry,
+		router:      router,
+		swagger:     spec,
+		docsHTML:    buildDocsHTML(spec),
+		openAPISpec: yamlBytes,
+	}
+}
+
+func newDefaultTelemetry(cfg config.Config) *obs.Telemetry {
+	telemetryCfg := cfg
+	if telemetryCfg.LogLevel == "" {
+		telemetryCfg.LogLevel = "info"
+	}
+	if telemetryCfg.LogFormat == "" {
+		telemetryCfg.LogFormat = "json"
+	}
+	tel, err := obs.New(telemetryCfg, "0.1.0")
+	if err == nil && tel != nil {
+		return tel
+	}
+	telemetryCfg.LogLevel = "info"
+	telemetryCfg.LogFormat = "json"
+	tel, err = obs.New(telemetryCfg, "0.1.0")
+	if err == nil && tel != nil {
+		return tel
+	}
+	registry := prometheus.NewRegistry()
+	metrics, _ := obs.NewMetrics(registry)
+	return &obs.Telemetry{
+		Logger:   slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		Registry: registry,
+		Metrics:  metrics,
+		Attr:     obs.Attr,
+		Shutdown: func(context.Context) error { return nil },
+	}
+}
+
+// GetHealthz implements GET /healthz.
+func (s *Server) GetHealthz(ctx context.Context, request GetHealthzRequestObject) (GetHealthzResponseObject, error) {
+	return GetHealthz200JSONResponse(HealthStatus{Status: Ok}), nil
+}
+
+// GetReadyz implements GET /readyz.
+func (s *Server) GetReadyz(ctx context.Context, request GetReadyzRequestObject) (GetReadyzResponseObject, error) {
+	if s.draining.Load() || s.pool == nil {
+		return readyzUnavailable(), nil
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := s.pool.Ping(pingCtx); err != nil {
+		return readyzUnavailable(), nil
+	}
+	return GetReadyz200JSONResponse(ReadyStatus{Status: Ready}), nil
+}
+
+func readyzUnavailable() GetReadyzResponseObject {
+	return GetReadyz503ApplicationProblemPlusJSONResponse{
+		ServiceUnavailableApplicationProblemPlusJSONResponse: ServiceUnavailableApplicationProblemPlusJSONResponse(
+			ProblemFromError(apperr.ServiceUnavailable()),
+		),
+	}
+}
+
+type metricsResponse struct {
+	handler http.Handler
+}
+
+func (r metricsResponse) VisitGetMetricsResponse(w http.ResponseWriter) error {
+	req, err := http.NewRequest(http.MethodGet, "/metrics", nil)
+	if err != nil {
+		return err
+	}
+	r.handler.ServeHTTP(w, req)
+	return nil
+}
+
+// GetMetrics implements GET /metrics.
+func (s *Server) GetMetrics(ctx context.Context, request GetMetricsRequestObject) (GetMetricsResponseObject, error) {
+	if s.telemetry == nil || s.telemetry.Registry == nil {
+		return nil, apperr.Internal()
+	}
+	return metricsResponse{handler: promhttp.HandlerFor(s.telemetry.Registry, promhttp.HandlerOpts{})}, nil
+}
+
+// GetConfig implements GET /v1/config.
+func (s *Server) GetConfig(ctx context.Context, request GetConfigRequestObject) (GetConfigResponseObject, error) {
+	cfg := Config{
+		ApiVersion: ConfigApiVersion("v1"),
+		Auth: AuthConfig{
+			Provider:       AuthConfigProvider("supabase"),
+			Url:            s.cfg.SupabaseURL,
+			PublishableKey: s.cfg.SupabasePublishableKey,
+		},
+		Limits: Limits{
+			MaxGroupMembers:         LimitsMaxGroupMembers(64),
+			MaxNameLength:           LimitsMaxNameLength(80),
+			MaxDescriptionLength:    LimitsMaxDescriptionLength(200),
+			MaxNotesLength:          LimitsMaxNotesLength(2000),
+			MaxCommentLength:        LimitsMaxCommentLength(2000),
+			MaxSettlementNoteLength: LimitsMaxSettlementNoteLength(200),
+			MaxExpenseAmountMinor:   LimitsMaxExpenseAmountMinor(999999999999),
+			InviteDefaultExpiryDays: LimitsInviteDefaultExpiryDays(7),
+			InviteMaxUses:           LimitsInviteMaxUses(10),
+		},
+	}
+	return GetConfig200JSONResponse(cfg), nil
+}
+
+type openAPISpecResponse struct {
+	body []byte
+}
+
+func (r openAPISpecResponse) VisitGetOpenAPISpecResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, err := w.Write(r.body)
+	return err
+}
+
+// GetOpenAPISpec implements GET /api/openapi.yaml.
+func (s *Server) GetOpenAPISpec(ctx context.Context, request GetOpenAPISpecRequestObject) (GetOpenAPISpecResponseObject, error) {
+	return openAPISpecResponse{body: s.openAPISpec}, nil
+}
+
+type docsResponse struct {
+	body string
+}
+
+func (r docsResponse) VisitGetDocsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, err := io.WriteString(w, r.body)
+	return err
+}
+
+// GetDocs implements GET /docs.
+func (s *Server) GetDocs(ctx context.Context, request GetDocsRequestObject) (GetDocsResponseObject, error) {
+	return docsResponse{body: s.docsHTML}, nil
+}

@@ -73,20 +73,42 @@ jobs:
   server:
     name: gate/server
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: teilo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d teilo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEILO_TEST_POSTGRES_IMAGE: postgres:19
+      POSTGRES_TEST_DSN: postgres://postgres:postgres@127.0.0.1:5432/teilo_test?sslmode=disable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: .go-version
-          cache: false
-      - name: Lint and test server
+          cache: true
+          cache-dependency-path: server/go.sum
+      - name: Install pinned server tools
         run: |
-          if [ -f server/go.mod ]; then
-            make server-lint server-test
-          else
-            echo "server not yet added"
-          fi
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          go install github.com/google/go-licenses/v2@v2.0.1
+          go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+          go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+          go install github.com/daveshanley/vacuum@v0.43.2
+      - name: Run server gates
+        run: make server-drift server-lint server-test server-cover server-security server-licences server-build
 
   app:
     name: gate/app
