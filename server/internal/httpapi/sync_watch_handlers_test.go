@@ -293,6 +293,62 @@ func TestWatchSyncStreamsCursorAfterCommitAndSkipsReplay(t *testing.T) {
 	}
 }
 
+func TestWatchSyncRearmsBeforeStreamingAndWhileOpen(t *testing.T) {
+	pool := testdb.NewPool(t)
+	rearmed := make(chan struct{}, 1)
+	var rearmCalls, wakeCalls atomic.Int64
+	api, _ := newWatchTestAPI(t, pool, Hooks{
+		OnWatchOpen: func(context.Context) {
+			rearmCalls.Add(1)
+			select {
+			case rearmed <- struct{}{}:
+			default:
+			}
+		},
+		OnRequestWake: func(context.Context) { wakeCalls.Add(1) },
+	})
+	handler := api.srv.Handler()
+	createSelfProfile(t, handler)
+	alice := uuid.MustParse(testUUIDv7)
+	groupID := idgen.NewUUIDv7()
+	insertHTTPGroup(t, pool, groupID, alice, "Rearm Watch Group", false)
+	insertHTTPMembership(t, pool, groupID, alice, "owner", false)
+	wakeCalls.Store(0)
+	rearmCalls.Store(0)
+
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	stream := openWatchSSE(t, srv.URL+"/v1/sync/watch", authHeaders(""))
+	defer stream.close()
+
+	select {
+	case <-rearmed:
+	case <-time.After(time.Second):
+		t.Fatal("watch stream opened without invoking OnWatchOpen re-arm hook")
+	}
+	if got := rearmCalls.Load(); got != 1 {
+		t.Fatalf("OnWatchOpen calls = %d, want 1", got)
+	}
+	if got := wakeCalls.Load(); got != 0 {
+		t.Fatalf("OnRequestWake calls while stream open = %d, want 0 (post-handler hook must wait for close)", got)
+	}
+	stream.expectInitial(t)
+
+	// The stream remains usable after the pre-open re-arm.
+	key := idgen.NewUUIDv7().String()
+	status, body := watchHTTPRequest(t, srv.Client(), http.MethodPatch, srv.URL+"/v1/me",
+		profileUpdateBody(t, "Alice Reamed", 1, "en", allTruePrefs(), 1), jsonHeaders(key))
+	if status != http.StatusOK {
+		t.Fatalf("PATCH /v1/me status = %d, want 200; body=%s", status, body)
+	}
+	if seq := stream.nextCursorSeq(t, 5*time.Second); seq <= 0 {
+		t.Fatalf("watch cursor seq = %d, want positive", seq)
+	}
+	if got := rearmCalls.Load(); got != 1 {
+		t.Fatalf("OnWatchOpen calls after events = %d, want 1", got)
+	}
+}
+
 func TestWatchSyncHeartbeats(t *testing.T) {
 	pool := testdb.NewPool(t)
 	api, hub := newWatchTestAPI(t, pool, Hooks{})

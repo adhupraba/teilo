@@ -14,12 +14,14 @@ Python 3 standard library for repository tools.
 
 - **Python tools:** run repository tests and checks with `python3 -m unittest discover -s tools/tests`
   and the scripts under `tools/`. No third-party Python packages are required.
-- **Go server (added in Phase 2):** install Go 1.27.5, then run `make server-test` and
-  `make server-lint` once `server/` exists.
+- **Go server:** install Go 1.27.5 from `.go-version`, then run
+  `make server-drift server-lint server-test server-cover server-security server-licences server-build`
+  (individual targets are available from `make help`).
 - **Flutter app (added in Phase 3):** install FVM and Flutter 3.50.3 from `.fvmrc`, then run
   `make app-analyze` and `make app-test` once `app/` exists.
-- **All checks:** `make check` is the canonical local entry point. Some Make targets fail with a
-  clear message while the server, app or e2e suites have not yet been added.
+- **All checks:** `make check` is the canonical local entry point for repository checks; run the
+  `make server-*` targets above for the Go server gate. Placeholder `make app-*` and `make e2e`
+  targets fail with a clear message until the Flutter app and e2e suites have been added.
 
 Do not commit secrets, `.env` files, credentials or personal data. Only placeholder `.env.example`
 files may be committed.
@@ -55,7 +57,7 @@ The four required status checks are:
 
 | Gate | Scope |
 |---|---|
-| `gate/server` | Go format, lint and tests |
+| `gate/server` | Server drift (sqlc/oapi-codegen/OpenAPI lint), Go format/vet/lint, race tests, coverage, security/licences and build (see [testing strategy](docs/testing/strategy.md)) |
 | `gate/app` | Flutter analyze and tests |
 | `gate/api` | OpenAPI contract lint, fixture drift and tool tests |
 | `gate/repo` | Docs check, PII scan and commit message check |

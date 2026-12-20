@@ -200,17 +200,21 @@ func newApp(cfg config.Config, version string, opts serveOptions) (*App, error) 
 	}
 
 	rateHooks := NewRateLimitHooks(cfg, app.limiter, tel)
+	rearmBackground := func(ctx context.Context) {
+		app.changesListener.Ensure(ctx)
+		if app.worker != nil {
+			app.worker.WakeFromRequest(ctx)
+		}
+	}
 	hooks := Hooks{
 		PreAuthRateLimit:  rateHooks.PreAuthRateLimit,
 		PostAuthRateLimit: rateHooks.PostAuthRateLimit,
 		OnRequestWake: func(ctx context.Context) {
-			app.changesListener.Ensure(ctx)
-			if app.worker != nil {
-				app.worker.WakeFromRequest(ctx)
-			}
+			rearmBackground(ctx)
 			app.observePoolMetrics()
 			app.maybeUpdateChangeLogLag(ctx)
 		},
+		OnWatchOpen: rearmBackground,
 		OnSweep: func(ctx context.Context) {
 			if err := app.sweeper.OnRequest(ctx, store.New(pool)); err != nil {
 				if tel.Logger != nil {

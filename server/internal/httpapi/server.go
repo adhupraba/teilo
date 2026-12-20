@@ -44,6 +44,9 @@ type Hooks struct {
 	// OnRequestWake is called after a request handler completes so a lazy
 	// listener/worker can re-arm.
 	OnRequestWake func(ctx context.Context)
+	// OnWatchOpen is called before an SSE watch stream starts so lazy
+	// listeners and the worker re-arm while the long-lived stream is open.
+	OnWatchOpen func(ctx context.Context)
 	// OnSweep is called after a request handler completes for opportunistic
 	// maintenance sweeps.
 	OnSweep func(ctx context.Context)

@@ -22,8 +22,9 @@ DELETE FROM devices WHERE user_id = sqlc.arg(user_id);
 -- name: DeleteDeviceByID :exec
 DELETE FROM devices WHERE id = sqlc.arg(id);
 
--- AcquireDevicePushTokenLock serializes reassignment/upsert of a push token so
--- concurrent installations claiming the same token cannot race the unique
--- devices.push_token constraint. Uses the two-int4 advisory lock namespace.
--- name: AcquireDevicePushTokenLock :exec
-SELECT pg_advisory_xact_lock(1718518884, hashtext(sqlc.arg(push_token)::text));
+-- AcquireDeviceReassignLock serializes device reassignment/upsert mutations
+-- in one transaction-scoped advisory lock namespace so same-token claims and
+-- cross-device token swaps cannot race unique constraints or lock device rows
+-- in opposite order.
+-- name: AcquireDeviceReassignLock :exec
+SELECT pg_advisory_xact_lock(1718518884, 0);

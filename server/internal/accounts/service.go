@@ -380,10 +380,12 @@ func UpdateProfile(ctx context.Context, q *store.Queries, userID uuid.UUID, in U
 	return profile, nil
 }
 
-// DeleteAccount anonymises the profile, removes the user's devices, fans out
-// profile changes to active groups, queues the delayed identity deletion job
-// and wakes the jobs worker, all inside the caller's transaction. Membership
-// and ledger history rows are retained.
+// DeleteAccount purges non-delete idempotency responses, anonymises the
+// profile, removes the user's devices, fans out profile changes to active
+// groups, queues the delayed identity deletion job and wakes the jobs worker,
+// all inside the caller's transaction. The idempotency-row purge runs before
+// profile/device locks to preserve the idempotency-row -> domain-row lock order
+// used by every mutation. Membership and ledger history rows are retained.
 func DeleteAccount(ctx context.Context, q *store.Queries, userID uuid.UUID) (Profile, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -393,6 +395,9 @@ func DeleteAccount(ctx context.Context, q *store.Queries, userID uuid.UUID) (Pro
 	}
 	if userID == uuid.Nil {
 		return Profile{}, apperr.Validation("A user id is required.", apperr.FieldError{Field: "user_id", Message: "required"})
+	}
+	if err := q.DeleteSensitiveIdempotencyKeysForUser(ctx, userID); err != nil {
+		return Profile{}, fmt.Errorf("accounts: delete idempotency responses: %w", err)
 	}
 	row, err := q.AnonymiseProfile(ctx, userID)
 	if err != nil {
@@ -414,9 +419,6 @@ func DeleteAccount(ctx context.Context, q *store.Queries, userID uuid.UUID) (Pro
 	}
 	if err := q.DeleteDevicesForUser(ctx, userID); err != nil {
 		return Profile{}, fmt.Errorf("accounts: delete devices: %w", err)
-	}
-	if err := q.DeleteSensitiveIdempotencyKeysForUser(ctx, userID); err != nil {
-		return Profile{}, fmt.Errorf("accounts: delete idempotency responses: %w", err)
 	}
 	if err := appendProfileFanout(ctx, q, userID, profile.Version); err != nil {
 		return Profile{}, err
@@ -481,8 +483,8 @@ func PutDevice(ctx context.Context, q *store.Queries, userID, deviceID uuid.UUID
 	if len(fields) > 0 {
 		return Device{}, apperr.Validation("The device registration is invalid.", fields...)
 	}
-	if err := q.AcquireDevicePushTokenLock(ctx, pushToken); err != nil {
-		return Device{}, fmt.Errorf("accounts: lock push token: %w", err)
+	if err := q.AcquireDeviceReassignLock(ctx); err != nil {
+		return Device{}, fmt.Errorf("accounts: lock device reassignment: %w", err)
 	}
 	if err := q.DeleteDeviceByPushToken(ctx, store.DeleteDeviceByPushTokenParams{
 		PushToken: pushToken,

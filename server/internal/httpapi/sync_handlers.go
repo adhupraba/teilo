@@ -348,6 +348,11 @@ func (s *Server) WatchSync(ctx context.Context, request WatchSyncRequestObject) 
 	if s.deps.Hub == nil {
 		return nil, apperr.Internal()
 	}
+	// Long-lived SSE streams block until disconnect, so the post-handler wake
+	// hook cannot re-arm lazy listeners while the stream is open. Re-arm first.
+	if s.deps.Hooks.OnWatchOpen != nil {
+		s.deps.Hooks.OnWatchOpen(ctx)
+	}
 	s.deps.Hub.ServeHTTP(w, r.WithContext(ctx), userID)
 	return nil, nil
 }

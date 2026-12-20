@@ -12,6 +12,7 @@ import (
 
 	"github.com/adhupraba/teilo/server/internal/apperr"
 	"github.com/adhupraba/teilo/server/internal/auth"
+	"github.com/adhupraba/teilo/server/internal/idempotency"
 	"github.com/adhupraba/teilo/server/internal/idgen"
 	"github.com/adhupraba/teilo/server/internal/store"
 	syncpkg "github.com/adhupraba/teilo/server/internal/sync"
@@ -641,6 +642,89 @@ func TestDeleteAccountAnonymisesFansOutAndSchedulesJob(t *testing.T) {
 	}
 }
 
+func TestDeleteAccountConcurrentWithExpiredKeyProfileUpdateNoDeadlock(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	userID := idgen.NewUUIDv7()
+	_, err := EnsureProfile(ctx, store.New(pool), auth.Claims{UserID: userID, Email: "alice@example.com", DisplayName: "Alice", Locale: "en"})
+	requireNoError(t, err, "EnsureProfile")
+
+	expiredKey := idgen.NewUUIDv7().String()
+	_, err = pool.Exec(ctx, `
+		INSERT INTO idempotency_keys (user_id, key, method, path, status, body, expires_at)
+		VALUES ($1, $2, 'PATCH', '/v1/me', 200, '{"display_name":"Old"}'::jsonb, now() - interval '1 hour')`,
+		userID, expiredKey)
+	requireNoError(t, err, "seed expired idempotency row")
+
+	// Mutation A: expired-key PATCH /v1/me acquires its idempotency row first
+	// and has not yet locked the profile row.
+	txA, err := pool.Begin(ctx)
+	requireNoError(t, err, "begin patch tx")
+	defer func() { _ = txA.Rollback(context.Background()) }()
+	qA := store.New(txA)
+	stored, err := idempotency.Begin(ctx, qA, idempotency.BeginParams{
+		UserID: userID, Key: expiredKey, Method: "PATCH", RouteTemplate: "/v1/me",
+	})
+	requireNoError(t, err, "idempotency.Begin")
+	if stored != nil {
+		t.Fatalf("expired idempotency key replayed stored response: %+v", stored)
+	}
+	var pidA int
+	requireNoError(t, txA.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pidA), "read patch tx pid")
+
+	// Mutation B: DELETE /v1/me starts concurrently.
+	errBCh := make(chan error, 1)
+	go func() {
+		errBCh <- store.WithTx(ctx, pool, func(tx pgx.Tx, q *store.Queries) error {
+			_, err := DeleteAccount(ctx, q, userID)
+			return err
+		})
+	}()
+	waitForBackendBlockedBy(t, pool, pidA)
+
+	// Mutation A now tries to lock the profile row.
+	_, updateErr := UpdateProfile(ctx, qA, userID, UpdateInput{
+		DisplayName: "Alice Updated", AvatarColor: 1, Locale: "en",
+		NotificationPrefs: defaultNotificationPrefs(), BaseVersion: 1,
+	})
+	var finishErr error
+	if updateErr == nil {
+		_, finishErr = idempotency.Finish(ctx, qA, idempotency.FinishParams{
+			UserID: userID, Key: expiredKey, Status: 200, Body: []byte(`{"display_name":"Alice Updated"}`),
+		})
+		if finishErr == nil {
+			finishErr = txA.Commit(ctx)
+		} else {
+			_ = txA.Rollback(context.Background())
+		}
+	} else {
+		_ = txA.Rollback(context.Background())
+	}
+
+	var errB error
+	select {
+	case errB = <-errBCh:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for concurrent DeleteAccount")
+	}
+	if updateErr != nil {
+		t.Fatalf("concurrent expired-key profile update error = %v", updateErr)
+	}
+	if finishErr != nil {
+		t.Fatalf("concurrent expired-key finish/commit error = %v", finishErr)
+	}
+	if errB != nil {
+		t.Fatalf("concurrent DeleteAccount error = %v", errB)
+	}
+
+	var displayName string
+	var deletedAt bool
+	requireNoError(t, pool.QueryRow(ctx, `SELECT display_name, deleted_at IS NOT NULL FROM profiles WHERE id = $1`, userID).Scan(&displayName, &deletedAt), "query final profile")
+	if displayName != "Deleted user" || !deletedAt {
+		t.Fatalf("final profile = (%q, deleted=%v), want anonymised deleted profile", displayName, deletedAt)
+	}
+}
+
 func TestDeleteAccountKeepsEarliestJobAndResetsAttempts(t *testing.T) {
 	pool := testdb.NewPool(t)
 	ctx := context.Background()
@@ -823,6 +907,97 @@ func TestPutDeviceConcurrentSamePushTokenSucceedsAndLeavesOneOwner(t *testing.T)
 	requireNoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM devices WHERE push_token = $1`, token).Scan(&totalDevices), "count exact token")
 	if totalDevices != 1 {
 		t.Fatalf("devices owning token = %d, want 1", totalDevices)
+	}
+}
+
+func TestPutDeviceConcurrentCrossTokenSwapNoDeadlock(t *testing.T) {
+	pool := testdb.NewPool(t)
+	ctx := context.Background()
+	alice := idgen.NewUUIDv7()
+	insertProfileFixture(t, pool, alice, "alice@example.com", "Alice")
+	const token1 = "swap-token-1"
+	const token2 = "swap-token-2"
+	device1, device2 := idgen.NewUUIDv7(), idgen.NewUUIDv7()
+	// device1 initially owns token2; device2 initially owns token1.
+	_, err := pool.Exec(ctx, `INSERT INTO devices (id, user_id, platform, push_token) VALUES ($1, $2, 'ios', $3)`, device1, alice, token2)
+	requireNoError(t, err, "insert device1")
+	_, err = pool.Exec(ctx, `INSERT INTO devices (id, user_id, platform, push_token) VALUES ($1, $2, 'ios', $3)`, device2, alice, token1)
+	requireNoError(t, err, "insert device2")
+
+	txA, err := pool.Begin(ctx)
+	requireNoError(t, err, "begin tx A")
+	defer func() { _ = txA.Rollback(context.Background()) }()
+	var pidA int
+	requireNoError(t, txA.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pidA), "read tx A pid")
+
+	paused := make(chan struct{})
+	release := make(chan struct{})
+	var pauseOnce, releaseOnce sync.Once
+	releaseFn := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseFn()
+	ctxA := withDeviceReassignPauseHook(ctx, func(context.Context) {
+		pauseOnce.Do(func() {
+			close(paused)
+			<-release
+		})
+	})
+
+	errA := make(chan error, 1)
+	go func() {
+		_, putErr := PutDevice(ctxA, store.New(txA), alice, device1, "ios", token1)
+		if putErr == nil {
+			putErr = txA.Commit(ctx)
+		} else {
+			_ = txA.Rollback(context.Background())
+		}
+		errA <- putErr
+	}()
+	select {
+	case <-paused:
+	case <-time.After(5 * time.Second):
+		t.Fatal("tx A did not reach token reassign pause")
+	}
+
+	errB := make(chan error, 1)
+	go func() {
+		errB <- store.WithTx(ctx, pool, func(tx pgx.Tx, q *store.Queries) error {
+			_, putErr := PutDevice(ctx, q, alice, device2, "ios", token2)
+			return putErr
+		})
+	}()
+	waitForBackendBlockedBy(t, pool, pidA)
+
+	releaseFn()
+	var gotA, gotB error
+	select {
+	case gotA = <-errA:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for tx A")
+	}
+	select {
+	case gotB = <-errB:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for tx B")
+	}
+	if gotA != nil {
+		t.Fatalf("PutDevice tx A error = %v", gotA)
+	}
+	if gotB != nil {
+		t.Fatalf("PutDevice tx B error = %v", gotB)
+	}
+
+	var token1Owners, token2Owners int
+	requireNoError(t, pool.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE push_token = $1 AND id = $2),
+		       count(*) FILTER (WHERE push_token = $3 AND id = $4)
+		FROM devices`, token1, device1, token2, device2).Scan(&token1Owners, &token2Owners), "check swapped owners")
+	if token1Owners != 1 || token2Owners != 1 {
+		t.Fatalf("swapped device owners = token1/device1:%d token2/device2:%d, want 1/1", token1Owners, token2Owners)
+	}
+	var totalForTokens int
+	requireNoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM devices WHERE push_token IN ($1, $2)`, token1, token2).Scan(&totalForTokens), "count token rows")
+	if totalForTokens != 2 {
+		t.Fatalf("device rows for swapped tokens = %d, want exactly 2", totalForTokens)
 	}
 }
 
