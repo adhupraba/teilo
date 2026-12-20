@@ -171,6 +171,122 @@ void main() {
       expect(payload.containsKey('base_version'), isFalse);
     });
 
+    test('update onto create falls back when payload is malformed JSON', () {
+      for (final malformed in <({String? create, String? update})>[
+        (create: '{not-json', update: '{"description":"second"}'),
+        (create: '{"id":"e1"}', update: '{not-json'),
+      ]) {
+        final existing = entry(
+          op: OutboxOp.create,
+          payload: malformed.create,
+          baseVersion: null,
+          opId: 'op-old',
+          localSeq: 1,
+        );
+        final action = coalesceOutbox(
+          existing: existing,
+          incoming: OutboxMutation(
+            scopeKey: 'expense:g1:e1',
+            entityType: 'expense',
+            entityId: 'e1',
+            groupId: 'g1',
+            op: OutboxOp.update,
+            payload: malformed.update,
+            baseVersion: 7,
+          ),
+          localSeq: 2,
+          freshOpId: 'op-new',
+        );
+
+        expect(action.kind, OutboxCoalesceKind.update);
+        final row = action.entry!;
+        expect(row.op, OutboxOp.create);
+        expect(row.baseVersion, isNull);
+        expect(row.payload, malformed.update);
+      }
+    });
+
+    test('update onto create falls back when payload is not a JSON object', () {
+      for (final nonMap in <({String? create, String? update})>[
+        (create: '[]', update: '{"description":"second"}'),
+        (create: '{"id":"e1"}', update: '[]'),
+      ]) {
+        final existing = entry(
+          op: OutboxOp.create,
+          payload: nonMap.create,
+          baseVersion: null,
+          opId: 'op-old',
+          localSeq: 1,
+        );
+        final action = coalesceOutbox(
+          existing: existing,
+          incoming: OutboxMutation(
+            scopeKey: 'expense:g1:e1',
+            entityType: 'expense',
+            entityId: 'e1',
+            groupId: 'g1',
+            op: OutboxOp.update,
+            payload: nonMap.update,
+            baseVersion: 7,
+          ),
+          localSeq: 2,
+          freshOpId: 'op-new',
+        );
+
+        final row = action.entry!;
+        expect(row.op, OutboxOp.create);
+        expect(row.baseVersion, isNull);
+        expect(row.payload, nonMap.update);
+      }
+    });
+
+    test('update onto create falls back when either payload is null', () {
+      final nullCreate = entry(
+        op: OutboxOp.create,
+        payload: null,
+        baseVersion: null,
+        opId: 'op-old',
+        localSeq: 1,
+      );
+      final fromNullCreate = coalesceOutbox(
+        existing: nullCreate,
+        incoming: const OutboxMutation(
+          scopeKey: 'expense:g1:e1',
+          entityType: 'expense',
+          entityId: 'e1',
+          groupId: 'g1',
+          op: OutboxOp.update,
+          payload: '{"description":"second"}',
+          baseVersion: 7,
+        ),
+        localSeq: 2,
+        freshOpId: 'op-new',
+      );
+      expect(fromNullCreate.entry!.payload, '{"description":"second"}');
+
+      final validCreate = entry(
+        op: OutboxOp.create,
+        payload: '{"id":"e1"}',
+        baseVersion: null,
+        opId: 'op-old',
+        localSeq: 1,
+      );
+      final fromNullUpdate = coalesceOutbox(
+        existing: validCreate,
+        incoming: const OutboxMutation(
+          scopeKey: 'expense:g1:e1',
+          entityType: 'expense',
+          entityId: 'e1',
+          groupId: 'g1',
+          op: OutboxOp.update,
+          baseVersion: 7,
+        ),
+        localSeq: 2,
+        freshOpId: 'op-new',
+      );
+      expect(fromNullUpdate.entry!.payload, isNull);
+    });
+
     test('acknowledged create keeps server baseVersion on newer edit', () {
       final existing = entry(
         op: OutboxOp.create,
