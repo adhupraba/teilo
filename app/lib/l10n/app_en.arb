@@ -7,5 +7,33 @@
   "bootOpening": "Opening ledger",
   "@bootOpening": {
     "description": "Progress label on the boot screen while local data opens."
+  },
+  "done": "Done",
+  "@done": {
+    "description": "Generic confirm/dismiss label for sheets and keypads."
+  },
+  "ok": "OK",
+  "@ok": {
+    "description": "Generic acknowledgement button on a notice toast."
+  },
+  "dismiss": "Dismiss",
+  "@dismiss": {
+    "description": "Semantic label for the scrim button that dismisses a modal sheet."
+  },
+  "clearSearch": "Clear search",
+  "@clearSearch": {
+    "description": "Semantic label for the clear button inside a search bar."
+  },
+  "keypadCentsHint": "Typed in cents · always exact",
+  "@keypadCentsHint": {
+    "description": "Amount keypad header hint for currencies with minor units."
+  },
+  "keypadWholeHint": "Typed in yen · no decimals",
+  "@keypadWholeHint": {
+    "description": "Amount keypad header hint for zero-decimal currencies."
+  },
+  "keypadDelete": "Delete",
+  "@keypadDelete": {
+    "description": "Semantic label for the amount keypad delete key."
   }
 }

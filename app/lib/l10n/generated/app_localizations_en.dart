@@ -14,4 +14,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bootOpening => 'Opening ledger';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String get dismiss => 'Dismiss';
+
+  @override
+  String get clearSearch => 'Clear search';
+
+  @override
+  String get keypadCentsHint => 'Typed in cents · always exact';
+
+  @override
+  String get keypadWholeHint => 'Typed in yen · no decimals';
+
+  @override
+  String get keypadDelete => 'Delete';
 }

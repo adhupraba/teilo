@@ -102,6 +102,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Opening ledger'**
   String get bootOpening;
+
+  /// Generic confirm/dismiss label for sheets and keypads.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// Generic acknowledgement button on a notice toast.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
+  /// Semantic label for the scrim button that dismisses a modal sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get dismiss;
+
+  /// Semantic label for the clear button inside a search bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearch;
+
+  /// Amount keypad header hint for currencies with minor units.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed in cents · always exact'**
+  String get keypadCentsHint;
+
+  /// Amount keypad header hint for zero-decimal currencies.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed in yen · no decimals'**
+  String get keypadWholeHint;
+
+  /// Semantic label for the amount keypad delete key.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get keypadDelete;
 }
 
 class _AppLocalizationsDelegate
