@@ -56,6 +56,26 @@ String expenseCategoryLabel(AppLocalizations l10n, String category) {
   };
 }
 
+/// Shared Hero tag for the amount flying between an expense row and detail.
+String expenseAmountHeroTag(String expenseId) => 'expense-amount-$expenseId';
+
+/// Shared amount Hero shuttle keeping tabular digits and scaling down cleanly.
+Widget expenseAmountFlightShuttleBuilder(
+  BuildContext flightContext,
+  Animation<double> animation,
+  HeroFlightDirection flightDirection,
+  BuildContext fromHeroContext,
+  BuildContext toHeroContext,
+) {
+  final hero = flightDirection == HeroFlightDirection.push
+      ? toHeroContext.widget as Hero
+      : fromHeroContext.widget as Hero;
+  return Material(
+    type: MaterialType.transparency,
+    child: FittedBox(fit: BoxFit.scaleDown, child: hero.child),
+  );
+}
+
 /// One expense row in the Group detail Expenses tab.
 class ExpenseRow extends StatelessWidget {
   /// Creates an expense row for [row].
@@ -207,7 +227,18 @@ class ExpenseRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(amount, maxLines: 1, style: TeiloTypography.rowAmount),
+                  Hero(
+                    tag: expenseAmountHeroTag(row.expense.id),
+                    flightShuttleBuilder: expenseAmountFlightShuttleBuilder,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Text(
+                        amount,
+                        maxLines: 1,
+                        style: TeiloTypography.rowAmount,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: TeiloSpacing.x1),
                   Text(
                     effectText,

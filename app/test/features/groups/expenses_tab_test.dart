@@ -9,7 +9,7 @@ import 'package:teilo/core/money/currency.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/expenses/data/expenses_repository.dart';
-import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
+import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart';
 import 'package:teilo/features/groups/data/group_detail_repository.dart';
 import 'package:teilo/features/groups/presentation/share_invite_sheet.dart';
 
@@ -554,7 +554,7 @@ void main() {
       await tester.tap(find.text('Dinner at Time Out Market'));
       await tester.pumpAndSettle();
       expect(harness.path, '/groups/g-eur/expenses/e-dinner');
-      expect(find.byType(ExpenseDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(ExpenseDetailScreen), findsOneWidget);
     });
 
     testWidgets('left group shows rows read-only without FAB', (tester) async {

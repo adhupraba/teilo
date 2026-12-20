@@ -242,7 +242,7 @@ class Component extends DCLogic {
       gid: g0.id, gtab: CFG.gtab, sel: 'e1', q: '', fq: '',
       groups: groups, sync: 'idle', mini: false, navHidden: false,
       add: CFG.add ? 'open' : 'off', draft: CFG.add ? this.newDraft(g0, '3600', 'Sunset drinks at Park Bar', 'food') : null,
-      pad: false, saved: false, settle: null, all: null, banner: 'off', comment: '', flashId: null,
+      pad: false, saved: false, settle: null, all: null, banner: 'off', comment: '', editComment: null, editCommentText: '', flashId: null,
       ng: CFG.ng ? 'open' : 'off', ngd: CFG.ng ? { name: 'Porto Spring', cur: 'EUR', tone: 'acid', simplify: true, icon: '' } : null,
       inviteSheet: null, syncSheet: false, signoutSheet: false, confirm: null, addMember: null,
       custom: null, editPay: null, notice: null, fresh: false, serverFromAccount: false,
@@ -719,6 +719,25 @@ class Component extends DCLogic {
     const sel = this.state.sel;
     this.updGroup(this.state.gid, (g) => Object.assign({}, g, { expenses: g.expenses.map((e) => (e.id === sel ? Object.assign({}, e, { comments: e.comments.concat([{ who: 'a', text: text, when: 'Just now' }]) }) : e)) }));
     this.setState({ comment: '' });
+  }
+  startEditComment(ci) {
+    const g = this.grp0(this.state);
+    const ex = g.expenses.find((e) => e.id === this.state.sel);
+    if (!ex || !ex.comments[ci]) return;
+    this.setState({ editComment: { idx: ci }, editCommentText: ex.comments[ci].text });
+  }
+  cancelEditComment() { this.setState({ editComment: null, editCommentText: '' }); }
+  saveComment(ci) {
+    const text = (this.state.editCommentText || '').trim();
+    if (!text) return;
+    const sel = this.state.sel;
+    this.updGroup(this.state.gid, (g) => Object.assign({}, g, { expenses: g.expenses.map((e) => (e.id === sel ? Object.assign({}, e, { comments: e.comments.map((c, i) => (i === ci ? Object.assign({}, c, { text: text, when: 'Just now' }) : c)) }) : e)) }));
+    this.setState({ editComment: null, editCommentText: '' });
+  }
+  deleteComment(ci) {
+    const sel = this.state.sel;
+    this.updGroup(this.state.gid, (g) => Object.assign({}, g, { expenses: g.expenses.map((e) => (e.id === sel ? Object.assign({}, e, { comments: e.comments.filter((c, i) => i !== ci) }) : e)) }));
+    this.setState({ editComment: null, editCommentText: '' });
   }
   openBanner() {
     this.setState({ banner: 'out' });
@@ -1453,9 +1472,16 @@ class Component extends DCLogic {
       exSync: ex && ex.pending ? 'Saved · syncing' : (g.left ? 'Read-only' : 'Synced'),
       exMode: modeName, exCount: exIds.length + (exIds.length === 1 ? ' participant' : ' participants'),
       exSegs: ex ? exIds.map((i) => ({ tone: P[i].tone, w: (exS[i] / ex.total * 100).toFixed(2) })) : [],
-      exRows: ex ? exIds.map((i) => ({ ini: P[i].ini, name: i === 'a' ? 'Alice' : P[i].name, tone: P[i].tone, amt: this.fmt(exS[i], g.cur), extra: (exPaid[i] ? 'paid ' + this.fmt(exPaid[i], g.cur) : '') + (ex.mode === 'percent' ? ' · ' + this.pctStr(ex.w[i]) : ex.mode === 'shares' ? ' · ' + ex.w[i] + '×' : ' · 1×') })) : [],
+      exRows: ex ? exIds.map((i) => {
+        const paidExtra = exPaid[i] ? 'paid ' + this.fmt(exPaid[i], g.cur) : '';
+        const weightExtra = ex.mode === 'percent' ? ' · ' + this.pctStr(ex.w[i]) : ex.mode === 'shares' ? ' · ' + ex.w[i] + '×' : ex.mode === 'equal' ? ' · 1×' : '';
+        return { ini: P[i].ini, name: i === 'a' ? 'Alice' : P[i].name, tone: P[i].tone, amt: this.fmt(exS[i], g.cur), extra: paidExtra + weightExtra };
+      }) : [],
       exHasNote: !!(ex && ex.note), exNote: ex ? ex.note : '',
-      exComments: ex ? ex.comments.map((c) => ({ ini: P[c.who].ini, tone: P[c.who].tone, name: c.who === 'a' ? 'Alice' : P[c.who].name, text: c.text, when: c.when })) : [],
+      exComments: ex ? ex.comments.map((c, ci) => {
+        const editing = !!(st.editComment && st.editComment.idx === ci);
+        return { ini: P[c.who].ini, tone: P[c.who].tone, name: c.who === 'a' ? 'Alice' : P[c.who].name, text: c.text, when: c.when, own: c.who === 'a' && !g.left, editing: editing, notEditing: !editing, editText: st.editCommentText, onEditText: (e) => this.setState({ editCommentText: e.target.value }), startEdit: () => this.startEditComment(ci), cancelEdit: () => this.cancelEditComment(), saveEdit: () => this.saveComment(ci), deleteComment: () => this.deleteComment(ci) };
+      }) : [],
       exCmtCount: pad2(ex ? ex.comments.length : 0),
       exCreated: ex ? ex.created : '', exHistory: ex ? (exActor === 'a' || ex.id.charAt(0) === 'n' ? 'You' : P[exActor].name) + ' added this expense' + (ex.pending ? ' · edit syncing' : '') : '',
       comment: st.comment, onComment: (e) => this.setState({ comment: e.target.value }), postComment: () => this.postComment(),

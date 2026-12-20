@@ -2513,6 +2513,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More for {name}'**
   String expenseParticipantIncAria(String name);
+
+  /// Centered mono top-bar title on Expense detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense · {group}'**
+  String expenseDetailTopbarTitle(String group);
+
+  /// Payer line in the Expense detail signal hero.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by {names}'**
+  String expenseDetailPaidBy(String names);
+
+  /// Expense detail sync label while the expense has a pending outbox entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · syncing'**
+  String get expenseDetailSavedSyncing;
+
+  /// Total label at the bottom of the split breakdown card.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get expenseDetailTotal;
+
+  /// Split breakdown header for an equal split.
+  ///
+  /// In en, this message translates to:
+  /// **'Split equally'**
+  String get expenseSplitTitleEqual;
+
+  /// Split breakdown header for a percent split.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by percent'**
+  String get expenseSplitTitlePercent;
+
+  /// Split breakdown header for a shares split.
+  ///
+  /// In en, this message translates to:
+  /// **'Split by shares'**
+  String get expenseSplitTitleShares;
+
+  /// Split breakdown header for an exact-amount split.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact amounts'**
+  String get expenseSplitTitleExact;
+
+  /// Participant count in the split breakdown header.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 participant} other{{count} participants}}'**
+  String expenseSplitParticipants(int count);
+
+  /// Small extra next to a split participant name showing what they paid.
+  ///
+  /// In en, this message translates to:
+  /// **'paid {amount}'**
+  String expenseSplitPaidExtra(String amount);
+
+  /// Small extra next to a percent-split participant name.
+  ///
+  /// In en, this message translates to:
+  /// **'· {value}%'**
+  String expenseSplitPercentExtra(String value);
+
+  /// Small extra next to a shares-split participant name.
+  ///
+  /// In en, this message translates to:
+  /// **'· {count}×'**
+  String expenseSplitSharesExtra(int count);
+
+  /// Small extra next to an equal-split participant name.
+  ///
+  /// In en, this message translates to:
+  /// **'· 1×'**
+  String get expenseSplitEqualExtra;
+
+  /// Mono header on the Expense detail note card.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get expenseDetailNoteTitle;
+
+  /// Mono header on the Expense detail comments card.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get expenseCommentsTitle;
+
+  /// Placeholder for the comment composer input.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a comment…'**
+  String get expenseCommentPlaceholder;
+
+  /// Accessibility label for the comment composer input.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a comment'**
+  String get expenseCommentInputLabel;
+
+  /// Accessibility label for the inline comment edit input.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit comment'**
+  String get expenseCommentEditInputLabel;
+
+  /// Signal key that posts a comment.
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get expenseCommentPost;
+
+  /// Inline action on own comments to edit the comment body.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get expenseCommentEdit;
+
+  /// Inline action on own comments to delete the comment.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get expenseCommentDelete;
+
+  /// Inline action that saves an edited comment.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get expenseCommentSave;
+
+  /// Note shown instead of the composer in a left group.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments are read-only after leaving the group.'**
+  String get expenseCommentReadOnlyNote;
+
+  /// Mono header on the Expense detail history card.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get expenseHistoryTitle;
+
+  /// Created line on the expense history card.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added this expense'**
+  String expenseHistoryAddedBy(String name);
+
+  /// Created line while the expense has a pending edit.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added this expense · edit syncing'**
+  String expenseHistoryAddedBySyncing(String name);
+
+  /// History timeline row for an expense update activity.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} edited this expense'**
+  String expenseHistoryEditedBy(String name);
+
+  /// History timeline row for an expense delete activity.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted this expense'**
+  String expenseHistoryDeletedBy(String name);
+
+  /// History timeline row for a comment activity.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} commented: “{body}”'**
+  String expenseHistoryCommentedBy(String name, String body);
+
+  /// Fallback history timeline row for an unknown expense activity.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed this expense'**
+  String expenseHistoryChangedBy(String name);
+
+  /// Rose text action on Expense detail opening the delete confirm sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete expense'**
+  String get expenseHistoryDeleteAction;
+
+  /// Notice shown on Expenses after confirming an expense delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense deleted.'**
+  String get expenseDeletedNotice;
+
+  /// Fallback message when a deep-linked expense is missing locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense not found in this group'**
+  String get expenseNotFound;
+
+  /// Inline footer label while older activity history is loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading older activity…'**
+  String get activityLoadingOlder;
+
+  /// Inline footer error copy when older activity history fails to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load older activity.'**
+  String get activityLoadOlderError;
 }
 
 class _AppLocalizationsDelegate

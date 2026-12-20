@@ -45,6 +45,41 @@ class ActivitiesDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => row.readTable(activities)).toList();
   }
 
+  /// Watches activities of an expense, newest first.
+  Stream<List<Activity>> watchExpenseActivities(String expenseId) {
+    final query =
+        select(activities)
+            .join([innerJoin(groups, groups.id.equalsExp(activities.groupId))])
+          ..where(
+            activities.expenseId.equals(expenseId) &
+                groups.deleted.equals(false),
+          )
+          ..orderBy([
+            OrderingTerm.desc(activities.createdAt),
+            OrderingTerm.desc(activities.id),
+          ]);
+    return query.watch().map(
+      (rows) => rows.map((row) => row.readTable(activities)).toList(),
+    );
+  }
+
+  /// Returns activities of an expense, newest first.
+  Future<List<Activity>> getExpenseActivities(String expenseId) async {
+    final query =
+        select(activities)
+            .join([innerJoin(groups, groups.id.equalsExp(activities.groupId))])
+          ..where(
+            activities.expenseId.equals(expenseId) &
+                groups.deleted.equals(false),
+          )
+          ..orderBy([
+            OrderingTerm.desc(activities.createdAt),
+            OrderingTerm.desc(activities.id),
+          ]);
+    final rows = await query.get();
+    return rows.map((row) => row.readTable(activities)).toList();
+  }
+
   /// Inserts or replaces [activity].
   Future<void> upsertActivity(ActivitiesCompanion activity) {
     return into(activities).insertOnConflictUpdate(activity);

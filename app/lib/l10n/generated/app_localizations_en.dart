@@ -1492,4 +1492,140 @@ class AppLocalizationsEn extends AppLocalizations {
   String expenseParticipantIncAria(String name) {
     return 'More for $name';
   }
+
+  @override
+  String expenseDetailTopbarTitle(String group) {
+    return 'Expense · $group';
+  }
+
+  @override
+  String expenseDetailPaidBy(String names) {
+    return 'Paid by $names';
+  }
+
+  @override
+  String get expenseDetailSavedSyncing => 'Saved · syncing';
+
+  @override
+  String get expenseDetailTotal => 'Total';
+
+  @override
+  String get expenseSplitTitleEqual => 'Split equally';
+
+  @override
+  String get expenseSplitTitlePercent => 'Split by percent';
+
+  @override
+  String get expenseSplitTitleShares => 'Split by shares';
+
+  @override
+  String get expenseSplitTitleExact => 'Exact amounts';
+
+  @override
+  String expenseSplitParticipants(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count participants',
+      one: '1 participant',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String expenseSplitPaidExtra(String amount) {
+    return 'paid $amount';
+  }
+
+  @override
+  String expenseSplitPercentExtra(String value) {
+    return '· $value%';
+  }
+
+  @override
+  String expenseSplitSharesExtra(int count) {
+    return '· $count×';
+  }
+
+  @override
+  String get expenseSplitEqualExtra => '· 1×';
+
+  @override
+  String get expenseDetailNoteTitle => 'Note';
+
+  @override
+  String get expenseCommentsTitle => 'Comments';
+
+  @override
+  String get expenseCommentPlaceholder => 'Add a comment…';
+
+  @override
+  String get expenseCommentInputLabel => 'Add a comment';
+
+  @override
+  String get expenseCommentEditInputLabel => 'Edit comment';
+
+  @override
+  String get expenseCommentPost => 'Post';
+
+  @override
+  String get expenseCommentEdit => 'Edit';
+
+  @override
+  String get expenseCommentDelete => 'Delete';
+
+  @override
+  String get expenseCommentSave => 'Save';
+
+  @override
+  String get expenseCommentReadOnlyNote =>
+      'Comments are read-only after leaving the group.';
+
+  @override
+  String get expenseHistoryTitle => 'History';
+
+  @override
+  String expenseHistoryAddedBy(String name) {
+    return '$name added this expense';
+  }
+
+  @override
+  String expenseHistoryAddedBySyncing(String name) {
+    return '$name added this expense · edit syncing';
+  }
+
+  @override
+  String expenseHistoryEditedBy(String name) {
+    return '$name edited this expense';
+  }
+
+  @override
+  String expenseHistoryDeletedBy(String name) {
+    return '$name deleted this expense';
+  }
+
+  @override
+  String expenseHistoryCommentedBy(String name, String body) {
+    return '$name commented: “$body”';
+  }
+
+  @override
+  String expenseHistoryChangedBy(String name) {
+    return '$name changed this expense';
+  }
+
+  @override
+  String get expenseHistoryDeleteAction => 'Delete expense';
+
+  @override
+  String get expenseDeletedNotice => 'Expense deleted.';
+
+  @override
+  String get expenseNotFound => 'Expense not found in this group';
+
+  @override
+  String get activityLoadingOlder => 'Loading older activity…';
+
+  @override
+  String get activityLoadOlderError => 'Couldn\'t load older activity.';
 }

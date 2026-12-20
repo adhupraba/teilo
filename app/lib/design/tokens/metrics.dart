@@ -60,6 +60,15 @@ abstract final class TeiloAlphas {
   /// Opacity of a settled group's tile on Groups home.
   static const double settledTile = 0.55;
 
+  /// Ink border opacity for inverted code tiles on the signal hero.
+  static const double inkBorder = 0.25;
+
+  /// Ink border opacity for the decorative ring on the signal hero.
+  static const double heroRing = 0.22;
+
+  /// Ink divider opacity on the signal hero.
+  static const double heroDivider = 0.2;
+
   /// Graphite overlay opacity for full-screen recording confirmation.
   static const double overlayStrong = 0.9;
 }
