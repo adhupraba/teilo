@@ -41,6 +41,13 @@ void main() {
       'ink72': Color.fromRGBO(11, 12, 15, 0.72),
       'rowPressed': Color.fromRGBO(241, 238, 230, 0.05),
       'chartTrack': Color.fromRGBO(241, 238, 230, 0.07),
+      'selectedLensFill': Color.fromRGBO(3, 4, 7, 0.55),
+      'punchHoleRing': Color(0xFF1C1F26),
+      'homeIndicator': Color.fromRGBO(241, 238, 230, 0.85),
+      'gestureBar': Color.fromRGBO(241, 238, 230, 0.5),
+      'ctaShadow': Color.fromRGBO(255, 106, 43, 0.9),
+      'sheetShadow': Color.fromRGBO(0, 0, 0, 0.55),
+      'sheetShadowCompact': Color.fromRGBO(0, 0, 0, 0.5),
     };
 
     test('match the theme-tokens reference table exactly', () {
@@ -79,6 +86,13 @@ void main() {
         'ink72': TeiloColors.ink72,
         'rowPressed': TeiloColors.rowPressed,
         'chartTrack': TeiloColors.chartTrack,
+        'selectedLensFill': TeiloColors.selectedLensFill,
+        'punchHoleRing': TeiloColors.punchHoleRing,
+        'homeIndicator': TeiloColors.homeIndicator,
+        'gestureBar': TeiloColors.gestureBar,
+        'ctaShadow': TeiloColors.ctaShadow,
+        'sheetShadow': TeiloColors.sheetShadow,
+        'sheetShadowCompact': TeiloColors.sheetShadowCompact,
       };
 
       expect(actual, expected);
@@ -124,6 +138,13 @@ void main() {
       expect(colors.ink72Color, TeiloColors.ink72);
       expect(colors.rowPressedColor, TeiloColors.rowPressed);
       expect(colors.chartTrackColor, TeiloColors.chartTrack);
+      expect(colors.selectedLensFillColor, TeiloColors.selectedLensFill);
+      expect(colors.punchHoleRingColor, TeiloColors.punchHoleRing);
+      expect(colors.homeIndicatorColor, TeiloColors.homeIndicator);
+      expect(colors.gestureBarColor, TeiloColors.gestureBar);
+      expect(colors.ctaShadowColor, TeiloColors.ctaShadow);
+      expect(colors.sheetShadowColor, TeiloColors.sheetShadow);
+      expect(colors.sheetShadowCompactColor, TeiloColors.sheetShadowCompact);
     });
 
     test('copyWith replaces only the given fields', () {
@@ -131,10 +152,12 @@ void main() {
       final copy = colors.copyWith(
         paperColor: TeiloColors.signal,
         lineHairlineColor: TeiloColors.lineStrong,
+        selectedLensFillColor: TeiloColors.paper,
       );
 
       expect(copy.paperColor, TeiloColors.signal);
       expect(copy.lineHairlineColor, TeiloColors.lineStrong);
+      expect(copy.selectedLensFillColor, TeiloColors.paper);
       expect(copy.graphiteColor, TeiloColors.graphite);
       expect(copy.acidColor, TeiloColors.acid);
       expect(copy.roseColor, TeiloColors.rose);
@@ -147,6 +170,7 @@ void main() {
         paperColor: TeiloColors.signal,
         acidColor: TeiloColors.rose,
         scrimColor: TeiloColors.panel2,
+        selectedLensFillColor: TeiloColors.paper,
       );
 
       expect(from.lerp(null, 0.5), same(from));
@@ -155,6 +179,10 @@ void main() {
       expect(mid.paperColor, Color.lerp(from.paperColor, to.paperColor, 0.5));
       expect(mid.acidColor, Color.lerp(from.acidColor, to.acidColor, 0.5));
       expect(mid.scrimColor, Color.lerp(from.scrimColor, to.scrimColor, 0.5));
+      expect(
+        mid.selectedLensFillColor,
+        Color.lerp(from.selectedLensFillColor, to.selectedLensFillColor, 0.5),
+      );
       expect(mid.graphiteColor, from.graphiteColor);
 
       expect(from.lerp(to, 0).paperColor, from.paperColor);
@@ -506,6 +534,7 @@ void main() {
       expect(TeiloRadii.sheet, 32);
       expect(TeiloRadii.sheetCompact, 38);
       expect(TeiloRadii.androidCompactSheet, 30);
+      expect(TeiloRadii.sheetAndroid, 0);
       expect(TeiloRadii.pill, 999);
       expect(TeiloRadii.navIos, 999);
       expect(TeiloRadii.navAndroid, 28);
@@ -526,6 +555,8 @@ void main() {
     test('reference device, controls and chrome match the spec', () {
       expect(TeiloSizes.deviceWidth, 390);
       expect(TeiloSizes.deviceHeight, 844);
+      expect(TeiloSizes.safeContentTopIos, 62);
+      expect(TeiloSizes.safeContentTopAndroid, 46);
       expect(TeiloSizes.minTouchTarget, 48);
       expect(TeiloSizes.key, 44);
       expect(TeiloSizes.keySmall, 34);
@@ -534,6 +565,10 @@ void main() {
       expect(TeiloSizes.iconKey, 44);
       expect(TeiloSizes.fabIos, 62);
       expect(TeiloSizes.fabAndroid, 64);
+      expect(TeiloSizes.fabIosRight, 18);
+      expect(TeiloSizes.fabIosBottom, 32);
+      expect(TeiloSizes.fabAndroidRight, 18);
+      expect(TeiloSizes.fabAndroidBottom, 28);
 
       expect(TeiloSizes.iconSmall, 17);
       expect(TeiloSizes.iconRow, 20);
@@ -555,6 +590,7 @@ void main() {
       expect(TeiloSizes.navCondenseScrollThreshold, 34);
 
       expect(TeiloSizes.sheetTopIos, 54);
+      expect(TeiloSizes.sheetTopAndroid, 0);
       expect(TeiloSizes.sheetMaxWidth, 640);
       expect(TeiloSizes.sheetGrabberWidth, 40);
       expect(TeiloSizes.sheetGrabberHeight, 5);
@@ -573,6 +609,7 @@ void main() {
       expect(TeiloSizes.punchHoleTop, 14);
       expect(TeiloSizes.gestureBarWidth, 108);
       expect(TeiloSizes.gestureBarHeight, 4);
+      expect(TeiloSizes.gestureBarBottom, 8);
 
       expect(TeiloSizes.grid, 28);
       expect(TeiloSizes.glowExtent, 420);
@@ -614,6 +651,8 @@ void main() {
         'laneStagger': Duration(milliseconds: 70),
         'laneDot': Duration(milliseconds: 1900),
         'bar': Duration(milliseconds: 800),
+        'barGrowX': Duration(milliseconds: 850),
+        'progress': Duration(milliseconds: 1450),
         'pop': Duration(milliseconds: 550),
         'count': Duration(milliseconds: 640),
         'flash': Duration(milliseconds: 1700),
@@ -650,6 +689,8 @@ void main() {
         'laneStagger': TeiloMotion.laneStagger,
         'laneDot': TeiloMotion.laneDot,
         'bar': TeiloMotion.bar,
+        'barGrowX': TeiloMotion.barGrowX,
+        'progress': TeiloMotion.progress,
         'pop': TeiloMotion.pop,
         'count': TeiloMotion.count,
         'flash': TeiloMotion.flash,
@@ -744,6 +785,8 @@ void main() {
 
       expect(resolved.routeIos, TeiloMotion.routeIos);
       expect(resolved.press, TeiloMotion.press);
+      expect(resolved.barGrowX, TeiloMotion.barGrowX);
+      expect(resolved.progress, TeiloMotion.progress);
       expect(resolved.springCurve, TeiloMotion.spring);
       expect(resolved.pageCurve, TeiloMotion.easeStandard);
       expect(resolved.reducedMotion, isFalse);
@@ -770,6 +813,8 @@ void main() {
       expect(resolved.press, Duration.zero);
       expect(resolved.stagger, Duration.zero);
       expect(resolved.sheet, Duration.zero);
+      expect(resolved.barGrowX, Duration.zero);
+      expect(resolved.progress, Duration.zero);
       expect(resolved.pageCurve, Curves.linear);
       expect(resolved.easeStandard, Curves.linear);
       expect(resolved.springCurve, Curves.linear);
@@ -860,6 +905,28 @@ void main() {
         TeiloGlass.decorationFor(GlassStyle.liquid).gradient,
         TeiloGlass.liquidGradient,
       );
+    });
+  });
+
+  group('TeiloShadows', () {
+    test('CTA and sheet elevation shadows match the design source', () {
+      const cta = TeiloShadows.cta;
+      expect(cta.color, const Color.fromRGBO(255, 106, 43, 0.9));
+      expect(cta.offset, const Offset(0, 16));
+      expect(cta.blurRadius, 30);
+      expect(cta.spreadRadius, -16);
+
+      const full = TeiloShadows.sheetFull;
+      expect(full.color, const Color.fromRGBO(0, 0, 0, 0.55));
+      expect(full.offset, const Offset(0, -24));
+      expect(full.blurRadius, 60);
+      expect(full.spreadRadius, 0);
+
+      const compact = TeiloShadows.sheetCompact;
+      expect(compact.color, const Color.fromRGBO(0, 0, 0, 0.5));
+      expect(compact.offset, const Offset(0, -20));
+      expect(compact.blurRadius, 60);
+      expect(compact.spreadRadius, 0);
     });
   });
 

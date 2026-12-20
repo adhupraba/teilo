@@ -6,6 +6,12 @@ abstract final class TeiloSizes {
   /// Reference frame height in logical pixels.
   static const double deviceHeight = 844;
 
+  /// Top safe content start on iOS (status bar/system chrome included).
+  static const double safeContentTopIos = 62;
+
+  /// Top safe content start on Android (status bar/system chrome included).
+  static const double safeContentTopAndroid = 46;
+
   /// Minimum touch target in dp.
   static const double minTouchTarget = 48;
 
@@ -27,8 +33,20 @@ abstract final class TeiloSizes {
   /// iOS FAB diameter.
   static const double fabIos = 62;
 
+  /// iOS FAB right inset.
+  static const double fabIosRight = 18;
+
+  /// iOS FAB bottom inset.
+  static const double fabIosBottom = 32;
+
   /// Android FAB size.
   static const double fabAndroid = 64;
+
+  /// Android FAB right inset.
+  static const double fabAndroidRight = 18;
+
+  /// Android FAB bottom inset.
+  static const double fabAndroidBottom = 28;
 
   /// Small key icon size.
   static const double iconSmall = 17;
@@ -84,6 +102,9 @@ abstract final class TeiloSizes {
   /// iOS full sheet top inset.
   static const double sheetTopIos = 54;
 
+  /// Android full sheet top inset (full height).
+  static const double sheetTopAndroid = 0;
+
   /// Maximum sheet width on wider screens.
   static const double sheetMaxWidth = 640;
 
@@ -134,6 +155,9 @@ abstract final class TeiloSizes {
 
   /// Android gesture bar height.
   static const double gestureBarHeight = 4;
+
+  /// Android gesture bar bottom inset.
+  static const double gestureBarBottom = 8;
 
   /// Blueprint grid cell size behind content.
   static const double grid = 28;

@@ -30,6 +30,9 @@ abstract final class TeiloRadii {
   /// Android compact bottom sheet top corners.
   static const double androidCompactSheet = 30;
 
+  /// Android full sheet top corners (full height, no rounding).
+  static const double sheetAndroid = 0;
+
   /// Pills, chips, iOS capsule, switches, tracks and iOS FAB (`radius.pill`).
   static const double pill = 999;
 

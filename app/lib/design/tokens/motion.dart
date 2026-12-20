@@ -30,6 +30,12 @@ abstract final class TeiloMotion {
   /// Chart and stat bar reveal duration.
   static const Duration bar = Duration(milliseconds: 800);
 
+  /// Category/paid-by bar growX reveal duration from §7 (mapped from [bar]).
+  static const Duration barGrowX = Duration(milliseconds: 850);
+
+  /// Signal progress bar scaleX 0→1 duration from §7 (boot total is [boot]).
+  static const Duration progress = Duration(milliseconds: 1450);
+
   /// Success check pop and FAB entrance spring duration.
   static const Duration pop = Duration(milliseconds: 550);
 
@@ -138,6 +144,8 @@ abstract final class TeiloMotion {
     laneStagger: laneStagger,
     laneDot: laneDot,
     bar: bar,
+    barGrowX: barGrowX,
+    progress: progress,
     pop: pop,
     count: count,
     flash: flash,
@@ -183,6 +191,8 @@ abstract final class TeiloMotion {
     laneStagger: Duration.zero,
     laneDot: Duration.zero,
     bar: Duration.zero,
+    barGrowX: Duration.zero,
+    progress: Duration.zero,
     pop: Duration.zero,
     count: Duration.zero,
     flash: Duration.zero,
@@ -238,6 +248,8 @@ class TeiloMotionData {
     required this.laneStagger,
     required this.laneDot,
     required this.bar,
+    required this.barGrowX,
+    required this.progress,
     required this.pop,
     required this.count,
     required this.flash,
@@ -299,6 +311,12 @@ class TeiloMotionData {
 
   /// Resolved bar reveal duration.
   final Duration bar;
+
+  /// Resolved growX stat bar reveal duration.
+  final Duration barGrowX;
+
+  /// Resolved signal progress bar duration.
+  final Duration progress;
 
   /// Resolved pop spring duration.
   final Duration pop;

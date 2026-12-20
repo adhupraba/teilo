@@ -43,6 +43,13 @@ class TeiloColors extends ThemeExtension<TeiloColors> {
     this.ink72Color = TeiloColors.ink72,
     this.rowPressedColor = TeiloColors.rowPressed,
     this.chartTrackColor = TeiloColors.chartTrack,
+    this.selectedLensFillColor = TeiloColors.selectedLensFill,
+    this.punchHoleRingColor = TeiloColors.punchHoleRing,
+    this.homeIndicatorColor = TeiloColors.homeIndicator,
+    this.gestureBarColor = TeiloColors.gestureBar,
+    this.ctaShadowColor = TeiloColors.ctaShadow,
+    this.sheetShadowColor = TeiloColors.sheetShadow,
+    this.sheetShadowCompactColor = TeiloColors.sheetShadowCompact,
   });
 
   /// App canvas, stage background and dark wells (`bg.graphite`).
@@ -147,6 +154,27 @@ class TeiloColors extends ThemeExtension<TeiloColors> {
   /// Stat/chart bar track background.
   static const Color chartTrack = Color.fromRGBO(241, 238, 230, 0.07);
 
+  /// iOS selected-tab darker glass lens fill.
+  static const Color selectedLensFill = Color.fromRGBO(3, 4, 7, 0.55);
+
+  /// Android punch-hole camera ring colour.
+  static const Color punchHoleRing = Color(0xFF1C1F26);
+
+  /// iOS home indicator bar colour.
+  static const Color homeIndicator = Color.fromRGBO(241, 238, 230, 0.85);
+
+  /// Android gesture bar colour at 50 % opacity.
+  static const Color gestureBar = Color.fromRGBO(241, 238, 230, 0.5);
+
+  /// Signal glow colour used by the primary CTA shadow.
+  static const Color ctaShadow = Color.fromRGBO(255, 106, 43, 0.9);
+
+  /// Full modal sheet elevation shadow colour.
+  static const Color sheetShadow = Color.fromRGBO(0, 0, 0, 0.55);
+
+  /// Compact bottom sheet elevation shadow colour.
+  static const Color sheetShadowCompact = Color.fromRGBO(0, 0, 0, 0.5);
+
   /// Graphite canvas colour in the theme extension.
   final Color graphiteColor;
 
@@ -249,6 +277,27 @@ class TeiloColors extends ThemeExtension<TeiloColors> {
   /// Chart track colour in the theme extension.
   final Color chartTrackColor;
 
+  /// iOS selected-tab lens fill in the theme extension.
+  final Color selectedLensFillColor;
+
+  /// Android punch-hole ring colour in the theme extension.
+  final Color punchHoleRingColor;
+
+  /// iOS home indicator colour in the theme extension.
+  final Color homeIndicatorColor;
+
+  /// Android gesture bar colour in the theme extension.
+  final Color gestureBarColor;
+
+  /// Primary CTA shadow colour in the theme extension.
+  final Color ctaShadowColor;
+
+  /// Full sheet shadow colour in the theme extension.
+  final Color sheetShadowColor;
+
+  /// Compact sheet shadow colour in the theme extension.
+  final Color sheetShadowCompactColor;
+
   @override
   TeiloColors copyWith({
     Color? graphiteColor,
@@ -285,6 +334,13 @@ class TeiloColors extends ThemeExtension<TeiloColors> {
     Color? ink72Color,
     Color? rowPressedColor,
     Color? chartTrackColor,
+    Color? selectedLensFillColor,
+    Color? punchHoleRingColor,
+    Color? homeIndicatorColor,
+    Color? gestureBarColor,
+    Color? ctaShadowColor,
+    Color? sheetShadowColor,
+    Color? sheetShadowCompactColor,
   }) {
     return TeiloColors(
       graphiteColor: graphiteColor ?? this.graphiteColor,
@@ -321,6 +377,15 @@ class TeiloColors extends ThemeExtension<TeiloColors> {
       ink72Color: ink72Color ?? this.ink72Color,
       rowPressedColor: rowPressedColor ?? this.rowPressedColor,
       chartTrackColor: chartTrackColor ?? this.chartTrackColor,
+      selectedLensFillColor:
+          selectedLensFillColor ?? this.selectedLensFillColor,
+      punchHoleRingColor: punchHoleRingColor ?? this.punchHoleRingColor,
+      homeIndicatorColor: homeIndicatorColor ?? this.homeIndicatorColor,
+      gestureBarColor: gestureBarColor ?? this.gestureBarColor,
+      ctaShadowColor: ctaShadowColor ?? this.ctaShadowColor,
+      sheetShadowColor: sheetShadowColor ?? this.sheetShadowColor,
+      sheetShadowCompactColor:
+          sheetShadowCompactColor ?? this.sheetShadowCompactColor,
     );
   }
 
@@ -404,6 +469,33 @@ class TeiloColors extends ThemeExtension<TeiloColors> {
       ink72Color: Color.lerp(ink72Color, other.ink72Color, t)!,
       rowPressedColor: Color.lerp(rowPressedColor, other.rowPressedColor, t)!,
       chartTrackColor: Color.lerp(chartTrackColor, other.chartTrackColor, t)!,
+      selectedLensFillColor: Color.lerp(
+        selectedLensFillColor,
+        other.selectedLensFillColor,
+        t,
+      )!,
+      punchHoleRingColor: Color.lerp(
+        punchHoleRingColor,
+        other.punchHoleRingColor,
+        t,
+      )!,
+      homeIndicatorColor: Color.lerp(
+        homeIndicatorColor,
+        other.homeIndicatorColor,
+        t,
+      )!,
+      gestureBarColor: Color.lerp(gestureBarColor, other.gestureBarColor, t)!,
+      ctaShadowColor: Color.lerp(ctaShadowColor, other.ctaShadowColor, t)!,
+      sheetShadowColor: Color.lerp(
+        sheetShadowColor,
+        other.sheetShadowColor,
+        t,
+      )!,
+      sheetShadowCompactColor: Color.lerp(
+        sheetShadowCompactColor,
+        other.sheetShadowCompactColor,
+        t,
+      )!,
     );
   }
 }

@@ -189,3 +189,28 @@ abstract final class TeiloGlass {
     );
   }
 }
+
+/// Elevation shadow tokens for the primary CTA and modal sheets.
+abstract final class TeiloShadows {
+  /// Primary CTA shadow: `0 16px 30px -16px rgba(255,106,43,.9)`.
+  static const BoxShadow cta = BoxShadow(
+    color: TeiloColors.ctaShadow,
+    offset: Offset(0, 16),
+    blurRadius: 30,
+    spreadRadius: -16,
+  );
+
+  /// Full modal sheet elevation: `0 -24px 60px rgba(0,0,0,.55)`.
+  static const BoxShadow sheetFull = BoxShadow(
+    color: TeiloColors.sheetShadow,
+    offset: Offset(0, -24),
+    blurRadius: 60,
+  );
+
+  /// Compact bottom sheet elevation: `0 -20px 60px rgba(0,0,0,.5)`.
+  static const BoxShadow sheetCompact = BoxShadow(
+    color: TeiloColors.sheetShadowCompact,
+    offset: Offset(0, -20),
+    blurRadius: 60,
+  );
+}
