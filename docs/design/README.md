@@ -49,8 +49,8 @@ docs/design/
 │   ├── styles.css       app styles scoped under .tl + presentation shell under .pg-*
 │   └── app.js           small template runtime + prototype logic (data, ledger, screens)
 └── screens/
-    ├── ios/             43 stills (iPhone · iOS 27 Liquid Glass), 780×1688 @2x
-    └── android/         13 stills (Android Kern bar), 780×1688 @2x
+    ├── ios/             45 stills (iPhone · iOS 27 Liquid Glass), 780×1688 @2x
+    └── android/         15 stills (Android Kern bar), 780×1688 @2x
 ```
 
 Mock-up source notes:
@@ -131,24 +131,24 @@ URL parameters for deep-linking a review state (used by the still generator):
 Generated from the mock-up with headless Chrome at 2× (`780×1688` PNG per device). Regenerate
 them whenever the mock-up changes; keep the filenames stable.
 
-**iPhone (`screens/ios/`, 43):**
+**iPhone (`screens/ios/`, 45):**
 `boot`, `welcome`, `signin`, `signup`, `checkemail`, `forgot`, `reset`, `server`, `groups`,
 `groups-empty`, `groups-offline`, `groups-retrying`, `new-group`, `group-expenses`,
 `group-balances`, `group-payments`, `group-empty`, `group-conflict`, `expense-detail`,
-`add-expense`, `edit-expense`, `settle-up`, `record-payment`, `record-one-payment`,
+`add-expense`, `edit-expense`, `settle-up`, `record-payment`, `record-one-payment`, `edit-payment`, `confirm-delete-payment`,
 `group-stats`, `group-settings`, `members-invites`, `add-member`, `share-invite`,
 `confirm-leave`, `join-preview`, `invite-expired`, `friends`, `friend-detail`, `activity`,
 `account`, `profile`, `notifications`, `sync-sheet`, `signout-sheet`, `left-groups`,
 `left-group-readonly`, `about`.
 
-**Android (`screens/android/`, 13):**
-`welcome`, `signin`, `groups`, `group-expenses`, `group-balances`, `add-expense`, `settle-up`,
+**Android (`screens/android/`, 15):**
+`welcome`, `signin`, `groups`, `group-expenses`, `group-balances`, `add-expense`, `settle-up`, `edit-payment`, `confirm-delete-payment`,
 `group-settings`, `members-invites`, `share-invite`, `activity`, `account`, `notifications`.
 
 Notable state stills: `boot` (branded loading), `groups-empty` (`empty-account` jump),
 `group-empty` (invite empty state), `groups-offline`, `groups-retrying`, `group-conflict`
 (notice toast), `left-group-readonly` (read-only detail), `confirm-leave` (compact confirm
-sheet), `record-payment` (custom payment sheet), `record-one-payment` (lane sheet),
+sheet), `record-payment` (custom payment sheet), `record-one-payment` (lane sheet), `edit-payment` (settlement edit sheet), `confirm-delete-payment` (`Delete payment?` confirm),
 `signout-sheet` (pending changes), `invite-expired` (error screen).
 
 ## Screens the canvas did not cover (added here)

@@ -194,6 +194,7 @@ Future<RouterHarness> pumpTeiloRouter(
   bool settle = true,
   AppDatabase? database,
   SyncState syncState = const SyncState(),
+  bool reducedMotion = false,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -202,6 +203,11 @@ Future<RouterHarness> pumpTeiloRouter(
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+  if (reducedMotion) {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  }
   debugDefaultTargetPlatformOverride = platform;
   addTearDown(() {
     debugDefaultTargetPlatformOverride = null;

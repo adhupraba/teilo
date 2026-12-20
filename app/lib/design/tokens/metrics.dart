@@ -59,6 +59,9 @@ abstract final class TeiloAlphas {
 
   /// Opacity of a settled group's tile on Groups home.
   static const double settledTile = 0.55;
+
+  /// Graphite overlay opacity for full-screen recording confirmation.
+  static const double overlayStrong = 0.9;
 }
 
 /// Geometry, transform and motion-shape tokens for shared components.

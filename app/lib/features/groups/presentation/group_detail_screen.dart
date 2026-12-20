@@ -15,6 +15,8 @@ import 'package:teilo/features/groups/data/group_detail_repository.dart';
 import 'package:teilo/features/groups/presentation/expenses_tab.dart';
 import 'package:teilo/features/groups/presentation/widgets/balance_hero.dart';
 import 'package:teilo/features/groups/presentation/widgets/group_header.dart';
+import 'package:teilo/features/settle/presentation/balances_tab.dart';
+import 'package:teilo/features/settle/presentation/payments_tab.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Group detail shell (`ui-spec.md` §5.11).
@@ -217,9 +219,17 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   Widget _buildTabBody(GroupDetailData data) {
     switch (_tab) {
       case 'balances':
-        return const SizedBox.shrink(key: Key('group-tab-balances'));
+        return BalancesTab(
+          key: const Key('group-tab-balances'),
+          groupId: widget.groupId,
+          data: data,
+        );
       case 'payments':
-        return const SizedBox.shrink(key: Key('group-tab-payments'));
+        return PaymentsTab(
+          key: const Key('group-tab-payments'),
+          groupId: widget.groupId,
+          data: data,
+        );
       default:
         return ExpensesTab(
           key: const Key('group-tab-expenses'),

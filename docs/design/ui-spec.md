@@ -593,9 +593,28 @@ are from `theme-tokens.md`.
   - FAB visible on this tab (unless left).
 - **Payments tab:**
   - Tile list of recorded settlements newest first: acid `ST` code tile, title `Alice paid Bob`
-    (from paid to), meta `Today · recorded` (with pending prefix if syncing), right amount with
-    `Payment` label (acid). Rows are tappable to edit/delete like expenses **[Call]** detail
-    sheet; long-press/swipe actions mirror expense detail **[Call]**.
+    (from paid to), meta `{short date} · recorded` (`Today · recorded`, `Yesterday · recorded`,
+    `14 Dec · recorded`; with `Syncing · ` prefix and pulsing signal dot if pending), right amount
+    with `Payment` label (acid). New and updated rows flash acid 1.7 s. In active groups rows are
+    tappable to open the **Edit payment** sheet below; in left groups rows are read-only and not
+    tappable.
+  - **Edit payment sheet (settlement detail/edit) [Call]:** tapping a payment row opens a full
+    sheet with header Cancel · `Edit payment` · mono group currency; lede "Edit or delete this
+    payment for {group}. Tap either person to change who paid whom."; a mono signal pending marker
+    `Syncing · saved on this device` when the row still has an outbox entry; the same fields as
+    the custom payment sheet: tappable flow row with from/to member avatars + mono labels (tap
+    cycles active members; distinct required), Amount field label `Amount · {currency}` (decimal
+    input, placeholder `0.00`, live preview `{amount} · exact minor units`), Date row (prefilled
+    with the payment's date shown as Today / Yesterday / `d MMM`; tap cycles Today/Yesterday),
+    optional Note field (placeholder `Cash, bank transfer…`, ≤ 200 chars), and inline rose errors
+    ("Enter an amount greater than zero" / "Pick two different people"). Primary CTA **Save
+    changes** (disabled until valid) writes a version-gated update locally
+    (`base_version` = current row version, pending marker); on success the sheet closes and the
+    updated row flashes in Payments. A rose **Delete payment** text action opens the compact
+    Confirm sheet kind `deleteSettlement` (§5.33); confirming soft-deletes locally and returns to
+    Payments with the row removed. Conflict rejection uses the global server-wins notice flow
+    (§3.3). States: prefilled, invalid amount/from=to, pending, saving, delete confirm, reduced
+    motion instant sheet. Motion: full sheet up/down; inline error appears; compact confirm sheet.
   - Empty payments state: `.emptyc` **No payments yet** — "When someone pays back, record it
     from Balances → Settle up. Teilo records payments; it never moves money."
   - FAB hidden on this tab.
@@ -718,6 +737,10 @@ are from `theme-tokens.md`.
 - **States:** content, pending sync (`Saved · syncing`), left read-only, comment empty (Post
   disabled/no-op), error if deep-linked expense missing locally (fallback: fetch group snapshot
   or show "Expense not found in this group" with Back), edit conflict handled on save by notice.
+- **Shared edit/delete pattern:** the Payments tab's **Edit payment** sheet (§5.11) mirrors this
+  detail/edit/delete flow for settlements: prefilled from/to/amount/date/note fields, a
+  version-gated **Save changes** action and a **Delete payment** action that opens the same compact
+  Confirm sheet (kind `deleteSettlement`, §5.33).
 - **Motion:** push; sections stagger d1–d6; amount hero shared transition from list row (Hero
   with `flightShuttleBuilder`, tabular digits keep width); comment insert; delete row remove
   slide + flash; back pop.
@@ -1138,6 +1161,11 @@ dismiss.
 - **Delete expense:** title `Delete this expense?`; body "The expense disappears from lists and
   balances for everyone. Its history entry stays as deleted."; CTA `Delete expense`; soft
   deletes, returns to group Expenses with notice `Expense deleted.`
+- **Delete payment:** title `Delete this payment?`; body "The payment disappears from lists and
+  balances for everyone. Its history entry stays as deleted."; CTA `Delete payment`; opened from
+  **Delete payment** in the Edit payment sheet (§5.11), soft deletes the settlement locally, closes
+  the edit sheet and returns to Payments with the row removed. Counts toward balances and activity
+  immediately; its deleted history entry stays.
 - **Delete account:** title `Delete your account?`; body "This is permanent. Your profile is
   anonymised to “Deleted user”, your email and devices are removed, and historical expenses stay
   correct for other members."; CTA `Delete account`; calls DELETE /v1/me, wipes local DB,
@@ -1244,7 +1272,7 @@ implementation):
 | Group tabs | `Expenses`, `Balances`, `Payments` |
 | Empty expenses | `No expenses yet` / `Share an invite link so people can join, then add the first expense with the orange button.` / `Share invite link` |
 | Empty payments | `No payments yet` / `When someone pays back, record it from Balances → Settle up. Teilo records payments; it never moves money.` |
-| Settle | `Payment plan`, `Simplified`, `Direct`, `{n} payments · saves {n}`, `{n} payment · already minimal`, `{n} direct IOUs · paid as they stand`, `Who stands where`, `Record all {n} payments`, `Nothing to record`, `All square · nothing left to settle`, `Record a payment`, `Recorded` |
+| Settle | `Payment plan`, `Simplified`, `Direct`, `{n} payments · saves {n}`, `{n} payment · already minimal`, `{n} direct IOUs · paid as they stand`, `Who stands where`, `Record all {n} payments`, `Nothing to record`, `All square · nothing left to settle`, `Record a payment`, `Edit payment`, `Save changes`, `Delete payment`, `Recorded` |
 | Add expense | `New expense`, `Edit expense`, `Amount`, `For`, `What was it for?`, `Paid by`, `Multiple payers`, `Paid by more than one person`, `Category`, `Date`, `Split`, `Equally`, `Percent`, `Shares`, `Exact`, `Adds up to {amount} · exact to the cent`, `{amount} left to assign`, `{amount} over the total`, `Give someone at least one share`, `Pick at least one person`, `Enter an amount`, `Save expense`, `Save changes`, `Saved`, `Saved on this device instantly · syncs in the background` |
 | Expense detail | `Expense · {group}`, `Edit`, `Paid by {names}`, `Synced`, `Saved · syncing`, `{n} participants`, `Note`, `Comments`, `Add a comment…`, `Post`, `History`, `Delete expense` |
 | Friends | `People you share groups with`, `Search friends`, `Your friends · {n}`, `Per currency`, `Settled`, `Nobody matches “{query}”`, `No friends yet` / `Friends are everyone you share an active group with. Create a group and invite someone to get started.` |

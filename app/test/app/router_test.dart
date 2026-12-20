@@ -317,7 +317,7 @@ void main() {
 
       harness.router.go('/groups/g1/settle');
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('group-settle-placeholder')), findsOneWidget);
+      expect(find.byKey(const Key('settle-up-screen')), findsOneWidget);
 
       harness.router.go('/groups/g1/stats');
       await tester.pumpAndSettle();

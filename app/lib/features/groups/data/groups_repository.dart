@@ -225,6 +225,25 @@ class GroupsRepository {
     _kick();
   }
 
+  /// Locally toggles a group's simplify-debts flag and queues an update.
+  Future<void> setSimplify(String groupId, bool simplify) async {
+    final group = await _db.groupsDao.getGroup(groupId);
+    if (group == null || group.simplifyDebts == simplify) {
+      return;
+    }
+    await updateGroup(
+      groupId,
+      UpdateGroupRequest(
+        name: group.name,
+        currency: group.currency,
+        icon: group.icon,
+        color: group.color,
+        simplifyDebts: simplify,
+        baseVersion: group.serverVersion,
+      ),
+    );
+  }
+
   /// Locally deletes an empty group and queues an outbox delete.
   Future<void> deleteGroup(String groupId, int baseVersion) async {
     await _writer.deleteGroup(groupId, baseVersion);
