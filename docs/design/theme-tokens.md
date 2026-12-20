@@ -141,6 +141,7 @@ Money figures always use tabular numerals (`font-variant-numeric: tabular-nums`;
 | `display.amountBig` | Archivo 106% / 800 | 58 px / 1.05 | −0.05 em | ink | Add expense amount |
 | `display.expenseDetailAmount` | Archivo 106% / 800 | 62 px / 0.90 | −0.05 em | ink | Expense detail hero amount |
 | `display.amount` | Archivo 108% / 800 | 48 px / 0.95 | −0.04 em | colour | Group "Your balance" |
+| `display.statsAmount` | Archivo 110% / 800 | 56 px / 0.95 | −0.045 em | ink on paper | Group stats total |
 | `display.title` | Archivo 86% / 800 | 42 px / 0.92–0.95 | −0.035 em | paper | Tab/greeting? (see next), pushed screen titles |
 | `display.groupTitle` | Archivo 84% / 800 | 34 px / 0.95 | −0.03 em | paper | Group name header |
 | `display.greet` | Archivo 86% / 800 | 31 px / 1.0 | −0.03 em | paper | Tab root title (`Groups`, `Friends`, `Activity`, `Account`) |
@@ -159,6 +160,7 @@ Money figures always use tabular numerals (`font-variant-numeric: tabular-nums`;
 | `expense.note` | Inter Tight 400 | 14 px / 1.5 | −0.01 em | paper | Expense detail note card body |
 | `label.mono` | JetBrains Mono 500–700 | 9–10 px / 1.3 | 0.04–0.10 em, uppercase | muted/faint | Kickers, metadata, field labels, section headers, keys |
 | `label.monoSmall` | JetBrains Mono 600–700 | 8–8.5 px / 1.2 | 0.04–0.08 em, uppercase | faint/muted | Sub-row metadata, tags (`YOU`), small chips |
+| `label.shareBadge` | JetBrains Mono 800 | 9 px / 1.0 | 0.06 em, uppercase | paper on ink | Group stats your-share badge |
 | `label.cta` | JetBrains Mono 800 | 11–11.5 px / 1.0 | 0.10 em, uppercase | ink on signal; paper on key | Primary CTA, tall keys (buttons are 10 px) |
 | `label.amountChip` | Archivo 96% / 800 | 13 px | −0.01 em | acid/rose/muted | Friend balance chips (24 px height) |
 | `ink.onPaper` | mono `rgba(11,12,15,.72)` | 9–10 px | 0.06–0.08 em | ink 72% | Labels on paper tiles |

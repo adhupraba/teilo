@@ -281,6 +281,30 @@ final class GroupSettingsAppLinkTarget extends AppLinkTarget {
   String toString() => 'GroupSettingsAppLinkTarget($groupId)';
 }
 
+/// Group stats link for [groupId].
+@immutable
+final class GroupStatsAppLinkTarget extends AppLinkTarget {
+  /// Creates a group stats target.
+  const new(this.groupId);
+
+  /// Group identifier.
+  final String groupId;
+
+  @override
+  String get location => '/groups/${Uri.encodeComponent(groupId)}/stats';
+
+  @override
+  bool operator ==(Object other) {
+    return other is GroupStatsAppLinkTarget && other.groupId == groupId;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, groupId);
+
+  @override
+  String toString() => 'GroupStatsAppLinkTarget($groupId)';
+}
+
 /// Friend detail link for [userId].
 @immutable
 final class FriendDetailAppLinkTarget extends AppLinkTarget {
@@ -378,6 +402,8 @@ AppLinkTarget parseAppLink(Uri uri) {
       return ExpenseDetailAppLinkTarget(groupId, expenseId);
     case <String>['groups', final groupId, 'settings'] when groupId.isNotEmpty:
       return GroupSettingsAppLinkTarget(groupId);
+    case <String>['groups', final groupId, 'stats'] when groupId.isNotEmpty:
+      return GroupStatsAppLinkTarget(groupId);
     case <String>['friends', final userId] when userId.isNotEmpty:
       return FriendDetailAppLinkTarget(userId);
     default:

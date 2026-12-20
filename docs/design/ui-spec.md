@@ -1386,6 +1386,7 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
 | `/groups/{groupId}` | Group detail (Expenses) | yes | from activity/notification |
 | `/groups/{groupId}/expenses/{expenseId}` | Expense detail | yes | from notifications/banner; sync first |
 | `/groups/{groupId}/payments` | Group detail Payments tab | yes | from settlement notification |
+| `/groups/{groupId}/stats` | Group stats | yes | from group detail stats key |
 | `/groups/{groupId}/settings` | Group settings | yes (active member) | from group menu |
 | `/join` while signed in | Join preview | yes | toast if expired |
 

@@ -225,6 +225,9 @@ abstract final class TeiloSizes {
   /// Stat bar height.
   static const double statBarHeight = 8;
 
+  /// Group stats your-share badge height.
+  static const double shareBadgeHeight = 24;
+
   /// Payment lane track height.
   static const double laneTrackHeight = 2;
 

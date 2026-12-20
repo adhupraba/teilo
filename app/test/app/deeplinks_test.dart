@@ -129,6 +129,10 @@ void main() {
       expect(settings, const GroupSettingsAppLinkTarget('g1'));
       expect(settings.location, '/groups/g1/settings');
 
+      final stats = parseAppLink(Uri.parse('teilo://groups/g1/stats'));
+      expect(stats, const GroupStatsAppLinkTarget('g1'));
+      expect(stats.location, '/groups/g1/stats');
+
       final friend = parseAppLink(Uri.parse('https://teilo.app/friends/u1'));
       expect(friend, const FriendDetailAppLinkTarget('u1'));
       expect(friend.location, '/friends/u1');
