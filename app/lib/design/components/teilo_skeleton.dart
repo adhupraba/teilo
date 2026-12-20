@@ -32,7 +32,7 @@ class TeiloSkeleton extends StatefulWidget {
 class _TeiloSkeletonState extends State<TeiloSkeleton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  bool _configured = false;
+  bool _started = false;
   bool _reduced = false;
 
   @override
@@ -45,21 +45,21 @@ class _TeiloSkeletonState extends State<TeiloSkeleton>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final motion = TeiloMotion.resolve(context);
-    _reduced = motion.reducedMotion;
-    if (_reduced) {
-      _controller
-        ..stop()
-        ..value = 0.5;
-      _configured = true;
+    if (motion.reducedMotion) {
+      if (!_reduced || _controller.isAnimating) {
+        _controller
+          ..stop()
+          ..value = TeiloAlphas.pulseOpacity;
+      }
+      _reduced = true;
       return;
     }
-    if (_configured) {
-      return;
+    _controller.duration = motion.sweep;
+    if (!_started || _reduced) {
+      _started = true;
+      _reduced = false;
+      _controller.repeat();
     }
-    _configured = true;
-    _controller
-      ..duration = motion.sweep
-      ..repeat();
   }
 
   @override
@@ -72,18 +72,29 @@ class _TeiloSkeletonState extends State<TeiloSkeleton>
   Widget build(BuildContext context) {
     final base = widget.paper ? TeiloColors.paper : TeiloColors.panel;
     final highlight = widget.paper
-        ? TeiloColors.ink.withValues(alpha: 0.12)
-        : TeiloColors.paper.withValues(alpha: 0.12);
-    final transparent = base.withValues(alpha: 0);
+        ? TeiloColors.ink.withValues(alpha: TeiloAlphas.inkTint)
+        : TeiloColors.paper.withValues(alpha: TeiloAlphas.inkTint);
+    final transparent = base.withValues(alpha: TeiloAlphas.none);
     final radius = TeiloBorders.all(widget.borderRadius);
     final shimmer = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: <Color>[transparent, highlight, transparent],
-          stops: const <double>[0.25, 0.5, 0.75],
+          stops: TeiloComponentMetrics.skeletonShimmerStops,
         ),
       ),
     );
+    final band = FractionallySizedBox(
+      widthFactor: TeiloComponentMetrics.skeletonShimmerWidthFactor,
+      heightFactor: 1,
+      child: shimmer,
+    );
+    final reducedBand = FractionallySizedBox(
+      widthFactor: TeiloComponentMetrics.skeletonReducedWidthFactor,
+      heightFactor: 1,
+      child: shimmer,
+    );
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return SizedBox(
       width: widget.width,
       height: widget.height,
@@ -97,24 +108,25 @@ class _TeiloSkeletonState extends State<TeiloSkeleton>
                 ? null
                 : Border.all(color: TeiloColors.lineHairline),
           ),
-          child: _reduced
-              ? Center(
-                  child: FractionallySizedBox(widthFactor: 0.6, child: shimmer),
-                )
-              : AnimatedBuilder(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (reduced)
+                Align(child: reducedBand)
+              else
+                AnimatedBuilder(
                   animation: _controller,
                   builder: (context, child) {
-                    final alignment = Alignment(
-                      -1.6 + 3.2 * _controller.value.clamp(0.0, 1.0),
-                      0,
-                    );
-                    return Align(alignment: alignment, child: child);
+                    final x =
+                        TeiloComponentMetrics.skeletonShimmerOrigin +
+                        TeiloComponentMetrics.skeletonShimmerSpan *
+                            _controller.value.clamp(0, 1);
+                    return Align(alignment: Alignment(x, 0), child: child);
                   },
-                  child: FractionallySizedBox(
-                    widthFactor: 0.55,
-                    child: shimmer,
-                  ),
+                  child: band,
                 ),
+            ],
+          ),
         ),
       ),
     );

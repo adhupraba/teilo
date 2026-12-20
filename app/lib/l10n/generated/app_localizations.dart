@@ -144,6 +144,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get keypadDelete;
+
+  /// Default semantic label for the decrement button on a stepper.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease'**
+  String get stepperDecrease;
+
+  /// Default semantic label for the increment button on a stepper.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase'**
+  String get stepperIncrease;
 }
 
 class _AppLocalizationsDelegate

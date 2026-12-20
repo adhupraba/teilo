@@ -35,5 +35,13 @@
   "keypadDelete": "Delete",
   "@keypadDelete": {
     "description": "Semantic label for the amount keypad delete key."
+  },
+  "stepperDecrease": "Decrease",
+  "@stepperDecrease": {
+    "description": "Default semantic label for the decrement button on a stepper."
+  },
+  "stepperIncrease": "Increase",
+  "@stepperIncrease": {
+    "description": "Default semantic label for the increment button on a stepper."
   }
 }

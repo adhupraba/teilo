@@ -30,75 +30,73 @@ class TeiloSearch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final valueStyle = TeiloTypography.body.copyWith(
-      fontSize: 14,
-      fontWeight: FontWeight.w500,
-      height: 1.2,
-      letterSpacing: -0.01 * 14,
-      color: TeiloColors.paper,
-    );
-    final hintStyle = valueStyle.copyWith(color: TeiloColors.faint);
+    const valueStyle = TeiloTypography.searchValue;
+    const hintStyle = TeiloTypography.searchPlaceholder;
     final clearLabel = clearSemanticLabel ?? l10n?.clearSearch ?? '';
 
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
         final hasText = value.text.isNotEmpty;
-        final bar = Container(
-          height: TeiloSpacing.x23,
-          decoration: BoxDecoration(
-            color: TeiloColors.panel,
-            borderRadius: TeiloBorders.all(TeiloRadii.lg),
-            border: Border.all(color: TeiloColors.lineHairline),
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: TeiloSpacing.x7),
-              const Icon(
-                LucideIcons.search,
-                size: TeiloSizes.iconSmall,
-                color: TeiloColors.faint,
-              ),
-              const SizedBox(width: TeiloSpacing.x5),
-              Expanded(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: TextField(
-                    controller: controller,
-                    onChanged: onChanged,
-                    style: valueStyle,
-                    cursorColor: TeiloColors.signal,
-                    decoration: InputDecoration.collapsed(
-                      hintText: placeholder,
-                      hintStyle: hintStyle,
-                    ),
-                  ),
+        final bar = SizedBox(
+          height: TeiloSizes.minTouchTarget,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: TeiloColors.panel,
+              borderRadius: TeiloBorders.all(TeiloRadii.search),
+              border: Border.all(color: TeiloColors.lineHairline),
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: TeiloSpacing.x7),
+                const Icon(
+                  LucideIcons.search,
+                  size: TeiloSizes.iconSmall,
+                  color: TeiloColors.faint,
                 ),
-              ),
-              if (hasText)
-                SizedBox.square(
-                  dimension: TeiloSizes.minTouchTarget,
-                  child: TeiloInteractive(
-                    key: const Key('teilo-search-clear'),
-                    semanticLabel: clearLabel,
-                    borderRadius: TeiloBorders.all(TeiloRadii.pill),
-                    pressedScale: 0.92,
-                    onTap: () {
-                      controller.clear();
-                      onChanged?.call('');
-                    },
-                    child: const Center(
-                      child: Icon(
-                        LucideIcons.x,
-                        size: TeiloSizes.iconSmall,
-                        color: TeiloColors.faint,
+                const SizedBox(width: TeiloSpacing.x5),
+                Expanded(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: TextField(
+                      controller: controller,
+                      onChanged: onChanged,
+                      style: valueStyle,
+                      cursorColor: TeiloColors.signal,
+                      decoration: InputDecoration.collapsed(
+                        hintText: placeholder,
+                        hintStyle: hintStyle,
                       ),
                     ),
                   ),
-                )
-              else
-                const SizedBox(width: TeiloSpacing.x7),
-            ],
+                ),
+                if (hasText)
+                  SizedBox.square(
+                    dimension: TeiloSizes.minTouchTarget,
+                    child: TeiloInteractive(
+                      key: const Key('teilo-search-clear'),
+                      semanticLabel: clearLabel,
+                      borderRadius: TeiloBorders.all(TeiloRadii.pill),
+                      pressedScale: TeiloComponentMetrics.pressedScaleSearch,
+                      minWidth: TeiloSizes.minTouchTarget,
+                      minHeight: TeiloSizes.minTouchTarget,
+                      onTap: () {
+                        controller.clear();
+                        onChanged?.call('');
+                      },
+                      child: const Center(
+                        child: Icon(
+                          LucideIcons.x,
+                          size: TeiloSizes.iconSmall,
+                          color: TeiloColors.faint,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(width: TeiloSpacing.x7),
+              ],
+            ),
           ),
         );
 

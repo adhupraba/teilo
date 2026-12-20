@@ -36,8 +36,10 @@ class TeiloBalanceChip extends StatelessWidget {
         border = TeiloColors.lineHairline;
     }
     return Container(
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 9),
+      height: TeiloComponentMetrics.chipHeight,
+      padding: const EdgeInsets.symmetric(
+        horizontal: TeiloComponentMetrics.chipPaddingHorizontal,
+      ),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: TeiloBorders.all(TeiloRadii.sm),

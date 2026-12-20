@@ -10,16 +10,15 @@ class TeiloOfflineStrip extends StatelessWidget {
   /// Plain-language sync message passed by the caller.
   final String text;
 
-  /// Whether this strip represents a retry/error condition.
+  /// Whether this strip represents a retry/error condition. Per `ui-spec.md`
+  /// §4, both offline and retrying strips use the signal-tinted treatment.
   final bool error;
 
   @override
   Widget build(BuildContext context) {
-    final accent = error ? TeiloColors.rose : TeiloColors.signal;
-    final border = error
-        ? TeiloColors.roseBorder35
-        : TeiloColors.signalBorder42;
-    final fill = error ? TeiloColors.roseTint08 : TeiloColors.signalTint12;
+    const accent = TeiloColors.signal;
+    const border = TeiloColors.signalBorder42;
+    const fill = TeiloColors.signalTint12;
     return Semantics(
       container: true,
       liveRegion: true,
@@ -39,15 +38,15 @@ class TeiloOfflineStrip extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 7,
-              height: 7,
+              width: TeiloComponentMetrics.dotSize,
+              height: TeiloComponentMetrics.dotSize,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: accent,
                 boxShadow: <BoxShadow>[
                   BoxShadow(
-                    color: accent.withValues(alpha: 0.2),
-                    spreadRadius: 3,
+                    color: accent.withValues(alpha: TeiloAlphas.halo),
+                    spreadRadius: TeiloComponentMetrics.dotHaloSpread,
                   ),
                 ],
               ),
@@ -56,13 +55,7 @@ class TeiloOfflineStrip extends StatelessWidget {
             Expanded(
               child: Text(
                 text.toUpperCase(),
-                style: TeiloTypography.labelMono.copyWith(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 9 * 0.05,
-                  height: 1.3,
-                  color: TeiloColors.muted,
-                ),
+                style: TeiloTypography.stripLabel,
               ),
             ),
           ],

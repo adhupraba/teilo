@@ -76,17 +76,8 @@ class _TeiloFieldState extends State<TeiloField> {
   @override
   Widget build(BuildContext context) {
     final focused = _focusNode.hasFocus;
-    final valueStyle = TeiloTypography.body.copyWith(
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
-      height: 1.2,
-      letterSpacing: -0.01 * 15,
-      color: TeiloColors.paper,
-    );
-    final placeholderStyle = valueStyle.copyWith(
-      color: TeiloColors.faint,
-      fontWeight: FontWeight.w500,
-    );
+    const valueStyle = TeiloTypography.fieldValue;
+    const placeholderStyle = TeiloTypography.fieldPlaceholder;
     final radius = TeiloBorders.all(TeiloRadii.key);
 
     final input = Material(
@@ -212,7 +203,10 @@ class _TeiloFieldState extends State<TeiloField> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Opacity(opacity: widget.readOnly ? 0.72 : 1, child: field),
+          Opacity(
+            opacity: widget.readOnly ? TeiloAlphas.readOnly : TeiloAlphas.full,
+            child: field,
+          ),
           ...messages,
         ],
       ),

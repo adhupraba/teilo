@@ -56,16 +56,29 @@ class _TeiloSplitBarState extends State<TeiloSplitBar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final motion = TeiloMotion.resolve(context);
-    _reduced = motion.reducedMotion;
     _curve = motion.springCurve;
-    _controller
-      ..duration = motion.splitBar
-      ..value = _reduced ? 1 : 0;
+    _controller.duration = motion.splitBar;
+    final reduced = motion.reducedMotion;
     if (!_configured) {
       _configured = true;
-      if (!_reduced) {
-        _controller.forward(from: 0);
+      _reduced = reduced;
+      if (reduced) {
+        _controller.value = 1;
+      } else {
+        _controller
+          ..value = 0
+          ..forward(from: 0);
       }
+      return;
+    }
+    if (reduced == _reduced) {
+      return;
+    }
+    _reduced = reduced;
+    if (reduced) {
+      _controller
+        ..stop()
+        ..value = 1;
     }
   }
 

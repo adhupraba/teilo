@@ -28,23 +28,23 @@ class TeiloGroupTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double radius;
-    final double fontSize;
+    final TextStyle monogramStyle;
     if (size == TeiloSizes.groupTileSmall) {
       radius = TeiloRadii.groupTileSmall;
-      fontSize = 11;
+      monogramStyle = TeiloTypography.groupTileMonogramSmall;
     } else if (size == TeiloSizes.groupTileLarge) {
       radius = TeiloRadii.groupTileLarge;
-      fontSize = 21;
+      monogramStyle = TeiloTypography.groupTileMonogramLarge;
     } else if (size == TeiloSizes.groupTileXl) {
       radius = TeiloRadii.groupTileXl;
-      fontSize = 28;
+      monogramStyle = TeiloTypography.groupTileMonogramXl;
     } else {
       radius = TeiloRadii.groupTile;
-      fontSize = 15;
+      monogramStyle = TeiloTypography.groupTileMonogram;
     }
     final iconSize = size >= TeiloSizes.groupTileLarge
-        ? size * 0.5
-        : size * 51 / 110;
+        ? size * TeiloComponentMetrics.groupTileIconFactorLarge
+        : size * TeiloComponentMetrics.groupTileIconFactor;
     final foreground = TeiloToneColors.foreground(tone);
     final Widget content;
     if (icon != null) {
@@ -55,22 +55,14 @@ class TeiloGroupTile extends StatelessWidget {
         child: Text(
           code.toUpperCase(),
           maxLines: 1,
-          style: TextStyle(
-            fontFamily: TeiloTypography.fontFamilyDisplay,
-            fontVariations: const <FontVariation>[FontVariation('wdth', 90)],
-            fontWeight: FontWeight.w800,
-            fontSize: fontSize,
-            letterSpacing: -0.02 * fontSize,
-            height: 1,
-            color: foreground,
-          ),
+          style: monogramStyle.copyWith(color: foreground),
         ),
       );
     }
     return Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.12),
+      padding: EdgeInsets.all(size * TeiloComponentMetrics.tileInsetFactor),
       decoration: BoxDecoration(
         color: TeiloToneColors.fill(tone),
         borderRadius: TeiloBorders.all(radius),

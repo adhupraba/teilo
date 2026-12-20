@@ -27,7 +27,6 @@ class TeiloCategoryTile extends StatelessWidget {
     final radius = small
         ? TeiloRadii.categoryTileSmall
         : TeiloRadii.categoryTile;
-    final fontSize = small ? 8.0 : size * 10 / 38;
     final Color textColor;
     final Color fill;
     final Color border;
@@ -43,7 +42,7 @@ class TeiloCategoryTile extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.12),
+      padding: EdgeInsets.all(size * TeiloComponentMetrics.tileInsetFactor),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: TeiloBorders.all(radius),
@@ -55,13 +54,11 @@ class TeiloCategoryTile extends StatelessWidget {
         child: Text(
           code.toUpperCase(),
           maxLines: 1,
-          style: TeiloTypography.labelMono.copyWith(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w700,
-            letterSpacing: fontSize * 0.04,
-            height: 1,
-            color: textColor,
-          ),
+          style:
+              (small
+                      ? TeiloTypography.categoryTileCodeSmall
+                      : TeiloTypography.categoryTileCode)
+                  .copyWith(color: textColor),
         ),
       ),
     );

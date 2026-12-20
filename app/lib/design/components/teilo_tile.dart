@@ -58,7 +58,9 @@ abstract final class TeiloToneColors {
   static Color tint(TeiloTone tone) {
     return switch (tone) {
       TeiloTone.sig => TeiloColors.signalTint12,
-      TeiloTone.paper => TeiloColors.paper.withValues(alpha: 0.1),
+      TeiloTone.paper => TeiloColors.paper.withValues(
+        alpha: TeiloAlphas.paperTint,
+      ),
       TeiloTone.acid => TeiloColors.acidTint07,
       TeiloTone.rose => TeiloColors.roseTint08,
       TeiloTone.dim || TeiloTone.code => TeiloColors.panel2,
@@ -69,7 +71,9 @@ abstract final class TeiloToneColors {
   static Color border(TeiloTone tone) {
     return switch (tone) {
       TeiloTone.sig => TeiloColors.signalBorder42,
-      TeiloTone.paper => TeiloColors.paper.withValues(alpha: 0.3),
+      TeiloTone.paper => TeiloColors.paper.withValues(
+        alpha: TeiloAlphas.paperBorder,
+      ),
       TeiloTone.acid => TeiloColors.acidBorder30,
       TeiloTone.rose => TeiloColors.roseBorder35,
       TeiloTone.dim || TeiloTone.code => TeiloColors.lineHairline,
@@ -127,7 +131,7 @@ class TeiloTile extends StatelessWidget {
     return TeiloInteractive(
       onTap: onTap,
       semanticLabel: semanticLabel,
-      pressedScale: 0.985,
+      pressedScale: TeiloComponentMetrics.pressedScaleTile,
       borderRadius: radiusShape,
       child: surface,
     );
@@ -150,7 +154,7 @@ class TeiloInteractive extends StatefulWidget {
     this.selected,
     this.toggled,
     this.checked,
-    this.pressedScale = 0.96,
+    this.pressedScale = TeiloComponentMetrics.pressedScaleDefault,
     this.borderRadius,
     this.minWidth,
     this.minHeight,

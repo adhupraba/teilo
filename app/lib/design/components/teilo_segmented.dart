@@ -55,8 +55,10 @@ class TeiloSegmented<T> extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.hasBoundedWidth
             ? constraints.maxWidth
-            : TeiloSizes.deviceWidth - TeiloSpacing.screenHorizontal * 2;
-        final slotWidth = (width - pad * 2) / safeColumns;
+            : TeiloSizes.deviceWidth -
+                  TeiloSpacing.screenHorizontal -
+                  TeiloSpacing.screenHorizontal;
+        final slotWidth = (width - pad - pad) / safeColumns;
         final selectedRow = selectedIndex < 0
             ? 0
             : selectedIndex ~/ safeColumns;
@@ -80,7 +82,7 @@ class TeiloSegmented<T> extends StatelessWidget {
                   semanticLabel: option.label,
                   selected: isSelected,
                   borderRadius: TeiloBorders.all(TeiloRadii.md),
-                  pressedScale: 0.97,
+                  pressedScale: TeiloComponentMetrics.pressedScaleSegmented,
                   minHeight: rowHeight,
                   child: Center(
                     child: Padding(
@@ -93,11 +95,7 @@ class TeiloSegmented<T> extends StatelessWidget {
                           option.label.toUpperCase(),
                           maxLines: 1,
                           softWrap: false,
-                          style: TeiloTypography.labelMono.copyWith(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 9.5 * 0.07,
-                            height: 1,
+                          style: TeiloTypography.segmentedLabel.copyWith(
                             color: isSelected
                                 ? TeiloColors.ink
                                 : TeiloColors.muted,
@@ -138,17 +136,25 @@ class TeiloSegmented<T> extends StatelessWidget {
                       left: pad + selectedCol * slotWidth,
                       top: pad + selectedRow * rowHeight,
                       width: slotWidth,
-                      height: rowHeight - pad * 2,
+                      height: rowHeight - pad - pad,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: TeiloColors.signal,
                           borderRadius: TeiloBorders.all(TeiloRadii.md),
                           boxShadow: <BoxShadow>[
                             BoxShadow(
-                              color: TeiloColors.signal.withValues(alpha: 0.9),
-                              offset: const Offset(0, 8),
-                              blurRadius: 18,
-                              spreadRadius: -10,
+                              color: TeiloColors.signal.withValues(
+                                alpha: TeiloAlphas.shadowStrong,
+                              ),
+                              offset: const Offset(
+                                0,
+                                TeiloComponentMetrics
+                                    .segmentedThumbShadowOffsetY,
+                              ),
+                              blurRadius: TeiloComponentMetrics
+                                  .segmentedThumbShadowBlur,
+                              spreadRadius: TeiloComponentMetrics
+                                  .segmentedThumbShadowSpread,
                             ),
                           ],
                         ),

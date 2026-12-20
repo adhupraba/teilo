@@ -28,10 +28,10 @@ class TeiloAvatar extends StatelessWidget {
       TeiloSizes.avatarLarge => TeiloRadii.avatarLarge,
       _ => TeiloRadii.avatar,
     };
-    final fontSize = switch (size) {
-      TeiloSizes.avatarSmall => 9.0,
-      TeiloSizes.avatarLarge => 18.0,
-      _ => 12.0,
+    final style = switch (size) {
+      TeiloSizes.avatarSmall => TeiloTypography.avatarInitialsSmall,
+      TeiloSizes.avatarLarge => TeiloTypography.avatarInitialsLarge,
+      _ => TeiloTypography.avatarInitials,
     };
     final foreground = TeiloToneColors.foreground(tone);
     return Container(
@@ -43,20 +43,13 @@ class TeiloAvatar extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Padding(
-        padding: EdgeInsets.all(size * 0.12),
+        padding: EdgeInsets.all(size * TeiloComponentMetrics.tileInsetFactor),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             initials.toUpperCase(),
             maxLines: 1,
-            style: TextStyle(
-              fontFamily: TeiloTypography.fontFamilyDisplay,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.01 * fontSize,
-              height: 1,
-              color: foreground,
-            ),
+            style: style.copyWith(color: foreground),
           ),
         ),
       ),

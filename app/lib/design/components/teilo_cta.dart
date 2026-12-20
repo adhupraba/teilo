@@ -66,31 +66,29 @@ class TeiloCta extends StatelessWidget {
       TeiloCtaState.busy => const <BoxShadow>[TeiloShadows.cta],
       TeiloCtaState.saved => <BoxShadow>[
         TeiloShadows.cta.copyWith(
-          color: TeiloColors.acid.withValues(alpha: 0.8),
+          color: TeiloColors.acid.withValues(alpha: TeiloAlphas.shadowMedium),
         ),
       ],
       TeiloCtaState.danger => <BoxShadow>[
         TeiloShadows.cta.copyWith(
-          color: TeiloColors.rose.withValues(alpha: 0.8),
+          color: TeiloColors.rose.withValues(alpha: TeiloAlphas.shadowMedium),
         ),
       ],
       TeiloCtaState.disabled => const <BoxShadow>[],
     };
 
-    final labelStyle = TeiloTypography.labelCta.copyWith(
-      fontSize: 11.5,
-      fontWeight: FontWeight.w800,
-      letterSpacing: 11.5 * 0.10,
-      height: 1,
-      color: foreground,
-    );
+    final labelStyle = TeiloTypography.labelCta.copyWith(color: foreground);
 
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (state == TeiloCtaState.saved) ...[
-          const DrawCheck(size: 18, circleColor: null, strokeWidth: 2.4),
+          const DrawCheck(
+            size: TeiloComponentMetrics.ctaIconSize,
+            circleColor: null,
+            strokeWidth: TeiloComponentMetrics.ctaCheckStroke,
+          ),
           const SizedBox(width: TeiloSpacing.x3),
         ],
         Text(
@@ -109,8 +107,8 @@ class TeiloCta extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: TeiloSizes.ctaHeight),
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
-        horizontal: TeiloSpacing.x8,
-        vertical: TeiloSpacing.x4,
+        horizontal: TeiloComponentMetrics.ctaPaddingHorizontal,
+        vertical: TeiloComponentMetrics.ctaPaddingVertical,
       ),
       decoration: BoxDecoration(
         color: fill,
@@ -119,7 +117,9 @@ class TeiloCta extends StatelessWidget {
       ),
       child: Center(
         child: Opacity(
-          opacity: state == TeiloCtaState.busy ? 0.72 : 1,
+          opacity: state == TeiloCtaState.busy
+              ? TeiloAlphas.busy
+              : TeiloAlphas.full,
           child: FittedBox(fit: BoxFit.scaleDown, child: content),
         ),
       ),
@@ -132,7 +132,7 @@ class TeiloCta extends StatelessWidget {
         enabled: interactive,
         semanticLabel: effectiveLabel,
         borderRadius: TeiloBorders.all(TeiloRadii.cta),
-        pressedScale: 0.985,
+        pressedScale: TeiloComponentMetrics.pressedScaleCta,
         minHeight: TeiloSizes.ctaHeight,
         child: button,
       ),
@@ -179,26 +179,14 @@ class TeiloTextButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseUi = TeiloTypography.body.copyWith(
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
-      height: 1.2,
+    final baseUi = TeiloTypography.textButton.copyWith(
       color: switch (variant) {
         TeiloTextButtonVariant.danger => TeiloColors.rose,
-        TeiloTextButtonVariant.quiet => TeiloColors.muted,
         _ => TeiloColors.signal,
       },
     );
     final quiet = variant == TeiloTextButtonVariant.quiet;
-    final style = quiet
-        ? TeiloTypography.labelMono.copyWith(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 9.5 * 0.06,
-            height: 1,
-            color: TeiloColors.muted,
-          )
-        : baseUi;
+    final style = quiet ? TeiloTypography.quietTextButton : baseUi;
     final text = Text(
       quiet ? label.toUpperCase() : label,
       maxLines: 1,
@@ -214,11 +202,17 @@ class TeiloTextButton extends StatelessWidget {
         child: Center(child: text),
       );
     } else if (variant == TeiloTextButtonVariant.quiet) {
-      child = SizedBox(height: 36, child: Center(child: text));
+      child = SizedBox(
+        height: TeiloComponentMetrics.textButtonQuietHeight,
+        child: Center(child: text),
+      );
     } else if (variant == TeiloTextButtonVariant.inline) {
       child = text;
     } else {
-      child = SizedBox(height: 44, child: Center(child: text));
+      child = SizedBox(
+        height: TeiloComponentMetrics.textButtonHeight,
+        child: Center(child: text),
+      );
     }
 
     final minWidth = variant == TeiloTextButtonVariant.inline
@@ -237,7 +231,7 @@ class TeiloTextButton extends StatelessWidget {
     return TeiloInteractive(
       onTap: onTap,
       semanticLabel: label,
-      pressedScale: 0.985,
+      pressedScale: TeiloComponentMetrics.pressedScaleTextButton,
       borderRadius: TeiloBorders.all(TeiloRadii.sm),
       minWidth: minWidth,
       minHeight: minHeight,

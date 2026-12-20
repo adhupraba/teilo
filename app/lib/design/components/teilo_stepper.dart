@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/components/teilo_tile.dart';
 import 'package:teilo/design/tokens/tokens.dart';
+import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Inline −/value/+ pill stepper for percent, shares, exact and payer rows.
 class TeiloStepper extends StatelessWidget {
@@ -40,6 +41,9 @@ class TeiloStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final decLabel = decSemanticLabel ?? l10n?.stepperDecrease ?? '';
+    final incLabel = incSemanticLabel ?? l10n?.stepperIncrease ?? '';
     Widget button({
       required Key key,
       required IconData icon,
@@ -54,7 +58,7 @@ class TeiloStepper extends StatelessWidget {
         enabled: enabled,
         semanticLabel: semanticLabel,
         borderRadius: TeiloBorders.all(TeiloRadii.sm),
-        pressedScale: 0.92,
+        pressedScale: TeiloComponentMetrics.pressedScaleStepper,
         minWidth: TeiloSizes.minTouchTarget,
         minHeight: TeiloSizes.minTouchTarget,
         child: SizedBox(
@@ -67,18 +71,12 @@ class TeiloStepper extends StatelessWidget {
       );
     }
 
-    final valueStyle = TeiloTypography.labelMono.copyWith(
-      fontSize: 10,
-      fontWeight: FontWeight.w700,
-      height: 1,
-      color: TeiloColors.paper,
-      fontFeatures: TeiloTypography.tabularFigures,
-    );
+    const valueStyle = TeiloTypography.stepperValue;
 
     return Container(
       decoration: BoxDecoration(
         color: TeiloColors.graphite,
-        borderRadius: TeiloBorders.all(TeiloRadii.md),
+        borderRadius: TeiloBorders.all(TeiloRadii.step),
         border: Border.all(color: TeiloColors.lineHairline),
       ),
       child: Row(
@@ -89,10 +87,12 @@ class TeiloStepper extends StatelessWidget {
             icon: LucideIcons.minus,
             enabled: canDec,
             onTap: onDec,
-            semanticLabel: decSemanticLabel,
+            semanticLabel: decLabel,
           ),
           ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 58),
+            constraints: const BoxConstraints(
+              minWidth: TeiloComponentMetrics.stepperValueMinWidth,
+            ),
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -105,7 +105,7 @@ class TeiloStepper extends StatelessWidget {
             icon: LucideIcons.plus,
             enabled: canInc,
             onTap: onInc,
-            semanticLabel: incSemanticLabel,
+            semanticLabel: incLabel,
           ),
         ],
       ),

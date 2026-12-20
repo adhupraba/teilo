@@ -71,4 +71,37 @@ abstract final class TeiloRadii {
 
   /// Small category code tile corner radius.
   static const double categoryTileSmall = 8;
+
+  /// Small key corner radius (`key.sm`).
+  static const double keySmall = 11;
+
+  /// Tall key corner radius (`key.tall`).
+  static const double keyTall = 17;
+
+  /// Search bar corner radius.
+  static const double search = 15;
+
+  /// Segmented control outer radius.
+  static const double segmented = 17;
+
+  /// Segmented control thumb radius.
+  static const double segmentedThumb = 13;
+
+  /// Stepper pill radius.
+  static const double step = 13;
+
+  /// Stepper button radius.
+  static const double stepButton = 10;
+
+  /// Keypad button radius.
+  static const double keypadKey = 15;
+
+  /// Notice toast radius.
+  static const double notice = 18;
+
+  /// Checkbox square radius.
+  static const double checkbox = 7;
+
+  /// Keypad caret radius.
+  static const double caret = 2;
 }

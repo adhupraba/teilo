@@ -22,8 +22,8 @@ class TeiloToggle extends StatelessWidget {
     final track = AnimatedContainer(
       duration: motion.quick,
       curve: motion.easeStandard,
-      width: 50,
-      height: 30,
+      width: TeiloComponentMetrics.toggleTrackWidth,
+      height: TeiloComponentMetrics.toggleTrackHeight,
       decoration: BoxDecoration(
         color: value ? TeiloColors.signal : TeiloColors.panel2,
         borderRadius: TeiloBorders.all(TeiloRadii.pill),
@@ -34,7 +34,9 @@ class TeiloToggle extends StatelessWidget {
       child: Stack(
         children: [
           TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: value ? 20 : 0),
+            tween: Tween<double>(
+              end: value ? TeiloComponentMetrics.toggleKnobTravel : 0,
+            ),
             duration: motion.pop,
             curve: motion.springCurve,
             builder: (context, translation, child) {
@@ -44,12 +46,15 @@ class TeiloToggle extends StatelessWidget {
               );
             },
             child: Padding(
-              padding: const EdgeInsets.only(left: TeiloSpacing.x1 + 1, top: 3),
+              padding: const EdgeInsets.only(
+                left: TeiloComponentMetrics.toggleKnobInset,
+                top: TeiloComponentMetrics.toggleKnobInset,
+              ),
               child: AnimatedContainer(
                 duration: motion.quick,
                 curve: motion.easeStandard,
-                width: 22,
-                height: 22,
+                width: TeiloComponentMetrics.toggleKnob,
+                height: TeiloComponentMetrics.toggleKnob,
                 decoration: BoxDecoration(
                   color: value ? TeiloColors.ink : TeiloColors.paper,
                   shape: BoxShape.circle,
@@ -69,7 +74,10 @@ class TeiloToggle extends StatelessWidget {
       borderRadius: TeiloBorders.all(TeiloRadii.pill),
       minWidth: TeiloSizes.minTouchTarget,
       minHeight: TeiloSizes.minTouchTarget,
-      child: SizedBox(width: 50, child: Center(child: track)),
+      child: SizedBox(
+        width: TeiloComponentMetrics.toggleTrackWidth,
+        child: Center(child: track),
+      ),
     );
   }
 }

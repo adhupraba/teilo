@@ -91,11 +91,9 @@ class _TeiloBannerState extends State<TeiloBanner>
     final card = TeiloGlassSurface(
       style: widget.glassStyle,
       borderRadius: borderRadius,
-      padding: const EdgeInsets.fromLTRB(
-        TeiloSpacing.x7,
-        TeiloSpacing.x6,
-        TeiloSpacing.x7,
-        TeiloSpacing.x6,
+      padding: const EdgeInsets.symmetric(
+        horizontal: TeiloComponentMetrics.bannerPaddingHorizontal,
+        vertical: TeiloComponentMetrics.bannerPaddingVertical,
       ),
       child: Row(
         children: [
@@ -113,12 +111,7 @@ class _TeiloBannerState extends State<TeiloBanner>
                         widget.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TeiloTypography.bodySmall.copyWith(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          height: 1.2,
-                          color: TeiloColors.paper,
-                        ),
+                        style: TeiloTypography.bannerTitle,
                       ),
                     ),
                     if (widget.time != null)
@@ -138,10 +131,10 @@ class _TeiloBannerState extends State<TeiloBanner>
                   widget.body,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TeiloTypography.bodySmall.copyWith(
-                    fontSize: 12.5,
-                    height: 1.35,
-                    color: TeiloColors.paper.withValues(alpha: 0.92),
+                  style: TeiloTypography.bannerBody.copyWith(
+                    color: TeiloColors.paper.withValues(
+                      alpha: TeiloAlphas.bannerBody,
+                    ),
                   ),
                 ),
               ],
@@ -151,15 +144,28 @@ class _TeiloBannerState extends State<TeiloBanner>
       ),
     );
 
-    final interactive = widget.onTap == null
-        ? card
-        : TeiloInteractive(
-            onTap: widget.onTap,
-            semanticLabel: widget.title,
-            borderRadius: borderRadius,
-            pressedScale: 0.98,
-            child: card,
-          );
+    final fullLabel = <String>[
+      widget.title,
+      widget.body,
+      if (widget.time != null) widget.time!,
+    ].join(', ');
+    final Widget interactive;
+    if (widget.onTap == null) {
+      interactive = Semantics(
+        container: true,
+        label: fullLabel,
+        excludeSemantics: true,
+        child: card,
+      );
+    } else {
+      interactive = TeiloInteractive(
+        onTap: widget.onTap,
+        semanticLabel: fullLabel,
+        borderRadius: borderRadius,
+        pressedScale: TeiloComponentMetrics.pressedScaleBanner,
+        child: card,
+      );
+    }
 
     if (_reduced) {
       return interactive;
@@ -169,10 +175,15 @@ class _TeiloBannerState extends State<TeiloBanner>
       opacity: _animation,
       child: SlideTransition(
         position: _animation.drive(
-          Tween<Offset>(begin: const Offset(0, -0.3), end: Offset.zero),
+          Tween<Offset>(
+            begin: const Offset(0, TeiloComponentMetrics.bannerSlideOffset),
+            end: Offset.zero,
+          ),
         ),
         child: ScaleTransition(
-          scale: _animation.drive(Tween<double>(begin: 0.9, end: 1)),
+          scale: _animation.drive(
+            Tween<double>(begin: TeiloComponentMetrics.bannerScaleFrom, end: 1),
+          ),
           child: interactive,
         ),
       ),

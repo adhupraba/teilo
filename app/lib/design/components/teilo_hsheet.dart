@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/components/teilo_cta.dart';
 import 'package:teilo/design/components/teilo_tile.dart';
@@ -52,6 +53,7 @@ class _TeiloHSheetState extends State<TeiloHSheet>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late Animation<double> _animation;
+  late final FocusScopeNode _scopeNode;
   bool _configured = false;
   bool _reduced = false;
 
@@ -60,6 +62,12 @@ class _TeiloHSheetState extends State<TeiloHSheet>
     super.initState();
     _controller = AnimationController(vsync: this);
     _animation = const AlwaysStoppedAnimation<double>(0);
+    _scopeNode = FocusScopeNode(debugLabel: 'TeiloSheetScope');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _scopeNode.requestFocus();
+      }
+    });
   }
 
   @override
@@ -86,6 +94,7 @@ class _TeiloHSheetState extends State<TeiloHSheet>
   @override
   void dispose() {
     _controller.dispose();
+    _scopeNode.dispose();
     super.dispose();
   }
 
@@ -209,48 +218,89 @@ class _TeiloHSheetState extends State<TeiloHSheet>
       ),
     );
 
-    final scrim = Semantics(
-      container: true,
-      button: widget.onDismiss != null,
-      label: dismissLabel,
-      onTap: widget.onDismiss,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const Key('teilo-hsheet-scrim'),
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onDismiss,
-        child: const ColoredBox(color: TeiloColors.scrim),
-      ),
+    final scrim = ModalBarrier(
+      key: const Key('teilo-hsheet-scrim'),
+      dismissible: widget.onDismiss != null,
+      onDismiss: widget.onDismiss,
+      color: TeiloColors.scrim,
+      semanticsLabel: widget.onDismiss != null ? dismissLabel : null,
     );
 
     if (_reduced) {
-      return Stack(
-        children: [
-          Positioned.fill(child: scrim),
-          Positioned(left: 0, right: 0, bottom: 0, child: sheetContent),
-        ],
+      return _wrapModal(
+        Stack(
+          children: [
+            Positioned.fill(child: scrim),
+            Positioned(left: 0, right: 0, bottom: 0, child: sheetContent),
+          ],
+        ),
+        label: widget.title ?? dismissLabel,
       );
     }
 
-    final slideOffset = isIos ? 1.05 : 0.08;
+    final slideOffset = isIos
+        ? TeiloComponentMetrics.hsheetIosSlideOffset
+        : TeiloComponentMetrics.hsheetAndroidSlideOffset;
     final slide = SlideTransition(
       position: _animation.drive(
         Tween<Offset>(begin: Offset(0, slideOffset), end: Offset.zero),
       ),
       child: sheetContent,
     );
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: FadeTransition(opacity: _animation, child: scrim),
+    return _wrapModal(
+      Stack(
+        children: [
+          Positioned.fill(
+            child: FadeTransition(opacity: _animation, child: scrim),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: FadeTransition(opacity: _animation, child: slide),
+          ),
+        ],
+      ),
+      label: widget.title ?? dismissLabel,
+    );
+  }
+
+  Widget _wrapModal(Widget child, {required String label}) {
+    return BlockSemantics(
+      child: PopScope(
+        canPop: widget.onDismiss == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) {
+            widget.onDismiss?.call();
+          }
+        },
+        child: Shortcuts(
+          shortcuts: const <ShortcutActivator, Intent>{
+            SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+            SingleActivator(LogicalKeyboardKey.goBack): DismissIntent(),
+          },
+          child: Actions(
+            actions: <Type, Action<Intent>>{
+              DismissIntent: CallbackAction<DismissIntent>(
+                onInvoke: (_) {
+                  widget.onDismiss?.call();
+                  return null;
+                },
+              ),
+            },
+            child: Semantics(
+              scopesRoute: true,
+              explicitChildNodes: true,
+              label: label,
+              child: FocusScope(
+                node: _scopeNode,
+                autofocus: true,
+                child: FocusTraversalGroup(child: child),
+              ),
+            ),
+          ),
         ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: FadeTransition(opacity: _animation, child: slide),
-        ),
-      ],
+      ),
     );
   }
 }

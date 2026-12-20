@@ -373,6 +373,10 @@ void main() {
       await tester.pump();
       expect(queries.last, 'bob');
       expect(find.byKey(const Key('teilo-search-clear')), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('teilo-search-clear'))),
+        const Size(TeiloSizes.minTouchTarget, TeiloSizes.minTouchTarget),
+      );
 
       await tester.tap(find.byKey(const Key('teilo-search-clear')));
       await tester.pump();
@@ -665,6 +669,62 @@ void main() {
       expect(controller.text, '4');
       expect(find.text('¥'), findsOneWidget);
       expect(find.text('4'), findsWidgets);
+    });
+  });
+
+  group('accessibility regression fixes', () {
+    testWidgets('stepper buttons expose localized default semantics', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      var dec = 0;
+      var inc = 0;
+      await pumpTeilo(
+        tester,
+        componentHost(TeiloStepper('25%', () => dec++, () => inc++)),
+      );
+      expect(find.bySemanticsLabel('Decrease'), findsOneWidget);
+      expect(find.bySemanticsLabel('Increase'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Decrease')),
+        isSemantics(label: 'Decrease', isButton: true, hasTapAction: true),
+      );
+      await tester.tap(find.bySemanticsLabel('Decrease'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Increase'));
+      await tester.pump();
+      expect(dec, 1);
+      expect(inc, 1);
+      semantics.dispose();
+    });
+
+    testWidgets('checkbox merges with an adjacent row label', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpTeilo(
+        tester,
+        componentHost(
+          MergeSemantics(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TeiloCheckbox(false, (_) {}),
+                const SizedBox(width: 8),
+                const Text('Ana'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Ana')),
+        isSemantics(
+          label: 'Ana',
+          hasCheckedState: true,
+          isChecked: false,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
     });
   });
 }

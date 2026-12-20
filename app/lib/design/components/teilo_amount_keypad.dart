@@ -131,26 +131,23 @@ class _TeiloAmountKeypadState extends State<TeiloAmountKeypad>
     required String semanticLabel,
     bool isDelete = false,
   }) {
-    final textStyle = TeiloTypography.rowAmount.copyWith(
-      fontSize: 22,
-      fontWeight: FontWeight.w700,
-      color: TeiloColors.paper,
-      fontVariations: const <FontVariation>[FontVariation('wdth', 105)],
-    );
+    const textStyle = TeiloTypography.keypadKey;
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(
+          horizontal: TeiloComponentMetrics.keypadKeySeparation,
+        ),
         child: TeiloInteractive(
           key: key,
           onTap: onTap,
           semanticLabel: semanticLabel,
           borderRadius: TeiloBorders.all(TeiloRadii.lg),
-          pressedScale: 0.95,
-          minHeight: 52,
+          pressedScale: TeiloComponentMetrics.pressedScaleKeypad,
+          minHeight: TeiloComponentMetrics.keypadKeyHeight,
           child: Container(
-            height: 52,
+            height: TeiloComponentMetrics.keypadKeyHeight,
             decoration: BoxDecoration(
-              color: TeiloColors.paper.withValues(alpha: 0.1),
+              color: TeiloColors.paper.withValues(alpha: TeiloAlphas.paperTint),
               borderRadius: TeiloBorders.all(TeiloRadii.lg),
             ),
             alignment: Alignment.center,
@@ -180,23 +177,9 @@ class _TeiloAmountKeypadState extends State<TeiloAmountKeypad>
     final doneLabel = widget.doneLabel ?? l10n?.done ?? '';
     final deleteLabel = l10n?.keypadDelete ?? '';
 
-    final hintStyle = TeiloTypography.labelMono.copyWith(
-      fontSize: 9,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 9 * 0.05,
-      height: 1.2,
-      color: TeiloColors.paper,
-    );
-    final amountStyle = TeiloTypography.amount.copyWith(
-      fontSize: 40,
-      height: 1,
-      color: TeiloColors.paper,
-      fontFeatures: TeiloTypography.tabularFigures,
-    );
-    final symbolStyle = amountStyle.copyWith(
-      fontSize: 22,
-      color: TeiloColors.signal,
-    );
+    const hintStyle = TeiloTypography.keypadHint;
+    const amountStyle = TeiloTypography.keypadAmount;
+    const symbolStyle = TeiloTypography.keypadSymbol;
 
     final rows = <Widget>[
       Row(
@@ -347,11 +330,11 @@ class _TeiloAmountKeypadState extends State<TeiloAmountKeypad>
                         child: Container(
                           key: const Key('teilo-keypad-caret'),
                           width: TeiloSizes.flashBarWidth,
-                          height: 32,
+                          height: TeiloComponentMetrics.keypadCaretHeight,
                           margin: const EdgeInsets.only(left: TeiloSpacing.x2),
                           decoration: BoxDecoration(
                             color: TeiloColors.signal,
-                            borderRadius: TeiloBorders.all(2),
+                            borderRadius: TeiloBorders.all(TeiloRadii.caret),
                           ),
                         ),
                       ),
@@ -363,7 +346,8 @@ class _TeiloAmountKeypadState extends State<TeiloAmountKeypad>
           ),
           const SizedBox(height: TeiloSpacing.x5),
           for (var index = 0; index < rows.length; index++) ...[
-            if (index > 0) const SizedBox(height: 6),
+            if (index > 0)
+              const SizedBox(height: TeiloComponentMetrics.keypadRowGap),
             rows[index],
           ],
         ],

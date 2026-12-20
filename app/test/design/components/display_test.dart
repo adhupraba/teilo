@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -365,4 +368,209 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('component regression fixes', () {
+    testWidgets('skeleton shimmer paints and phase frames differ', (
+      tester,
+    ) async {
+      const boundaryKey = Key('skeleton-boundary');
+      await pumpTeilo(
+        tester,
+        componentHost(
+          const RepaintBoundary(
+            key: boundaryKey,
+            child: SizedBox(width: 200, height: 100, child: TeiloSkeleton()),
+          ),
+        ),
+      );
+      final first = await _capturePixels(tester, boundaryKey);
+      await tester.pump(TeiloMotion.sweep * 0.25);
+      final quarter = await _capturePixels(tester, boundaryKey);
+      await tester.pump(TeiloMotion.sweep * 0.25);
+      final mid = await _capturePixels(tester, boundaryKey);
+      expect(_differentPixels(first, quarter), greaterThan(1000));
+      expect(_differentPixels(quarter, mid), greaterThan(1000));
+      expect(_differentPixels(first, mid), greaterThan(1000));
+    });
+
+    testWidgets('skeleton reduced shimmer is visible and resumes on toggle', (
+      tester,
+    ) async {
+      const boundaryKey = Key('skeleton-reduced-boundary');
+      var reduced = true;
+      late StateSetter setHost;
+      await pumpTeilo(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHost = setState;
+            return componentHost(
+              RepaintBoundary(
+                key: boundaryKey,
+                child: SizedBox(
+                  width: 200,
+                  height: 100,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(disableAnimations: reduced),
+                    child: const TeiloSkeleton(),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      final shimmer = find.descendant(
+        of: find.byType(TeiloSkeleton),
+        matching: find.byWidgetPredicate((widget) {
+          if (widget is! DecoratedBox) {
+            return false;
+          }
+          final decoration = widget.decoration;
+          return decoration is BoxDecoration && decoration.gradient != null;
+        }),
+      );
+      expect(shimmer, findsOneWidget);
+      expect(tester.getSize(shimmer).height, 100);
+      expect(tester.getSize(shimmer).width, greaterThan(0));
+
+      final staticFrame = await _capturePixels(tester, boundaryKey);
+      setHost(() => reduced = false);
+      await tester.pump();
+      await tester.pump(TeiloMotion.sweep * 0.25);
+      final moving = await _capturePixels(tester, boundaryKey);
+      expect(_differentPixels(staticFrame, moving), greaterThan(500));
+    });
+
+    testWidgets('split bar stays filled when MediaQuery changes', (
+      tester,
+    ) async {
+      var reduced = false;
+      late StateSetter setHost;
+      await pumpTeilo(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHost = setState;
+            return componentHost(
+              SizedBox(
+                width: 300,
+                child: MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(disableAnimations: reduced),
+                  child: const TeiloSplitBar([
+                    TeiloSplitSegment(tone: TeiloTone.sig, value: 0.5),
+                    TeiloSplitSegment(tone: TeiloTone.rose, value: 0.5),
+                  ]),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      await tester.pump(TeiloMotion.splitBar);
+      final segments = find.descendant(
+        of: find.byType(TeiloSplitBar),
+        matching: find.byType(DecoratedBox),
+      );
+      expect(segments, findsNWidgets(2));
+      final initialWidth = tester.getSize(segments.first).width;
+      expect(initialWidth, greaterThan(100));
+
+      setHost(() => reduced = true);
+      await tester.pump();
+      expect(tester.getSize(segments.first).width, closeTo(initialWidth, 1));
+
+      setHost(() => reduced = false);
+      await tester.pump();
+      await tester.pump(TeiloMotion.splitBar);
+      expect(tester.getSize(segments.first).width, closeTo(initialWidth, 1));
+    });
+
+    testWidgets('offline and retry strips share signal-tinted styling', (
+      tester,
+    ) async {
+      await pumpTeilo(
+        tester,
+        componentHost(
+          const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TeiloOfflineStrip('Offline — changes are saved on this device'),
+              SizedBox(height: 8),
+              TeiloOfflineStrip(
+                'Could not reach the server — retrying in the background.',
+                error: true,
+              ),
+            ],
+          ),
+        ),
+      );
+      for (final element in find.byType(TeiloOfflineStrip).evaluate()) {
+        final container = tester.widget<Container>(
+          find
+              .descendant(
+                of: find.byWidget(element.widget),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final decoration = container.decoration! as BoxDecoration;
+        expect(decoration.color, TeiloColors.signalTint12);
+        final border = decoration.border! as Border;
+        expect(border.top.color, TeiloColors.signalBorder42);
+      }
+    });
+
+    testWidgets('banner semantics include title, body and time', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpTeilo(
+        tester,
+        componentHost(
+          TeiloBanner(
+            title: 'Bob · Lisbon Weekend',
+            body: 'Commented on Dinner at Time Out Market',
+            time: 'now',
+            initials: 'BO',
+            onTap: () {},
+          ),
+        ),
+      );
+      await tester.pump(TeiloMotion.banner);
+      const label =
+          'Bob · Lisbon Weekend, Commented on Dinner at Time Out Market, now';
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+      semantics.dispose();
+    });
+  });
+}
+
+Future<Uint8List> _capturePixels(WidgetTester tester, Key key) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+  final data = await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    final bytes = await image.toByteData();
+    image.dispose();
+    return bytes;
+  });
+  final raw = data!;
+  return Uint8List.fromList(
+    raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes),
+  );
+}
+
+int _differentPixels(Uint8List a, Uint8List b) {
+  var count = 0;
+  for (var i = 0; i + 3 < a.length && i + 3 < b.length; i += 4) {
+    final dr = (a[i] - b[i]).abs();
+    final dg = (a[i + 1] - b[i + 1]).abs();
+    final db = (a[i + 2] - b[i + 2]).abs();
+    if (dr > 8 || dg > 8 || db > 8) {
+      count++;
+    }
+  }
+  return count;
 }

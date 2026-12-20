@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/components/components.dart';
@@ -224,6 +225,130 @@ void main() {
         ),
         findsNothing,
       );
+    });
+  });
+
+  group('modal sheet accessibility', () {
+    testWidgets('full sheet traps focus, blocks background and handles keys', (
+      tester,
+    ) async {
+      usePhoneSurface(tester);
+      final semantics = tester.ensureSemantics();
+      var backgroundTaps = 0;
+      var dismissed = 0;
+      await pumpTeilo(
+        tester,
+        componentHost(
+          Stack(
+            children: [
+              Align(
+                alignment: Alignment.topLeft,
+                child: TeiloKey('Background', onTap: () => backgroundTaps++),
+              ),
+              TeiloSheet(
+                title: 'New group',
+                cancelLabel: 'Cancel',
+                onCancel: () {},
+                onDismiss: () => dismissed++,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TeiloField('Name', TextEditingController()),
+                    const SizedBox(height: 8),
+                    TeiloKey('Inside', onTap: () {}),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          expand: true,
+        ),
+      );
+      await tester.pump(TeiloMotion.sheet);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(TeiloSheet),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && (widget.properties.scopesRoute ?? false),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Background'), findsNothing);
+
+      for (var i = 0; i < 8; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final focused = FocusManager.instance.primaryFocus;
+        expect(focused?.context, isNotNull);
+        expect(
+          focused!.context!.findAncestorWidgetOfExactType<TeiloSheet>(),
+          isNotNull,
+        );
+      }
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pump();
+      expect(dismissed, 1);
+      expect(backgroundTaps, 0);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(dismissed, 2);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(dismissed, 3);
+      semantics.dispose();
+    });
+
+    testWidgets('compact sheet dismisses on Escape and is a modal scope', (
+      tester,
+    ) async {
+      usePhoneSurface(tester);
+      var dismissed = 0;
+      await pumpTeilo(
+        tester,
+        componentHost(
+          Stack(
+            children: [
+              Align(
+                alignment: Alignment.topLeft,
+                child: TeiloKey('Background', onTap: () {}),
+              ),
+              TeiloHSheet(
+                onDismiss: () => dismissed++,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Sync status'),
+                      TeiloKey('Inside', onTap: () {}),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          expand: true,
+        ),
+      );
+      await tester.pump(TeiloMotion.hsheet);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(TeiloHSheet),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && (widget.properties.scopesRoute ?? false),
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(dismissed, 1);
     });
   });
 }

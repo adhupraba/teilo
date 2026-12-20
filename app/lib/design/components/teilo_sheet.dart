@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/components/teilo_cta.dart';
 import 'package:teilo/design/components/teilo_tile.dart';
@@ -56,6 +57,7 @@ class _TeiloSheetState extends State<TeiloSheet>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late Animation<double> _animation;
+  late final FocusScopeNode _scopeNode;
   bool _configured = false;
   bool _reduced = false;
   bool _isIos = true;
@@ -65,6 +67,12 @@ class _TeiloSheetState extends State<TeiloSheet>
     super.initState();
     _controller = AnimationController(vsync: this);
     _animation = const AlwaysStoppedAnimation<double>(0);
+    _scopeNode = FocusScopeNode(debugLabel: 'TeiloSheetScope');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _scopeNode.requestFocus();
+      }
+    });
   }
 
   @override
@@ -91,6 +99,7 @@ class _TeiloSheetState extends State<TeiloSheet>
   @override
   void dispose() {
     _controller.dispose();
+    _scopeNode.dispose();
     super.dispose();
   }
 
@@ -207,18 +216,12 @@ class _TeiloSheetState extends State<TeiloSheet>
       ),
     );
 
-    final scrim = Semantics(
-      container: true,
-      button: widget.onDismiss != null,
-      label: dismissLabel,
-      onTap: widget.onDismiss,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const Key('teilo-sheet-scrim'),
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onDismiss,
-        child: const ColoredBox(color: TeiloColors.scrim),
-      ),
+    final scrim = ModalBarrier(
+      key: const Key('teilo-sheet-scrim'),
+      dismissible: widget.onDismiss != null,
+      onDismiss: widget.onDismiss,
+      color: TeiloColors.scrim,
+      semanticsLabel: widget.onDismiss != null ? dismissLabel : null,
     );
     final Widget positioned = Center(
       child: ConstrainedBox(
@@ -228,21 +231,26 @@ class _TeiloSheetState extends State<TeiloSheet>
     );
 
     if (_reduced) {
-      return Stack(
-        children: [
-          Positioned.fill(child: scrim),
-          Positioned(
-            top: topInset,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: positioned,
-          ),
-        ],
+      return _wrapModal(
+        Stack(
+          children: [
+            Positioned.fill(child: scrim),
+            Positioned(
+              top: topInset,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: positioned,
+            ),
+          ],
+        ),
+        label: widget.title,
       );
     }
 
-    final slideOffset = isIos ? 1.05 : 0.06;
+    final slideOffset = isIos
+        ? TeiloComponentMetrics.sheetIosSlideOffset
+        : TeiloComponentMetrics.sheetAndroidSlideOffset;
     final slide = SlideTransition(
       position: _animation.drive(
         Tween<Offset>(begin: Offset(0, slideOffset), end: Offset.zero),
@@ -252,19 +260,61 @@ class _TeiloSheetState extends State<TeiloSheet>
     final sheetChild = isIos
         ? slide
         : FadeTransition(opacity: _animation, child: slide);
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: FadeTransition(opacity: _animation, child: scrim),
+    return _wrapModal(
+      Stack(
+        children: [
+          Positioned.fill(
+            child: FadeTransition(opacity: _animation, child: scrim),
+          ),
+          Positioned(
+            top: topInset,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: sheetChild,
+          ),
+        ],
+      ),
+      label: widget.title,
+    );
+  }
+
+  Widget _wrapModal(Widget child, {required String label}) {
+    return BlockSemantics(
+      child: PopScope(
+        canPop: widget.onDismiss == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) {
+            widget.onDismiss?.call();
+          }
+        },
+        child: Shortcuts(
+          shortcuts: const <ShortcutActivator, Intent>{
+            SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+            SingleActivator(LogicalKeyboardKey.goBack): DismissIntent(),
+          },
+          child: Actions(
+            actions: <Type, Action<Intent>>{
+              DismissIntent: CallbackAction<DismissIntent>(
+                onInvoke: (_) {
+                  widget.onDismiss?.call();
+                  return null;
+                },
+              ),
+            },
+            child: Semantics(
+              scopesRoute: true,
+              explicitChildNodes: true,
+              label: label,
+              child: FocusScope(
+                node: _scopeNode,
+                autofocus: true,
+                child: FocusTraversalGroup(child: child),
+              ),
+            ),
+          ),
         ),
-        Positioned(
-          top: topInset,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: sheetChild,
-        ),
-      ],
+      ),
     );
   }
 }

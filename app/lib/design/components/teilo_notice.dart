@@ -66,63 +66,52 @@ class _TeiloNoticeToastState extends State<TeiloNoticeToast>
     final l10n = AppLocalizations.of(context);
     final dismissLabel = widget.dismissLabel ?? l10n?.ok ?? '';
     final card = Container(
-      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+      padding: const EdgeInsets.fromLTRB(
+        TeiloComponentMetrics.noticePaddingLeft,
+        TeiloComponentMetrics.noticePaddingTop,
+        TeiloComponentMetrics.noticePaddingRight,
+        TeiloComponentMetrics.noticePaddingBottom,
+      ),
       decoration: BoxDecoration(
         color: TeiloColors.panel2,
-        borderRadius: TeiloBorders.all(18),
+        borderRadius: TeiloBorders.all(TeiloRadii.notice),
         border: Border.all(color: TeiloColors.signalBorder42),
         boxShadow: const <BoxShadow>[
           BoxShadow(
             color: TeiloColors.sheetShadow,
-            offset: Offset(0, 18),
-            blurRadius: 40,
-            spreadRadius: -18,
+            offset: Offset(0, TeiloComponentMetrics.noticeShadowOffsetY),
+            blurRadius: TeiloComponentMetrics.noticeShadowBlur,
+            spreadRadius: TeiloComponentMetrics.noticeShadowSpread,
           ),
         ],
       ),
       child: Row(
         children: [
           Container(
-            width: 7,
-            height: 7,
+            width: TeiloComponentMetrics.dotSize,
+            height: TeiloComponentMetrics.dotSize,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: TeiloColors.signal,
               boxShadow: <BoxShadow>[
                 BoxShadow(
-                  color: TeiloColors.signal.withValues(alpha: 0.2),
-                  spreadRadius: 3,
+                  color: TeiloColors.signal.withValues(alpha: TeiloAlphas.halo),
+                  spreadRadius: TeiloComponentMetrics.dotHaloSpread,
                 ),
               ],
             ),
           ),
           const SizedBox(width: TeiloSpacing.x5),
-          Expanded(
-            child: Text(
-              widget.text,
-              style: TeiloTypography.bodySmall.copyWith(
-                fontSize: 12.5,
-                height: 1.4,
-                color: TeiloColors.paper,
-              ),
-            ),
-          ),
+          Expanded(child: Text(widget.text, style: TeiloTypography.noticeText)),
           TeiloInteractive(
             onTap: widget.onDismiss,
             semanticLabel: dismissLabel,
             borderRadius: TeiloBorders.all(TeiloRadii.sm),
-            pressedScale: 0.95,
+            pressedScale: TeiloComponentMetrics.pressedScaleNotice,
             minWidth: TeiloSizes.minTouchTarget,
             minHeight: TeiloSizes.minTouchTarget,
             child: Center(
-              child: Text(
-                dismissLabel,
-                style: TeiloTypography.body.copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: TeiloColors.signal,
-                ),
-              ),
+              child: Text(dismissLabel, style: TeiloTypography.noticeAction),
             ),
           ),
         ],
@@ -140,10 +129,18 @@ class _TeiloNoticeToastState extends State<TeiloNoticeToast>
         opacity: _animation,
         child: SlideTransition(
           position: _animation.drive(
-            Tween<Offset>(begin: const Offset(0, -0.25), end: Offset.zero),
+            Tween<Offset>(
+              begin: const Offset(0, TeiloComponentMetrics.noticeSlideOffset),
+              end: Offset.zero,
+            ),
           ),
           child: ScaleTransition(
-            scale: _animation.drive(Tween<double>(begin: 0.94, end: 1)),
+            scale: _animation.drive(
+              Tween<double>(
+                begin: TeiloComponentMetrics.noticeScaleFrom,
+                end: 1,
+              ),
+            ),
             child: card,
           ),
         ),

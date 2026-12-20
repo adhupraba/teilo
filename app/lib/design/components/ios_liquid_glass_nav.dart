@@ -65,11 +65,15 @@ class IosLiquidGlassNav extends StatelessWidget {
         ? TeiloColors.paper
         : TeiloColors.selectedLensFill;
     final activeColor = isContrast ? TeiloColors.ink : TeiloColors.paper;
-    final inactiveColor = TeiloColors.paper.withValues(alpha: 0.76);
+    final inactiveColor = TeiloColors.paper.withValues(
+      alpha: TeiloAlphas.paperNavInactive,
+    );
     final height = condensed
         ? TeiloSizes.navIosCondensedHeight
         : TeiloSizes.navIosHeight;
-    final inset = condensed ? 5.0 : 6.0;
+    final inset = condensed
+        ? TeiloComponentMetrics.iosNavCondensedInset
+        : TeiloComponentMetrics.iosNavInset;
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -83,7 +87,9 @@ class IosLiquidGlassNav extends StatelessWidget {
           builder: (context, constraints) {
             final maxWidth = constraints.hasBoundedWidth
                 ? constraints.maxWidth
-                : TeiloSizes.deviceWidth - TeiloSizes.navIosInset * 2;
+                : TeiloSizes.deviceWidth -
+                      TeiloSizes.navIosInset -
+                      TeiloSizes.navIosInset;
             final normalWidth = maxWidth;
             const condensedWidth = TeiloSizes.navIosCondensedWidth;
             final targetWidth = condensed
@@ -99,7 +105,8 @@ class IosLiquidGlassNav extends StatelessWidget {
               decoration: decoration,
               child: LayoutBuilder(
                 builder: (context, inner) {
-                  final slotWidth = (inner.maxWidth - inset * 2) / tabs.length;
+                  final slotWidth =
+                      (inner.maxWidth - inset - inset) / tabs.length;
                   final lensChild = AnimatedContainer(
                     key: const Key('teilo-ios-nav-lens'),
                     duration: motion.quick,
@@ -109,7 +116,9 @@ class IosLiquidGlassNav extends StatelessWidget {
                       borderRadius: TeiloBorders.all(TeiloRadii.pill),
                       border: glassStyle == GlassStyle.liquid
                           ? Border.all(
-                              color: TeiloColors.paper.withValues(alpha: 0.16),
+                              color: TeiloColors.paper.withValues(
+                                alpha: TeiloAlphas.lensBorder,
+                              ),
                             )
                           : null,
                     ),
@@ -161,7 +170,8 @@ class IosLiquidGlassNav extends StatelessWidget {
                                 semanticLabel: tabs[i].label,
                                 selected: i == selectedIndex,
                                 borderRadius: TeiloBorders.all(TeiloRadii.pill),
-                                pressedScale: 0.93,
+                                pressedScale:
+                                    TeiloComponentMetrics.pressedScaleIosNav,
                                 minHeight: TeiloSizes.minTouchTarget,
                                 child: SizedBox(
                                   width: double.infinity,
@@ -178,19 +188,18 @@ class IosLiquidGlassNav extends StatelessWidget {
                                               : inactiveColor,
                                         ),
                                         if (!condensed) ...[
-                                          const SizedBox(height: 3),
+                                          const SizedBox(
+                                            height: TeiloComponentMetrics
+                                                .iosNavLabelGap,
+                                          ),
                                           FittedBox(
                                             fit: BoxFit.scaleDown,
                                             child: Text(
                                               tabs[i].label.toUpperCase(),
                                               maxLines: 1,
                                               softWrap: false,
-                                              style: TeiloTypography.labelMono
+                                              style: TeiloTypography.navIosLabel
                                                   .copyWith(
-                                                    fontSize: 8.5,
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: 8.5 * 0.08,
-                                                    height: 1.2,
                                                     color: i == selectedIndex
                                                         ? activeColor
                                                         : inactiveColor,

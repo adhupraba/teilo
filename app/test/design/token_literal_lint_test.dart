@@ -52,6 +52,31 @@ final j = BorderRadius.circular(7);
         ]),
       );
     });
+
+    test('reports derived raw alpha and raw geometry literals', () {
+      const source = '''
+final a = TeiloColors.paper.withValues(alpha: 0.5);
+final b = TeiloColors.paper.withOpacity(0.4);
+final c = SizedBox(width: 12, height: TeiloSizes.key);
+const d = EdgeInsets.all(4);
+const e = TeiloBorders.all(18);
+final f = TextStyle(fontSize: 14);
+const g = Offset(0, 18);
+const ok = SizedBox(width: 0, height: 1);
+final okAlpha = TeiloColors.paper.withValues(alpha: TeiloAlphas.paperTint);
+''';
+      final hits = scanSourceForLiterals(source);
+      expect(hits.map((hit) => hit.line).toSet(), <int>{1, 2, 3, 4, 5, 6, 7});
+      expect(
+        hits.map((hit) => hit.pattern).toSet(),
+        containsAll(<String>[
+          'withValues(alpha: literal)',
+          'withOpacity(literal)',
+          'raw geometry/typography literal',
+          'raw geometry call literal',
+        ]),
+      );
+    });
   });
 
   group('isTokenLiteralLintScannedPath', () {

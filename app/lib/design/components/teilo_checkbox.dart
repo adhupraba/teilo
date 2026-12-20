@@ -23,26 +23,30 @@ class TeiloCheckbox extends StatelessWidget {
     final box = AnimatedContainer(
       duration: motion.standard,
       curve: motion.springCurve,
-      width: 22,
-      height: 22,
+      width: TeiloComponentMetrics.checkboxSize,
+      height: TeiloComponentMetrics.checkboxSize,
       decoration: BoxDecoration(
         color: value
             ? TeiloColors.signal
-            : TeiloColors.paper.withValues(alpha: 0),
-        borderRadius: TeiloBorders.all(7),
+            : TeiloColors.paper.withValues(alpha: TeiloAlphas.none),
+        borderRadius: TeiloBorders.all(TeiloRadii.checkbox),
         border: Border.all(
           color: value ? TeiloColors.signal : TeiloColors.lineStrong,
-          width: 1.5,
+          width: TeiloComponentMetrics.checkboxBorderWidth,
         ),
       ),
       child: AnimatedScale(
         duration: motion.standard,
         curve: motion.springCurve,
-        scale: value ? 1 : 0.4,
+        scale: value ? 1 : TeiloComponentMetrics.checkboxUncheckedScale,
         child: Opacity(
-          opacity: value ? 1 : 0,
+          opacity: value ? TeiloAlphas.full : TeiloAlphas.none,
           child: const Center(
-            child: Icon(LucideIcons.check, size: 12, color: TeiloColors.ink),
+            child: Icon(
+              LucideIcons.check,
+              size: TeiloComponentMetrics.checkboxCheckSize,
+              color: TeiloColors.ink,
+            ),
           ),
         ),
       ),
@@ -53,8 +57,8 @@ class TeiloCheckbox extends StatelessWidget {
       semanticLabel: semanticLabel,
       button: false,
       checked: value,
-      pressedScale: 0.92,
-      borderRadius: TeiloBorders.all(TeiloRadii.md),
+      pressedScale: TeiloComponentMetrics.pressedScaleCheckbox,
+      borderRadius: TeiloBorders.all(TeiloRadii.checkbox),
       minWidth: TeiloSizes.minTouchTarget,
       minHeight: TeiloSizes.minTouchTarget,
       child: Center(child: box),

@@ -71,7 +71,9 @@ class AndroidKernBar extends StatelessWidget {
       borderRadius: radius,
     );
     const activeColor = TeiloColors.paper;
-    final inactiveColor = TeiloColors.paper.withValues(alpha: 0.78);
+    final inactiveColor = TeiloColors.paper.withValues(
+      alpha: TeiloAlphas.paperNavInactiveAndroid,
+    );
 
     final bar = Container(
       key: const Key('teilo-android-bar'),
@@ -103,7 +105,9 @@ class AndroidKernBar extends StatelessWidget {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.all(TeiloSpacing.x3 + 1),
+              padding: const EdgeInsets.all(
+                TeiloComponentMetrics.androidBarPadding,
+              ),
               child: Row(
                 children: [
                   for (var i = 0; i < tabs.length; i++)
@@ -113,25 +117,31 @@ class AndroidKernBar extends StatelessWidget {
                         semanticLabel: tabs[i].label,
                         selected: i == selectedIndex,
                         borderRadius: TeiloBorders.all(TeiloRadii.lg),
-                        pressedScale: 0.95,
+                        pressedScale:
+                            TeiloComponentMetrics.pressedScaleAndroidNav,
                         minHeight: TeiloSizes.minTouchTarget,
                         child: SizedBox(
                           width: double.infinity,
-                          height: 62,
+                          height: TeiloComponentMetrics.androidTabHeight,
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 AnimatedScale(
-                                  scale: i == selectedIndex ? 1 : 0.3,
+                                  scale: i == selectedIndex
+                                      ? TeiloAlphas.full
+                                      : TeiloComponentMetrics
+                                            .androidPillUnselectedScale,
                                   duration: motion.quick,
                                   curve: motion.springCurve,
                                   child: AnimatedContainer(
                                     key: ValueKey('teilo-android-pill-$i'),
                                     duration: motion.quick,
                                     curve: motion.easeStandard,
-                                    width: 64,
-                                    height: 32,
+                                    width:
+                                        TeiloComponentMetrics.androidPillWidth,
+                                    height:
+                                        TeiloComponentMetrics.androidPillHeight,
                                     decoration: BoxDecoration(
                                       color: i == selectedIndex
                                           ? TeiloColors.signalTint26
@@ -143,7 +153,9 @@ class AndroidKernBar extends StatelessWidget {
                                         color: i == selectedIndex
                                             ? TeiloColors.signalBorder42
                                             : TeiloColors.signalBorder42
-                                                  .withValues(alpha: 0),
+                                                  .withValues(
+                                                    alpha: TeiloAlphas.none,
+                                                  ),
                                       ),
                                     ),
                                     alignment: Alignment.center,
@@ -156,22 +168,21 @@ class AndroidKernBar extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 5),
+                                const SizedBox(
+                                  height: TeiloComponentMetrics.androidLabelGap,
+                                ),
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
                                     tabs[i].label.toUpperCase(),
                                     maxLines: 1,
                                     softWrap: false,
-                                    style: TeiloTypography.labelMono.copyWith(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 9 * 0.09,
-                                      height: 1.1,
-                                      color: i == selectedIndex
-                                          ? activeColor
-                                          : inactiveColor,
-                                    ),
+                                    style: TeiloTypography.navAndroidLabel
+                                        .copyWith(
+                                          color: i == selectedIndex
+                                              ? activeColor
+                                              : inactiveColor,
+                                        ),
                                   ),
                                 ),
                               ],
@@ -198,7 +209,9 @@ class AndroidKernBar extends StatelessWidget {
         ),
         child: AnimatedSlide(
           key: const Key('teilo-android-slide'),
-          offset: hidden ? const Offset(0, 1.4) : Offset.zero,
+          offset: hidden
+              ? const Offset(0, TeiloComponentMetrics.androidHiddenSlide)
+              : Offset.zero,
           duration: motion.navHide,
           curve: motion.emphasizedCurve,
           child: AnimatedOpacity(

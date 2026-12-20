@@ -4,6 +4,7 @@ library;
 
 export 'glass.dart';
 export 'icons.dart';
+export 'metrics.dart';
 export 'motion.dart';
 export 'radii.dart';
 export 'sizes.dart';

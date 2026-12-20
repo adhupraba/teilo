@@ -151,6 +151,7 @@ void main() {
         ),
       ),
       textScale: 2,
+      reducedMotion: true,
       phases: const [0],
     );
 
@@ -602,6 +603,7 @@ void main() {
         ),
       ),
       textScale: 2,
+      reducedMotion: true,
       phases: const [0],
     );
     goldenTest(
@@ -698,6 +700,7 @@ void main() {
         ),
       ),
       textScale: 2,
+      reducedMotion: true,
       phases: const [0],
     );
 
@@ -840,6 +843,7 @@ void main() {
         ),
       ),
       textScale: 2,
+      reducedMotion: true,
       phases: const [0],
     );
 
@@ -857,7 +861,7 @@ void main() {
           ],
         ),
       ),
-      phaseDuration: TeiloMotion.sweep,
+      phaseDuration: TeiloMotion.sweep * 0.5,
     );
     goldenTest(
       'components_skeleton_reduced',
@@ -917,6 +921,7 @@ void main() {
         ),
       ),
       textScale: 2,
+      reducedMotion: true,
       phases: const [0],
     );
     goldenTest(
@@ -959,6 +964,7 @@ void main() {
       ),
       platforms: const [TargetPlatform.android],
       textScale: 2,
+      reducedMotion: true,
       phases: const [0],
     );
 
@@ -1011,6 +1017,7 @@ void main() {
         ),
       ),
       textScale: 2,
+      reducedMotion: true,
       phases: const [0],
     );
     goldenTest(
@@ -1040,6 +1047,7 @@ void main() {
       ),
       platforms: const [TargetPlatform.android],
       textScale: 2,
+      reducedMotion: true,
       phases: const [0],
     );
     goldenTest(

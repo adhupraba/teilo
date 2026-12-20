@@ -80,11 +80,6 @@ class TeiloKey extends StatelessWidget {
     final horizontalPadding = size == TeiloKeySize.small
         ? TeiloSpacing.x6
         : TeiloSpacing.x7;
-    final fontSize = switch (size) {
-      TeiloKeySize.standard => 10.0,
-      TeiloKeySize.small => 9.0,
-      TeiloKeySize.tall => 11.0,
-    };
     final hasLabel = label.isNotEmpty;
 
     final Color background;
@@ -111,13 +106,11 @@ class TeiloKey extends StatelessWidget {
       }
     }
 
-    final labelStyle = TeiloTypography.labelMono.copyWith(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w700,
-      letterSpacing: fontSize * 0.08,
-      height: 1,
-      color: foreground,
-    );
+    final labelStyle = switch (size) {
+      TeiloKeySize.small => TeiloTypography.keySmallLabel,
+      TeiloKeySize.tall => TeiloTypography.keyTallLabel,
+      TeiloKeySize.standard => TeiloTypography.keyLabel,
+    }.copyWith(color: foreground);
 
     final content = Row(
       mainAxisSize: MainAxisSize.min,

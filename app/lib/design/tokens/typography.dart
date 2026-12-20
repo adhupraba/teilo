@@ -272,6 +272,340 @@ abstract final class TeiloTypography {
     color: TeiloColors.ink72,
   );
 
+  /// Key button label (`label.mono` at 10 px, weight 700).
+  static const TextStyle keyLabel = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 10,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.8,
+    color: TeiloColors.paper,
+  );
+
+  /// Small key label (9 px, weight 700).
+  static const TextStyle keySmallLabel = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.72,
+    color: TeiloColors.paper,
+  );
+
+  /// Tall key label (11 px, weight 700).
+  static const TextStyle keyTallLabel = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 11,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.88,
+    color: TeiloColors.paper,
+  );
+
+  /// Standard text-button label.
+  static const TextStyle textButton = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 14,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.14,
+    color: TeiloColors.signal,
+  );
+
+  /// Quiet uppercase mono text-button label.
+  static const TextStyle quietTextButton = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9.5,
+    height: 1,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.57,
+    color: TeiloColors.muted,
+  );
+
+  /// Editable field value style.
+  static const TextStyle fieldValue = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 15,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.15,
+    color: TeiloColors.paper,
+  );
+
+  /// Editable field placeholder style.
+  static const TextStyle fieldPlaceholder = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 15,
+    height: 1.2,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.15,
+    color: TeiloColors.faint,
+  );
+
+  /// Search field value style.
+  static const TextStyle searchValue = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 14,
+    height: 1.2,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.14,
+    color: TeiloColors.paper,
+  );
+
+  /// Search field placeholder style.
+  static const TextStyle searchPlaceholder = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 14,
+    height: 1.2,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.14,
+    color: TeiloColors.faint,
+  );
+
+  /// Segmented control option label.
+  static const TextStyle segmentedLabel = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9.5,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.665,
+    color: TeiloColors.muted,
+  );
+
+  /// Sync status pill label.
+  static const TextStyle syncPillLabel = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9.5,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.76,
+    color: TeiloColors.paper,
+  );
+
+  /// Offline/retry strip label.
+  static const TextStyle stripLabel = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.45,
+    color: TeiloColors.muted,
+  );
+
+  /// Notice toast body copy.
+  static const TextStyle noticeText = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 12.5,
+    height: 1.4,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.01 * 12.5,
+    color: TeiloColors.paper,
+  );
+
+  /// Notice toast action label.
+  static const TextStyle noticeAction = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 12.5,
+    height: 1,
+    fontWeight: FontWeight.w600,
+    color: TeiloColors.signal,
+  );
+
+  /// Empty card body copy.
+  static const TextStyle emptyBody = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 13.5,
+    height: 1.45,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.01 * 13.5,
+    color: TeiloColors.muted,
+  );
+
+  /// In-app banner title.
+  static const TextStyle bannerTitle = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 13,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.01 * 13,
+    color: TeiloColors.paper,
+  );
+
+  /// In-app banner body copy.
+  static const TextStyle bannerBody = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 12.5,
+    height: 1.35,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.01 * 12.5,
+    color: TeiloColors.paper,
+  );
+
+  /// Amount keypad key label.
+  static const TextStyle keypadKey = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 22,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    color: TeiloColors.paper,
+    fontVariations: <FontVariation>[FontVariation('wdth', 105)],
+  );
+
+  /// Amount keypad header hint.
+  static const TextStyle keypadHint = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.45,
+    color: TeiloColors.paper,
+  );
+
+  /// Amount keypad formatted amount display.
+  static const TextStyle keypadAmount = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 40,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    color: TeiloColors.paper,
+    fontFeatures: tabularFigures,
+    fontVariations: <FontVariation>[FontVariation('wdth', 108)],
+  );
+
+  /// Amount keypad currency symbol display.
+  static const TextStyle keypadSymbol = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 22,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    color: TeiloColors.signal,
+    fontVariations: <FontVariation>[FontVariation('wdth', 108)],
+  );
+
+  /// Stepper value readout.
+  static const TextStyle stepperValue = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 10,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    color: TeiloColors.paper,
+    fontFeatures: tabularFigures,
+  );
+
+  /// Default avatar initials.
+  static const TextStyle avatarInitials = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 12,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.12,
+    color: TeiloColors.ink,
+  );
+
+  /// Small avatar initials.
+  static const TextStyle avatarInitialsSmall = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 9,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.09,
+    color: TeiloColors.ink,
+  );
+
+  /// Large avatar initials.
+  static const TextStyle avatarInitialsLarge = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 18,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.18,
+    color: TeiloColors.ink,
+  );
+
+  /// Default group tile monogram.
+  static const TextStyle groupTileMonogram = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontVariations: <FontVariation>[FontVariation('wdth', 90)],
+    fontWeight: FontWeight.w800,
+    fontSize: 15,
+    letterSpacing: -0.3,
+    height: 1,
+    color: TeiloColors.ink,
+  );
+
+  /// Small group tile monogram.
+  static const TextStyle groupTileMonogramSmall = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontVariations: <FontVariation>[FontVariation('wdth', 90)],
+    fontWeight: FontWeight.w800,
+    fontSize: 11,
+    letterSpacing: -0.22,
+    height: 1,
+    color: TeiloColors.ink,
+  );
+
+  /// Large group tile monogram.
+  static const TextStyle groupTileMonogramLarge = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontVariations: <FontVariation>[FontVariation('wdth', 90)],
+    fontWeight: FontWeight.w800,
+    fontSize: 21,
+    letterSpacing: -0.42,
+    height: 1,
+    color: TeiloColors.ink,
+  );
+
+  /// Extra-large group tile monogram.
+  static const TextStyle groupTileMonogramXl = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontVariations: <FontVariation>[FontVariation('wdth', 90)],
+    fontWeight: FontWeight.w800,
+    fontSize: 28,
+    letterSpacing: -0.56,
+    height: 1,
+    color: TeiloColors.ink,
+  );
+
+  /// Category code tile label.
+  static const TextStyle categoryTileCode = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 10,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.4,
+    color: TeiloColors.muted,
+  );
+
+  /// Small category code tile label.
+  static const TextStyle categoryTileCodeSmall = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 8,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.32,
+    color: TeiloColors.muted,
+  );
+
+  /// iOS nav tab label.
+  static const TextStyle navIosLabel = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 8.5,
+    height: 1.2,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.68,
+    color: TeiloColors.paper,
+  );
+
+  /// Android Kern bar tab label.
+  static const TextStyle navAndroidLabel = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9,
+    height: 1.1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.81,
+    color: TeiloColors.paper,
+  );
+
   /// Material [TextTheme] with the ramp wired into its named slots.
   static const TextTheme textTheme = TextTheme(
     displayLarge: TeiloTypography.authLogo,

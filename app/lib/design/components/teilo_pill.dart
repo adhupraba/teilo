@@ -117,32 +117,45 @@ class _TeiloSyncPillState extends State<TeiloSyncPill>
 
     final Color borderColor;
     if (isOffline) {
-      borderColor = TeiloColors.rose.withValues(alpha: 20 / 45);
+      borderColor = TeiloColors.rose.withValues(
+        alpha: TeiloAlphas.borderOffline,
+      );
     } else if (isSyncing) {
-      borderColor = TeiloColors.signal.withValues(alpha: 0.55);
+      borderColor = TeiloColors.signal.withValues(
+        alpha: TeiloAlphas.borderSyncing,
+      );
     } else if (isRetrying) {
-      borderColor = TeiloColors.signal.withValues(alpha: 0.45);
+      borderColor = TeiloColors.signal.withValues(
+        alpha: TeiloAlphas.borderSoft,
+      );
     } else {
       borderColor = TeiloColors.lineHairline;
     }
 
     final dot = Container(
-      width: 7,
-      height: 7,
+      width: TeiloComponentMetrics.dotSize,
+      height: TeiloComponentMetrics.dotSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: dotColor,
         boxShadow: <BoxShadow>[
-          BoxShadow(color: dotColor.withValues(alpha: 0.2), spreadRadius: 3),
+          BoxShadow(
+            color: dotColor.withValues(alpha: TeiloAlphas.halo),
+            spreadRadius: TeiloComponentMetrics.dotHaloSpread,
+          ),
         ],
       ),
     );
 
     final animatedDot = pulses
         ? FadeTransition(
-            opacity: _pulse.drive(Tween<double>(begin: 1, end: 0.5)),
+            opacity: _pulse.drive(
+              Tween<double>(begin: 1, end: TeiloAlphas.pulseOpacity),
+            ),
             child: ScaleTransition(
-              scale: _pulse.drive(Tween<double>(begin: 1, end: 0.55)),
+              scale: _pulse.drive(
+                Tween<double>(begin: 1, end: TeiloComponentMetrics.pulseScale),
+              ),
               child: dot,
             ),
           )
@@ -151,8 +164,10 @@ class _TeiloSyncPillState extends State<TeiloSyncPill>
     final pill = AnimatedContainer(
       duration: motion.quick,
       curve: motion.easeStandard,
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 13),
+      height: TeiloComponentMetrics.pillHeight,
+      padding: const EdgeInsets.symmetric(
+        horizontal: TeiloComponentMetrics.pillPaddingHorizontal,
+      ),
       decoration: BoxDecoration(
         color: isOffline ? TeiloColors.roseTint08 : TeiloColors.panel,
         borderRadius: TeiloBorders.all(TeiloRadii.pill),
@@ -167,13 +182,7 @@ class _TeiloSyncPillState extends State<TeiloSyncPill>
             widget.label.toUpperCase(),
             maxLines: 1,
             softWrap: false,
-            style: TeiloTypography.labelMono.copyWith(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 9.5 * 0.08,
-              height: 1,
-              color: TeiloColors.paper,
-            ),
+            style: TeiloTypography.syncPillLabel,
           ),
         ],
       ),

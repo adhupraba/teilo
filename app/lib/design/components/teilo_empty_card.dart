@@ -26,14 +26,7 @@ class TeiloEmptyCard extends StatelessWidget {
         children: [
           Text(kicker.toUpperCase(), style: TeiloTypography.labelMono),
           const SizedBox(height: TeiloSpacing.x5),
-          Text(
-            body,
-            style: TeiloTypography.bodySmall.copyWith(
-              fontSize: 13.5,
-              height: 1.45,
-              color: TeiloColors.muted,
-            ),
-          ),
+          Text(body, style: TeiloTypography.emptyBody),
           if (action != null) ...[
             const SizedBox(height: TeiloSpacing.x5),
             action!,
