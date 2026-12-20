@@ -7,15 +7,14 @@ import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/features/account/presentation/left_group_detail_placeholder.dart';
 import 'package:teilo/features/account/presentation/left_groups_placeholder.dart';
-import 'package:teilo/features/auth/presentation/auth_callback_placeholder.dart';
-import 'package:teilo/features/auth/presentation/check_email_placeholder.dart';
-import 'package:teilo/features/auth/presentation/forgot_password_placeholder.dart';
-import 'package:teilo/features/auth/presentation/reset_password_placeholder.dart';
-import 'package:teilo/features/auth/presentation/server_address_placeholder.dart';
-import 'package:teilo/features/auth/presentation/sign_in_placeholder.dart';
-import 'package:teilo/features/auth/presentation/sign_up_placeholder.dart';
-import 'package:teilo/features/auth/presentation/welcome_placeholder.dart';
-import 'package:teilo/features/boot/presentation/boot_placeholder.dart';
+import 'package:teilo/features/auth/presentation/boot_screen.dart';
+import 'package:teilo/features/auth/presentation/check_email_screen.dart';
+import 'package:teilo/features/auth/presentation/forgot_password_screen.dart';
+import 'package:teilo/features/auth/presentation/reset_password_screen.dart';
+import 'package:teilo/features/auth/presentation/server_address_screen.dart';
+import 'package:teilo/features/auth/presentation/sign_in_screen.dart';
+import 'package:teilo/features/auth/presentation/sign_up_screen.dart';
+import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_detail_placeholder.dart';
@@ -41,9 +40,8 @@ void main() {
         harness.router.routerDelegate.currentConfiguration.uri.path,
         '/boot',
       );
-      expect(find.byType(BootPlaceholderScreen), findsOneWidget);
+      expect(find.byType(BootScreen), findsOneWidget);
       expect(find.byKey(const Key('boot-surface')), findsOneWidget);
-      expect(find.text('Teilo'), findsOneWidget);
       expect(find.text('Opening ledger'), findsOneWidget);
 
       harness.router.go('/groups');
@@ -61,7 +59,7 @@ void main() {
         );
 
         expect(harness.path, '/welcome');
-        expect(find.byType(WelcomePlaceholderScreen), findsOneWidget);
+        expect(find.byType(WelcomeScreen), findsOneWidget);
 
         for (final protected in <String>[
           '/groups',
@@ -75,7 +73,7 @@ void main() {
           harness.router.go(protected);
           await tester.pumpAndSettle();
           expect(harness.path, '/welcome');
-          expect(find.byType(WelcomePlaceholderScreen), findsOneWidget);
+          expect(find.byType(WelcomeScreen), findsOneWidget);
           expect(harness.uri.queryParameters['redirect'], protected);
         }
       },
@@ -91,9 +89,9 @@ void main() {
       );
 
       expect(harness.path, '/welcome');
-      expect(find.byType(WelcomePlaceholderScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
       expect(find.byKey(const Key('server-unreachable')), findsOneWidget);
-      final context = tester.element(find.byType(WelcomePlaceholderScreen));
+      final context = tester.element(find.byType(WelcomeScreen));
       final l10n = AppLocalizations.of(context)!;
       expect(find.text(l10n.serverUnreachable), findsOneWidget);
     });
@@ -194,7 +192,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(harness.path, '/reset-password');
       expect(harness.uri.queryParameters['code'], 'recovery-code');
-      expect(find.byType(ResetPasswordPlaceholderScreen), findsOneWidget);
+      expect(find.byType(ResetPasswordScreen), findsOneWidget);
     });
 
     testWidgets('signed-out invite redirect resumes after sign-in', (
@@ -251,21 +249,30 @@ void main() {
         bootState: const BootState.readySignedOut(),
       );
 
-      final routes = <String, Type>{
-        '/sign-in': SignInPlaceholderScreen,
-        '/sign-up': SignUpPlaceholderScreen,
-        '/check-email': CheckEmailPlaceholderScreen,
-        '/forgot-password': ForgotPasswordPlaceholderScreen,
-        '/reset-password': ResetPasswordPlaceholderScreen,
-        '/server': ServerAddressPlaceholderScreen,
-        '/auth/callback': AuthCallbackPlaceholderScreen,
-        '/join-error': JoinErrorPlaceholderScreen,
+      final routes = <String, ({String path, Type screen})>{
+        '/sign-in': (path: '/sign-in', screen: SignInScreen),
+        '/sign-up': (path: '/sign-up', screen: SignUpScreen),
+        '/check-email': (path: '/check-email', screen: CheckEmailScreen),
+        '/forgot-password': (
+          path: '/forgot-password',
+          screen: ForgotPasswordScreen,
+        ),
+        '/reset-password': (
+          path: '/reset-password',
+          screen: ResetPasswordScreen,
+        ),
+        '/server': (path: '/server', screen: ServerAddressScreen),
+        '/auth/callback': (path: '/check-email', screen: CheckEmailScreen),
+        '/join-error': (
+          path: '/join-error',
+          screen: JoinErrorPlaceholderScreen,
+        ),
       };
       for (final entry in routes.entries) {
         harness.router.go(entry.key);
         await tester.pumpAndSettle();
-        expect(harness.path, entry.key);
-        expect(find.byType(entry.value), findsOneWidget);
+        expect(harness.path, entry.value.path);
+        expect(find.byType(entry.value.screen), findsOneWidget);
       }
     });
 
@@ -374,10 +381,8 @@ void main() {
 
       harness.router.go('/account/server');
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('account-server-placeholder')),
-        findsOneWidget,
-      );
+      expect(find.byType(ServerAddressScreen), findsOneWidget);
+      expect(find.byKey(const Key('server-change-warning')), findsOneWidget);
     });
 
     testWidgets('unknown routes fall back to the home destination', (
@@ -407,7 +412,7 @@ void main() {
       harness.router.go('/no-such-route/deep');
       await tester.pumpAndSettle();
       expect(harness.path, '/welcome');
-      expect(find.byType(WelcomePlaceholderScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
     });
 
     testWidgets('back navigation pops pushed routes', (tester) async {

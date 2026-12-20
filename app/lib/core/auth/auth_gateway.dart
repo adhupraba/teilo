@@ -162,6 +162,68 @@ class AuthGatewayException implements Exception {
   String toString() => 'AuthGatewayException(${code.name}, $messageKey)';
 }
 
+/// Default app-scheme redirect targets registered for Supabase Auth emails.
+///
+/// The matching deep links are `/auth/callback` (email confirmation) and
+/// `/reset-password` (password recovery); both must be allow-listed as
+/// redirect URLs in the Supabase Auth project configuration.
+abstract final class AuthRedirects {
+  /// Deep link used for sign-up confirmation and resend verification emails.
+  static const String authCallback = 'teilo://auth/callback';
+
+  /// Deep link used for password recovery emails.
+  static const String resetPassword = 'teilo://reset-password';
+}
+
+/// Result of exchanging a PKCE authorization code from an auth deep link.
+@immutable
+sealed class AuthLinkResult {
+  /// Creates an auth link result.
+  const new();
+}
+
+/// Confirmation link exchanged for a normal signed-in session.
+@immutable
+final class AuthLinkSignedIn extends AuthLinkResult {
+  /// Creates a signed-in exchange result for [session].
+  const new({required this.session});
+
+  /// Exchanged session.
+  final AuthSession session;
+
+  @override
+  bool operator ==(Object other) {
+    return other is AuthLinkSignedIn && other.session == session;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, session);
+
+  @override
+  String toString() => 'AuthLinkSignedIn(${session.userId})';
+}
+
+/// Recovery link exchanged for a password-recovery session.
+@immutable
+final class AuthLinkPasswordRecovery extends AuthLinkResult {
+  /// Creates a recovery exchange result for [session].
+  const new({required this.session});
+
+  /// Recovery session; kept only for the reset screen and not persisted.
+  final AuthSession session;
+
+  @override
+  bool operator ==(Object other) {
+    return other is AuthLinkPasswordRecovery && other.session == session;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, session);
+
+  @override
+  String toString() => 'AuthLinkPasswordRecovery(${session.userId})';
+}
+
 /// Identity gateway used by boot, auth screens and the sync token provider.
 abstract interface class AuthGateway {
   /// Emits every session change; `null` means signed out.
@@ -177,14 +239,21 @@ abstract interface class AuthGateway {
   Future<void> signInWithPassword(String email, String password);
 
   /// Creates an account and reports whether email confirmation is required.
+  ///
+  /// [redirectTo] is forwarded to the auth provider as the confirmation deep
+  /// link target.
   Future<SignUpResult> signUp(
     String email,
     String password,
-    String displayName,
-  );
+    String displayName, {
+    String? redirectTo,
+  });
 
   /// Resends the sign-up confirmation email.
-  Future<void> resendVerificationEmail(String email);
+  ///
+  /// [redirectTo] is forwarded to the auth provider as the confirmation deep
+  /// link target.
+  Future<void> resendVerificationEmail(String email, {String? redirectTo});
 
   /// Starts Google ID-token sign-in.
   Future<void> signInWithGoogle();
@@ -193,13 +262,29 @@ abstract interface class AuthGateway {
   Future<void> signInWithApple();
 
   /// Sends a password reset email.
-  Future<void> sendPasswordReset(String email);
+  ///
+  /// [redirectTo] is forwarded to the auth provider as the recovery deep link
+  /// target.
+  Future<void> sendPasswordReset(String email, {String? redirectTo});
+
+  /// Exchanges a PKCE authorization [code] from an auth deep link.
+  ///
+  /// Implementations must not log [code]. A confirmation exchange persists the
+  /// signed-in session and returns [AuthLinkSignedIn] without emitting through
+  /// [authStateChanges] (the caller applies it); a recovery exchange keeps the
+  /// session local to the gateway for a subsequent password update, does not
+  /// persist it, and returns [AuthLinkPasswordRecovery].
+  Future<AuthLinkResult> exchangeAuthCode(String code);
 
   /// Updates the signed-in user's password.
   Future<void> updatePassword(String newPassword);
 
   /// Signs out and clears the persisted session.
   Future<void> signOut();
+
+  /// Clears a local password-recovery session without emitting a signed-out
+  /// event to [authStateChanges].
+  Future<void> clearRecoverySession();
 
   /// Clears the in-memory and persisted local session without requiring a
   /// successful network call, suppressing later stale session events.

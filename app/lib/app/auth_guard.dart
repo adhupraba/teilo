@@ -8,14 +8,21 @@ import 'package:teilo/core/config/boot_controller.dart';
 /// redirect (for invite links), and sends authenticated visitors away from
 /// auth routes to their pending target or Groups.
 class AuthGuard {
-  /// Creates a guard from the current [auth] and [boot] states.
-  const new({required this.auth, required this.boot});
+  /// Creates a guard from the current [auth], [boot] and recovery states.
+  const new({
+    required this.auth,
+    required this.boot,
+    this.passwordRecovery = false,
+  });
 
   /// Current authentication state.
   final AuthState auth;
 
   /// Current boot state.
   final BootState boot;
+
+  /// Whether a valid password-recovery link session is active.
+  final bool passwordRecovery;
 
   /// Routes that belong to the unauthenticated auth flow.
   static const Set<String> authRoutes = <String>{
@@ -85,6 +92,9 @@ class AuthGuard {
 
     if (_signedIn) {
       if (authRoutes.contains(path)) {
+        if (path == '/reset-password' && passwordRecovery) {
+          return null;
+        }
         return redirectParam ?? '/groups';
       }
       return null;
@@ -92,6 +102,10 @@ class AuthGuard {
 
     if (publicRoutes.contains(path)) {
       return null;
+    }
+
+    if (path == '/account/server') {
+      return '/welcome';
     }
 
     final target = _safeInternalRedirect(uri.toString());

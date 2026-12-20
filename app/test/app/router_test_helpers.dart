@@ -106,11 +106,24 @@ class RouterHarness {
   /// Router read from [teiloRouterProvider].
   final GoRouter router;
 
-  /// Current location path.
-  String get path => router.routerDelegate.currentConfiguration.uri.path;
+  /// Current top location path, including imperative pushed routes.
+  String get path {
+    final configuration = router.routerDelegate.currentConfiguration;
+    if (configuration.matches.isEmpty) {
+      return configuration.uri.path;
+    }
+    return configuration.last.matchedLocation;
+  }
 
-  /// Current location URI.
-  Uri get uri => router.routerDelegate.currentConfiguration.uri;
+  /// Current top location URI, including imperative pushed routes.
+  Uri get uri {
+    final configuration = router.routerDelegate.currentConfiguration;
+    if (configuration.matches.isNotEmpty &&
+        configuration.matches.last is ImperativeRouteMatch) {
+      return (configuration.matches.last as ImperativeRouteMatch).matches.uri;
+    }
+    return configuration.uri;
+  }
 }
 
 /// Pumps [TeiloApp] with controllable auth/boot states and a phone surface.
@@ -150,7 +163,10 @@ Future<RouterHarness> pumpTeiloRouter(
     ..read(bootControllerProvider);
 
   await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: const TeiloApp()),
+    UncontrolledProviderScope(
+      container: container,
+      child: const TeiloApp(autoBoot: false),
+    ),
   );
   if (settle) {
     await tester.pumpAndSettle();

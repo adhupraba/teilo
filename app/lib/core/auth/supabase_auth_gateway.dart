@@ -92,6 +92,7 @@ class SupabaseAuthGateway implements AuthGateway {
   Future<void> _eventQueue = Future<void>.value();
   int _lifecycleEpoch = 0;
   bool _suppressSessionEvents = false;
+  bool _exchangeInProgress = false;
   bool _disposed = false;
 
   /// The auth URL this gateway was constructed for.
@@ -177,25 +178,44 @@ class SupabaseAuthGateway implements AuthGateway {
   Future<SignUpResult> signUp(
     String email,
     String password,
-    String displayName,
-  ) async {
+    String displayName, {
+    String? redirectTo,
+  }) async {
     if (_disposed) {
       throw const AuthGatewayException.fromCode(AuthErrorCode.unknown);
     }
     _suppressSessionEvents = false;
     final response = await _guard(
-      () => _auth.signUp(
-        email: email,
-        password: password,
-        data: <String, dynamic>{'display_name': displayName},
-      ),
+      () => redirectTo == null
+          ? _auth.signUp(
+              email: email,
+              password: password,
+              data: <String, dynamic>{'display_name': displayName},
+            )
+          : _auth.signUp(
+              email: email,
+              password: password,
+              data: <String, dynamic>{'display_name': displayName},
+              emailRedirectTo: redirectTo,
+            ),
     );
     return SignUpResult(requiresEmailConfirmation: response.session == null);
   }
 
   @override
-  Future<void> resendVerificationEmail(String email) async {
-    await _guard(() => _auth.resend(email: email, type: OtpType.signup));
+  Future<void> resendVerificationEmail(
+    String email, {
+    String? redirectTo,
+  }) async {
+    await _guard(
+      () => redirectTo == null
+          ? _auth.resend(email: email, type: OtpType.signup)
+          : _auth.resend(
+              email: email,
+              type: OtpType.signup,
+              emailRedirectTo: redirectTo,
+            ),
+    );
   }
 
   @override
@@ -236,8 +256,49 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<void> sendPasswordReset(String email) async {
-    await _guard(() => _auth.resetPasswordForEmail(email));
+  Future<void> sendPasswordReset(String email, {String? redirectTo}) async {
+    await _guard(
+      () => redirectTo == null
+          ? _auth.resetPasswordForEmail(email)
+          : _auth.resetPasswordForEmail(email, redirectTo: redirectTo),
+    );
+  }
+
+  @override
+  Future<AuthLinkResult> exchangeAuthCode(String code) async {
+    if (_disposed) {
+      throw const AuthGatewayException.fromCode(AuthErrorCode.unknown);
+    }
+    final normalized = code.trim();
+    if (normalized.isEmpty) {
+      throw const AuthGatewayException.fromCode(AuthErrorCode.unknown);
+    }
+    final epoch = _lifecycleEpoch;
+    _exchangeInProgress = true;
+    try {
+      final response = await _guard(
+        () => _auth.exchangeCodeForSession(normalized),
+      );
+      if (_disposed || epoch != _lifecycleEpoch) {
+        throw const AuthGatewayException.fromCode(AuthErrorCode.unknown);
+      }
+      final isRecovery =
+          response.redirectType == AuthChangeEvent.passwordRecovery.name;
+      final mapped = _mapSession(response.session);
+      if (isRecovery) {
+        return AuthLinkPasswordRecovery(session: mapped);
+      }
+      await _persistSession(response.session, epoch);
+      if (_disposed || epoch != _lifecycleEpoch) {
+        throw const AuthGatewayException.fromCode(AuthErrorCode.unknown);
+      }
+      return AuthLinkSignedIn(session: mapped);
+    } finally {
+      // Allow any auth-state event emitted by the exchange to be ignored while
+      // suppression is still active, even when it is delivered asynchronously.
+      await Future<void>.microtask(() {});
+      _exchangeInProgress = false;
+    }
   }
 
   @override
@@ -267,6 +328,29 @@ class SupabaseAuthGateway implements AuthGateway {
       _debugLog('auth sign-out storage cleanup failed (${error.runtimeType})');
     }
     _emit(null);
+  }
+
+  @override
+  Future<void> clearRecoverySession() async {
+    if (_disposed) {
+      return;
+    }
+    _lifecycleEpoch++;
+    _suppressSessionEvents = true;
+    try {
+      await _auth.signOut().timeout(
+        OperationalTimings.authCleanupTimeout,
+        onTimeout: () {},
+      );
+    } on Object catch (error) {
+      _debugLog('auth recovery clear failed (${error.runtimeType})');
+    }
+    await _drainEvents();
+    try {
+      await _sessionStore.clear();
+    } on Object catch (error) {
+      _debugLog('auth recovery storage cleanup failed (${error.runtimeType})');
+    }
   }
 
   @override
@@ -308,7 +392,10 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   void _onAuthState(AuthState state) {
-    if (_disposed || _suppressSessionEvents) {
+    if (_disposed || _suppressSessionEvents || _exchangeInProgress) {
+      return;
+    }
+    if (state.event == AuthChangeEvent.passwordRecovery) {
       return;
     }
     final epoch = _lifecycleEpoch;
@@ -411,6 +498,13 @@ class SupabaseAuthGateway implements AuthGateway {
         code == 'over_request_rate_limit' ||
         error.statusCode == '429') {
       return AuthErrorCode.rateLimited;
+    }
+    if (code == 'flow_state_not_found' ||
+        code == 'flow_state_expired' ||
+        code == 'otp_expired' ||
+        code == 'invalid_grant' ||
+        code == 'bad_code_verifier') {
+      return AuthErrorCode.unknown;
     }
     if (error is AuthRetryableFetchException || error.statusCode == null) {
       return AuthErrorCode.network;

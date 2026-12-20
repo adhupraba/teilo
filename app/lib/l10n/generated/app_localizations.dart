@@ -181,10 +181,10 @@ abstract class AppLocalizations {
   /// **'Account'**
   String get tabAccount;
 
-  /// Supporting lede on the Welcome screen.
+  /// Full supporting lede on the Welcome screen.
   ///
   /// In en, this message translates to:
-  /// **'Split expenses with friends, offline-first, in each group’s own currency.'**
+  /// **'Split expenses with friends, offline-first, in each group’s own currency. Money that is always right.'**
   String get welcomeTagline;
 
   /// Mono kicker on the Sign in screen.
@@ -354,6 +354,726 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That link doesn\'t lead anywhere in Teilo.'**
   String get pageNotFoundBody;
+
+  /// Single letter inside the Welcome brandmark tile.
+  ///
+  /// In en, this message translates to:
+  /// **'T'**
+  String get brandMarkLetter;
+
+  /// Mono brand line beside the Welcome brandmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Teilo · expense splitting'**
+  String get welcomeBrandKicker;
+
+  /// Signal-coloured full stop after the Welcome wordmark.
+  ///
+  /// In en, this message translates to:
+  /// **'.'**
+  String get welcomeWordmarkDot;
+
+  /// Kicker on the Welcome paper bento card.
+  ///
+  /// In en, this message translates to:
+  /// **'One currency per group'**
+  String get welcomeBentoKicker;
+
+  /// Hero copy on the Welcome paper bento card.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing converted, nothing guessed.'**
+  String get welcomeBentoTitle;
+
+  /// Kicker on the Welcome offline mini tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline first'**
+  String get welcomeBentoOfflineKicker;
+
+  /// Value on the Welcome offline mini tile.
+  ///
+  /// In en, this message translates to:
+  /// **'0 ms'**
+  String get welcomeBentoOfflineValue;
+
+  /// Caption on the Welcome offline mini tile.
+  ///
+  /// In en, this message translates to:
+  /// **'waits on the network'**
+  String get welcomeBentoOfflineCaption;
+
+  /// Kicker on the Welcome signal mini tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact'**
+  String get welcomeBentoExactKicker;
+
+  /// Currency symbol on the Welcome signal mini tile.
+  ///
+  /// In en, this message translates to:
+  /// **'€'**
+  String get welcomeBentoExactSymbol;
+
+  /// Caption on the Welcome signal mini tile.
+  ///
+  /// In en, this message translates to:
+  /// **'integer minor units'**
+  String get welcomeBentoExactCaption;
+
+  /// Quiet server entry showing the current server host.
+  ///
+  /// In en, this message translates to:
+  /// **'Server · {host}'**
+  String welcomeServerEntry(String host);
+
+  /// Left footer label on Welcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source · MIT'**
+  String get welcomeFooterOpenSource;
+
+  /// Right footer label on Welcome.
+  ///
+  /// In en, this message translates to:
+  /// **'No telemetry'**
+  String get welcomeFooterNoTelemetry;
+
+  /// Semantic label for top-bar back keys.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// Cancel action on compact confirmation sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// Kicker above the Sign in heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your groups are on this device'**
+  String get signInKicker;
+
+  /// Label for email fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get emailLabel;
+
+  /// Label for password fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get passwordLabel;
+
+  /// Placeholder for email fields.
+  ///
+  /// In en, this message translates to:
+  /// **'you@example.com'**
+  String get emailPlaceholder;
+
+  /// Placeholder for password fields.
+  ///
+  /// In en, this message translates to:
+  /// **'••••••••'**
+  String get passwordPlaceholder;
+
+  /// Link to the Forgot password screen from Sign in.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPasswordLink;
+
+  /// Busy label on the Sign in CTA.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in…'**
+  String get signingIn;
+
+  /// Divider label above social sign-in keys.
+  ///
+  /// In en, this message translates to:
+  /// **'or continue with'**
+  String get orContinueWith;
+
+  /// Google sign-in key on Sign in and Sign up.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get continueWithGoogle;
+
+  /// Apple sign-in key on Sign in and Sign up.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Apple'**
+  String get continueWithApple;
+
+  /// Swap-line prompt on Sign in.
+  ///
+  /// In en, this message translates to:
+  /// **'New to Teilo?'**
+  String get newToTeilo;
+
+  /// Legal note at the bottom of Sign in.
+  ///
+  /// In en, this message translates to:
+  /// **'By continuing you agree to the MIT-licensed app’s terms. Teilo has no analytics or tracking.'**
+  String get signInLegalNote;
+
+  /// Validation error for an empty email field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email.'**
+  String get errorEnterEmail;
+
+  /// Validation error for an invalid email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get errorInvalidEmail;
+
+  /// Validation error for an empty password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password.'**
+  String get errorEnterPassword;
+
+  /// Inline sign-in error for invalid credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Email or password is incorrect'**
+  String get errorInvalidCredentials;
+
+  /// Inline error when the email is not confirmed yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your email before signing in.'**
+  String get errorEmailNotConfirmed;
+
+  /// Inline sign-up error for a duplicate email.
+  ///
+  /// In en, this message translates to:
+  /// **'An account with this email already exists — sign in instead.'**
+  String get errorEmailInUse;
+
+  /// Inline error when the password is too weak.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a password with at least 8 characters.'**
+  String get errorWeakPassword;
+
+  /// Inline auth error for rate limiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again in a moment.'**
+  String get errorRateLimited;
+
+  /// Inline network error for auth operations.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server. Check your connection and try again.'**
+  String get errorNetwork;
+
+  /// Fallback inline auth error.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get errorUnknown;
+
+  /// Validation error for an empty display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your name.'**
+  String get errorEnterName;
+
+  /// Validation error for a display name longer than 80 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 80 characters or fewer.'**
+  String get errorNameTooLong;
+
+  /// Validation error for a password shorter than 8 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters.'**
+  String get errorPasswordLength;
+
+  /// Validation error when the two password fields differ.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match.'**
+  String get errorPasswordMismatch;
+
+  /// Mono top-bar label on Sign up.
+  ///
+  /// In en, this message translates to:
+  /// **'Join Teilo'**
+  String get signUpJoinKicker;
+
+  /// Kicker above the Create account heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Email + password'**
+  String get signUpKicker;
+
+  /// Label for the display name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get displayNameLabel;
+
+  /// Placeholder for the display name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get displayNamePlaceholder;
+
+  /// Helper under the password field on Sign up.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters'**
+  String get passwordHelper;
+
+  /// Hint about email verification on Sign up.
+  ///
+  /// In en, this message translates to:
+  /// **'We’ll send a confirmation link to your email if the server requires verification.'**
+  String get signUpVerificationHint;
+
+  /// Busy label on the Create account CTA.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating account…'**
+  String get creatingAccount;
+
+  /// Swap-line prompt on Sign up.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account?'**
+  String get alreadyHaveAccount;
+
+  /// Mono top-bar label on Check email.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 2 of 2'**
+  String get checkEmailKicker;
+
+  /// Body copy on Check email with the recipient email.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a confirmation link to {email}. Open it on this device to finish signing in.'**
+  String checkEmailBody(String email);
+
+  /// Fallback recipient label when no email is available on Check email.
+  ///
+  /// In en, this message translates to:
+  /// **'your email'**
+  String get checkEmailGenericEmail;
+
+  /// Resend confirmation email key on Check email.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend email'**
+  String get resendEmail;
+
+  /// Busy label while resending the confirmation email.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending email…'**
+  String get resendingEmail;
+
+  /// Link back to Sign in from Check email.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a different email'**
+  String get useDifferentEmail;
+
+  /// Note at the bottom of Check email.
+  ///
+  /// In en, this message translates to:
+  /// **'The link opens Teilo through a deep link and returns you to your groups. Links expire after 24 hours.'**
+  String get checkEmailNote;
+
+  /// Notice after resending a confirmation email.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmation email sent again to {email}.'**
+  String confirmationResentNotice(String email);
+
+  /// Inline error when resending the confirmation email fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t resend the email. Check your connection and try again.'**
+  String get resendFailedNotice;
+
+  /// Mono top-bar label on Forgot password.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get forgotPasswordTopKicker;
+
+  /// Kicker above the Forgot password heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Account recovery'**
+  String get forgotPasswordKicker;
+
+  /// Intro copy on Forgot password.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the email you use for Teilo. We’ll send a link to choose a new password.'**
+  String get forgotPasswordLede;
+
+  /// CTA on Forgot password.
+  ///
+  /// In en, this message translates to:
+  /// **'Send reset link'**
+  String get sendResetLink;
+
+  /// Busy label on the Send reset link CTA.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending link…'**
+  String get sendingResetLink;
+
+  /// Link back to Sign in from Forgot password.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to sign in'**
+  String get backToSignIn;
+
+  /// Heading of the Forgot password sent state.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your inbox'**
+  String get checkInboxTitle;
+
+  /// Neutral sent copy on Forgot password.
+  ///
+  /// In en, this message translates to:
+  /// **'If an account exists for {email}, a reset link is on its way. Open it on this device to choose a new password.'**
+  String checkInboxBody(String email);
+
+  /// Mono top-bar label on Reset password.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset link'**
+  String get resetTopKicker;
+
+  /// Kicker above the Reset password heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a new password'**
+  String get resetKicker;
+
+  /// Label for the new password field.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get newPasswordLabel;
+
+  /// Label for the confirm password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get confirmPasswordLabel;
+
+  /// Placeholder for the confirm password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the password'**
+  String get confirmPasswordPlaceholder;
+
+  /// CTA on Reset password.
+  ///
+  /// In en, this message translates to:
+  /// **'Update password'**
+  String get updatePassword;
+
+  /// Busy label on the Update password CTA.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating…'**
+  String get updatingPassword;
+
+  /// Note at the bottom of Reset password.
+  ///
+  /// In en, this message translates to:
+  /// **'This screen opens from the email deep link. If the link has expired, request a new one from Forgot password.'**
+  String get resetNote;
+
+  /// Heading of the Reset password success state.
+  ///
+  /// In en, this message translates to:
+  /// **'Password updated'**
+  String get passwordUpdatedTitle;
+
+  /// Body copy of the Reset password success state.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password has been changed. Sign in with your new password on this device.'**
+  String get passwordUpdatedBody;
+
+  /// Action on the Reset password expired link card.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a new link'**
+  String get requestNewLink;
+
+  /// Mono top-bar label on Server address.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get serverKicker;
+
+  /// Kicker above the Server address heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-hosters welcome'**
+  String get serverSubKicker;
+
+  /// Intro copy on Server address.
+  ///
+  /// In en, this message translates to:
+  /// **'Point Teilo at any Teilo server. The app reads its public auth config from /v1/config before signing in.'**
+  String get serverLede;
+
+  /// Label for the Server URL field.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get serverUrlLabel;
+
+  /// Default server URL shown in the Server URL field.
+  ///
+  /// In en, this message translates to:
+  /// **'https://api.teilo.app'**
+  String get serverDefaultUrl;
+
+  /// Kicker on the signed-in Server address warning card.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you change the server'**
+  String get beforeChangeServer;
+
+  /// Body of the signed-in Server address warning card.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing the server signs you out and wipes this device’s local data, including unsynced changes.'**
+  String get changeServerWarning;
+
+  /// Hint copy on Server address.
+  ///
+  /// In en, this message translates to:
+  /// **'The hosted instance uses Supabase Auth for identity. To self-host, run one Go binary plus PostgreSQL and point this at it.'**
+  String get serverHint;
+
+  /// CTA on the signed-out Server address screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this server'**
+  String get useThisServer;
+
+  /// CTA on the signed-in Server address screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Change server'**
+  String get changeServer;
+
+  /// Note at the bottom of Server address.
+  ///
+  /// In en, this message translates to:
+  /// **'The server address is saved on this device only. Nothing is sent until you continue.'**
+  String get serverNote;
+
+  /// Inline error when fetching the candidate server config fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach that server at /v1/config'**
+  String get serverReachError;
+
+  /// Inline validation error for an invalid server URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid https server address.'**
+  String get serverUrlInvalidError;
+
+  /// Busy label while validating a server address.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking server…'**
+  String get serverValidating;
+
+  /// Busy label while saving a server address.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving server…'**
+  String get serverSaving;
+
+  /// Notice after changing the server from a signed-in account.
+  ///
+  /// In en, this message translates to:
+  /// **'Server changed. Sign in again.'**
+  String get serverChangedNotice;
+
+  /// Notice after saving a server while signed out.
+  ///
+  /// In en, this message translates to:
+  /// **'Server saved. Sign in with an account on this server.'**
+  String get serverSavedNotice;
+
+  /// Mono kicker on the compact Confirm sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Please confirm'**
+  String get confirmKicker;
+
+  /// Confirm title for leaving a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave {group}?'**
+  String confirmLeaveTitle(String group);
+
+  /// Confirm body for leaving a group.
+  ///
+  /// In en, this message translates to:
+  /// **'The group will move to Left groups and become read-only on this device. Your history stays.'**
+  String get confirmLeaveBody;
+
+  /// Danger CTA for leaving a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get confirmLeaveCta;
+
+  /// Confirm title for deleting a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {group}?'**
+  String confirmDeleteGroupTitle(String group);
+
+  /// Confirm body for deleting a group.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes the group. It is only allowed while the group has no expenses or payments.'**
+  String get confirmDeleteGroupBody;
+
+  /// Danger CTA for deleting a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get confirmDeleteGroupCta;
+
+  /// Confirm title for deleting an expense.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this expense?'**
+  String get confirmDeleteExpenseTitle;
+
+  /// Confirm body for deleting an expense.
+  ///
+  /// In en, this message translates to:
+  /// **'The expense disappears from lists and balances for everyone. Its history entry stays as deleted.'**
+  String get confirmDeleteExpenseBody;
+
+  /// Danger CTA for deleting an expense.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete expense'**
+  String get confirmDeleteExpenseCta;
+
+  /// Confirm title for deleting a payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this payment?'**
+  String get confirmDeleteSettlementTitle;
+
+  /// Confirm body for deleting a payment.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment disappears from lists and balances for everyone. Its history entry stays as deleted.'**
+  String get confirmDeleteSettlementBody;
+
+  /// Danger CTA for deleting a payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete payment'**
+  String get confirmDeleteSettlementCta;
+
+  /// Confirm title for deleting the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get confirmDeleteAccountTitle;
+
+  /// Confirm body for deleting the account.
+  ///
+  /// In en, this message translates to:
+  /// **'This is permanent. Your profile is anonymised to “Deleted user”, your email and devices are removed, and historical expenses stay correct for other members.'**
+  String get confirmDeleteAccountBody;
+
+  /// Danger CTA for deleting the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get confirmDeleteAccountCta;
+
+  /// Confirm title for removing a member.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String confirmRemoveMemberTitle(String name);
+
+  /// Confirm body for removing a member.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will be removed from this group. Only zero-balance members can be removed.'**
+  String confirmRemoveMemberBody(String name);
+
+  /// Danger CTA for removing a member.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove member'**
+  String get confirmRemoveMemberCta;
+
+  /// Confirm title for changing the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Change server?'**
+  String get confirmChangeServerTitle;
+
+  /// Confirm body for changing the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing the server signs you out and wipes this device’s local data, including unsynced changes.'**
+  String get confirmChangeServerBody;
+
+  /// Danger CTA for changing the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Change server'**
+  String get confirmChangeServerCta;
+
+  /// Boot progress percentage label.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String bootPercent(int percent);
+
+  /// Inline error card copy on Reset password when the link is invalid or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'This reset link has expired.'**
+  String get resetLinkExpired;
+
+  /// Inline error card copy on Check email when the confirmation link failed or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'This confirmation link has expired or is invalid. Resend the email to try again.'**
+  String get checkEmailLinkExpiredError;
 }
 
 class _AppLocalizationsDelegate

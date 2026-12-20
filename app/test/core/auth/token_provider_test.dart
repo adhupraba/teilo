@@ -312,6 +312,9 @@ class _ControlledRefreshGateway implements AuthGateway {
   }
 
   @override
+  Future<void> clearRecoverySession() async {}
+
+  @override
   Future<void> clearLocalSession() async {}
 
   @override
@@ -324,10 +327,13 @@ class _ControlledRefreshGateway implements AuthGateway {
   Future<AuthSession?> restoreSession() async => null;
 
   @override
-  Future<void> sendPasswordReset(String email) async {}
+  Future<void> sendPasswordReset(String email, {String? redirectTo}) async {}
 
   @override
-  Future<void> resendVerificationEmail(String email) async {}
+  Future<void> resendVerificationEmail(
+    String email, {
+    String? redirectTo,
+  }) async {}
 
   @override
   Future<void> signInWithApple() async {}
@@ -342,9 +348,17 @@ class _ControlledRefreshGateway implements AuthGateway {
   Future<SignUpResult> signUp(
     String email,
     String password,
-    String displayName,
-  ) async {
+    String displayName, {
+    String? redirectTo,
+  }) async {
     return const SignUpResult(requiresEmailConfirmation: false);
+  }
+
+  @override
+  Future<AuthLinkResult> exchangeAuthCode(String code) async {
+    return const AuthLinkSignedIn(
+      session: AuthSession(userId: 'user-1', accessToken: 'token'),
+    );
   }
 
   @override

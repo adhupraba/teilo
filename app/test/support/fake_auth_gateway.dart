@@ -22,6 +22,8 @@ class FakeAuthGateway implements AuthGateway {
     this.signOutError,
     this.onSignIn,
     this.onSignUp,
+    this.exchangeResult,
+    this.exchangeError,
   });
 
   /// Session returned by [restoreSession].
@@ -59,6 +61,12 @@ class FakeAuthGateway implements AuthGateway {
   /// Optional callback invoked after sign-up.
   void Function(String email, String password, String displayName)? onSignUp;
 
+  /// Optional scripted result returned by [exchangeAuthCode].
+  AuthLinkResult? exchangeResult;
+
+  /// Optional error thrown by [exchangeAuthCode].
+  Exception? exchangeError;
+
   final StreamController<AuthSession?> _authStates =
       StreamController<AuthSession?>.broadcast();
 
@@ -80,6 +88,18 @@ class FakeAuthGateway implements AuthGateway {
   /// Display names passed to [signUp] in invocation order.
   final List<String> signUpDisplayNames = <String>[];
 
+  /// `redirectTo` values passed to [signUp] in invocation order.
+  final List<String?> signUpRedirects = <String?>[];
+
+  /// `redirectTo` values passed to [resendVerificationEmail] in order.
+  final List<String?> resendRedirects = <String?>[];
+
+  /// `redirectTo` values passed to [sendPasswordReset] in order.
+  final List<String?> resetRedirects = <String?>[];
+
+  /// Authorization codes passed to [exchangeAuthCode] in invocation order.
+  final List<String> exchangeCodes = <String>[];
+
   /// Current session tracked by the fake.
   AuthSession? currentSession;
 
@@ -88,6 +108,9 @@ class FakeAuthGateway implements AuthGateway {
 
   /// Number of [clearLocalSession] calls.
   int clearLocalSessionCalls = 0;
+
+  /// Number of [clearRecoverySession] calls.
+  int clearRecoverySessionCalls = 0;
 
   /// Number of [dispose] calls.
   int disposeCalls = 0;
@@ -159,10 +182,12 @@ class FakeAuthGateway implements AuthGateway {
   Future<SignUpResult> signUp(
     String email,
     String password,
-    String displayName,
-  ) async {
+    String displayName, {
+    String? redirectTo,
+  }) async {
     calls.add('signUp');
     signUpDisplayNames.add(displayName);
+    signUpRedirects.add(redirectTo);
     final error = signUpError;
     if (error != null) {
       throw error;
@@ -183,9 +208,42 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<void> resendVerificationEmail(String email) async {
+  Future<void> resendVerificationEmail(
+    String email, {
+    String? redirectTo,
+  }) async {
     calls.add('resendVerificationEmail');
     resendEmails.add(email);
+    resendRedirects.add(redirectTo);
+  }
+
+  @override
+  Future<AuthLinkResult> exchangeAuthCode(String code) async {
+    calls.add('exchangeAuthCode');
+    exchangeCodes.add(code);
+    final error = exchangeError;
+    if (error != null) {
+      throw error;
+    }
+    final scripted = exchangeResult;
+    if (scripted != null) {
+      if (scripted is AuthLinkSignedIn) {
+        restoredSession = scripted.session;
+        currentSession = scripted.session;
+      }
+      return scripted;
+    }
+    final session =
+        signInSession ??
+        const AuthSession(
+          userId: 'user-1',
+          accessToken: 'access-token-1',
+          refreshToken: 'refresh-token-1',
+          email: 'alice@example.com',
+        );
+    restoredSession = session;
+    currentSession = session;
+    return AuthLinkSignedIn(session: session);
   }
 
   @override
@@ -223,9 +281,10 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<void> sendPasswordReset(String email) async {
+  Future<void> sendPasswordReset(String email, {String? redirectTo}) async {
     calls.add('sendPasswordReset');
     resetEmails.add(email);
+    resetRedirects.add(redirectTo);
   }
 
   @override
@@ -247,6 +306,14 @@ class FakeAuthGateway implements AuthGateway {
     if (error != null) {
       throw error;
     }
+  }
+
+  @override
+  Future<void> clearRecoverySession() async {
+    calls.add('clearRecoverySession');
+    clearRecoverySessionCalls++;
+    restoredSession = null;
+    currentSession = null;
   }
 
   @override

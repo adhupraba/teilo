@@ -62,6 +62,16 @@ sealed class NoticeEvent {
 
   /// Local state was replaced from the server after a cursor reset.
   const factory refreshFromServer() = RefreshFromServerNotice;
+
+  /// The server address was saved while signed out.
+  const factory serverSaved() = ServerSavedNotice;
+
+  /// The server was changed from a signed-in account and local data wiped.
+  const factory serverChanged() = ServerChangedNotice;
+
+  /// A sign-up confirmation email was resent to [email].
+  const factory confirmationEmailResent({required String email}) =
+      ConfirmationEmailResentNotice;
 }
 
 /// Version-conflict notice carrying actor and version metadata only.
@@ -269,6 +279,56 @@ final class RefreshFromServerNotice extends NoticeEvent {
 
   @override
   int get hashCode => runtimeType.hashCode;
+}
+
+/// The configured server address was saved while signed out.
+@immutable
+final class ServerSavedNotice extends NoticeEvent {
+  /// Creates a server-saved notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is ServerSavedNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// The server was changed from a signed-in account.
+@immutable
+final class ServerChangedNotice extends NoticeEvent {
+  /// Creates a server-changed notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is ServerChangedNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// A sign-up confirmation email was sent again.
+///
+/// The recipient address is kept only for rendering the localised notice and
+/// is redacted from [toString].
+@immutable
+final class ConfirmationEmailResentNotice extends NoticeEvent {
+  /// Creates a confirmation-email-resent notice for [email].
+  const new({required this.email});
+
+  /// Recipient email address.
+  final String email;
+
+  @override
+  bool operator ==(Object other) {
+    return other is ConfirmationEmailResentNotice && other.email == email;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, email);
+
+  @override
+  String toString() => 'ConfirmationEmailResentNotice(email: <redacted>)';
 }
 
 /// Queued typed notices with at most one visible [current] event.

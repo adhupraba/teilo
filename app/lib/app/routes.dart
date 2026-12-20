@@ -4,21 +4,19 @@ import 'package:teilo/app/shell.dart';
 import 'package:teilo/design/motion/teilo_page_route.dart';
 import 'package:teilo/features/account/presentation/about_placeholder.dart';
 import 'package:teilo/features/account/presentation/account_placeholder.dart';
-import 'package:teilo/features/account/presentation/account_server_placeholder.dart';
 import 'package:teilo/features/account/presentation/left_group_detail_placeholder.dart';
 import 'package:teilo/features/account/presentation/left_groups_placeholder.dart';
 import 'package:teilo/features/account/presentation/notifications_placeholder.dart';
 import 'package:teilo/features/account/presentation/profile_placeholder.dart';
 import 'package:teilo/features/activity/presentation/activity_placeholder.dart';
-import 'package:teilo/features/auth/presentation/auth_callback_placeholder.dart';
-import 'package:teilo/features/auth/presentation/check_email_placeholder.dart';
-import 'package:teilo/features/auth/presentation/forgot_password_placeholder.dart';
-import 'package:teilo/features/auth/presentation/reset_password_placeholder.dart';
-import 'package:teilo/features/auth/presentation/server_address_placeholder.dart';
-import 'package:teilo/features/auth/presentation/sign_in_placeholder.dart';
-import 'package:teilo/features/auth/presentation/sign_up_placeholder.dart';
-import 'package:teilo/features/auth/presentation/welcome_placeholder.dart';
-import 'package:teilo/features/boot/presentation/boot_placeholder.dart';
+import 'package:teilo/features/auth/presentation/boot_screen.dart';
+import 'package:teilo/features/auth/presentation/check_email_screen.dart';
+import 'package:teilo/features/auth/presentation/forgot_password_screen.dart';
+import 'package:teilo/features/auth/presentation/reset_password_screen.dart';
+import 'package:teilo/features/auth/presentation/server_address_screen.dart';
+import 'package:teilo/features/auth/presentation/sign_in_screen.dart';
+import 'package:teilo/features/auth/presentation/sign_up_screen.dart';
+import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
@@ -131,7 +129,7 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/boot',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const BootPlaceholderScreen(),
+        const BootScreen(),
         kind: TeiloTransitionKind.root,
       ),
     ),
@@ -139,7 +137,7 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/welcome',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const WelcomePlaceholderScreen(),
+        const WelcomeScreen(),
         kind: TeiloTransitionKind.root,
       ),
     ),
@@ -147,7 +145,7 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/sign-in',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const SignInPlaceholderScreen(),
+        const SignInScreen(),
         kind: TeiloTransitionKind.push,
       ),
     ),
@@ -155,7 +153,7 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/sign-up',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const SignUpPlaceholderScreen(),
+        const SignUpScreen(),
         kind: TeiloTransitionKind.push,
       ),
     ),
@@ -163,7 +161,10 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/check-email',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const CheckEmailPlaceholderScreen(),
+        CheckEmailScreen(
+          email: state.uri.queryParameters['email'],
+          linkExpired: state.uri.queryParameters['error'] == 'expired',
+        ),
         kind: TeiloTransitionKind.push,
       ),
     ),
@@ -171,7 +172,7 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/forgot-password',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const ForgotPasswordPlaceholderScreen(),
+        const ForgotPasswordScreen(),
         kind: TeiloTransitionKind.push,
       ),
     ),
@@ -179,7 +180,9 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/reset-password',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const ResetPasswordPlaceholderScreen(),
+        ResetPasswordScreen(
+          expired: state.uri.queryParameters['error'] == 'expired',
+        ),
         kind: TeiloTransitionKind.push,
       ),
     ),
@@ -187,18 +190,11 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/server',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        const ServerAddressPlaceholderScreen(),
+        const ServerAddressScreen(),
         kind: TeiloTransitionKind.push,
       ),
     ),
-    GoRoute(
-      path: '/auth/callback',
-      pageBuilder: (context, state) => _teiloRoutePage(
-        state,
-        const AuthCallbackPlaceholderScreen(),
-        kind: TeiloTransitionKind.push,
-      ),
-    ),
+    GoRoute(path: '/auth/callback', redirect: (_, _) => TeiloRoutes.checkEmail),
     GoRoute(
       path: '/invite/:token',
       pageBuilder: (context, state) => _teiloRoutePage(
@@ -422,7 +418,7 @@ List<RouteBase> buildTeiloRoutes() {
                   path: 'server',
                   pageBuilder: (context, state) => _teiloRoutePage(
                     state,
-                    const AccountServerPlaceholderScreen(),
+                    const ServerAddressScreen(signedIn: true),
                     kind: TeiloTransitionKind.push,
                   ),
                 ),

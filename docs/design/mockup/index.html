@@ -90,7 +90,14 @@
             <option value="checkemail">Check email</option>
             <option value="forgot">Forgot password</option>
             <option value="reset">Reset password</option>
+            <option value="reset-expired">Reset password · expired link</option>
             <option value="server">Server address</option>
+            <option value="welcome-unreachable">Welcome · can't reach server</option>
+            <option value="signin-error">Sign in · error</option>
+            <option value="checkemail-resend-error">Check email · resend error</option>
+            <option value="checkemail-expired">Check email · expired link</option>
+            <option value="forgot-error">Forgot password · error</option>
+            <option value="server-error">Server address · unreachable</option>
           </optgroup>
           <optgroup label="States">
             <option value="offline">Offline</option>
@@ -670,6 +677,13 @@
 <div class="tile mini"><span class="mono">Offline first</span><span class="mv">0 ms</span><span class="ms">waits on the network</span></div>
 <div class="tile mini sigt"><span class="mono">Exact</span><span class="mv">€</span><span class="ms">integer minor units</span></div>
 </div>
+<sc-if value="{{welcomeUnreachable}}" hint-placeholder-val="{{ false }}">
+<div class="tile errcard st d2" style="margin-top: 12px">
+<p><b>Can't reach the server</b></p>
+<p class="errmeta">Check your connection or enter the server address again.</p>
+<div class="erractions"><button class="key sm" type="button" onClick="{{welcomeRetry}}">Retry</button><button class="key sm" type="button" onClick="{{openServerAuth}}">Server address</button></div>
+</div>
+</sc-if>
 <div class="authcta st d3">
 <button class="cta" type="button" onClick="{{goSignIn}}">Sign in</button>
 <button class="key tall full" type="button" onClick="{{goSignUp}}">Create an account</button>
@@ -691,11 +705,15 @@
 <div class="tile field st d2" style="margin-top: 16px"><label class="mono" for="teilo-si-email">Email</label><input id="teilo-si-email" class="desc" type="email" value="{{authEmail}}" onChange="{{onAuthEmail}}" placeholder="you@example.com" autocomplete="email"></div>
 <div class="tile field st d2"><label class="mono" for="teilo-si-pass">Password</label><input id="teilo-si-pass" class="desc" type="password" value="{{authPass}}" onChange="{{onAuthPass}}" placeholder="••••••••" autocomplete="current-password"></div>
 <button class="txtbtn linkrow left st d2" type="button" onClick="{{goForgot}}">Forgot password?</button>
+<sc-if value="{{signInError}}" hint-placeholder-val="{{ false }}">
+<div class="tile errcard st d3"><p>Email or password is incorrect</p></div>
+</sc-if>
 <button class="cta st d3" type="button" onClick="{{authSubmitSignIn}}">Sign in</button>
 <div class="authdiv st d3"><span class="mono">or continue with</span></div>
 <button class="key tall full st d3" type="button" onClick="{{authSuccess}}">Continue with Google</button>
 <button class="key tall full st d3" type="button" onClick="{{authSuccess}}">Continue with Apple</button>
 <p class="authswap st d4">New to Teilo? <button class="txtbtn inline" type="button" onClick="{{goSignUp}}">Create an account</button></p>
+<button class="txtbtn quiet" type="button" onClick="{{openServerAuth}}">Server · {{authServerHost}}</button>
 <p class="note">By continuing you agree to the MIT-licensed app’s terms. Teilo has no analytics or tracking.</p>
 </main>
 </sc-if>
@@ -734,6 +752,9 @@
 <h1 class="ttl" style="margin-top: 18px">Check your email</h1>
 <p class="lede" style="margin: 8px auto 0">We sent a confirmation link to <b>{{authEmailDisplay}}</b>. Open it on this device to finish signing in.</p>
 </header>
+<sc-if value="{{checkEmailError}}" hint-placeholder-val="{{ false }}">
+<div class="tile errcard st d2" style="margin-top: 16px"><p>{{checkEmailError}}</p></div>
+</sc-if>
 <div class="authcta st d2" style="margin-top: 22px">
 <button class="key tall full" type="button" onClick="{{resendEmail}}">Resend email</button>
 <button class="txtbtn linkrow" type="button" onClick="{{goSignIn}}">Use a different email</button>
@@ -762,6 +783,9 @@
 <header class="st d1"><p class="mono">Account recovery</p><h1 class="ttl">Forgot password</h1></header>
 <p class="lede st d2" style="margin-top: 8px">Enter the email you use for Teilo. We’ll send a link to choose a new password.</p>
 <div class="tile field st d2" style="margin-top: 14px"><label class="mono" for="teilo-fp-email">Email</label><input id="teilo-fp-email" class="desc" type="email" value="{{authEmail}}" onChange="{{onAuthEmail}}" placeholder="you@example.com" autocomplete="email"></div>
+<sc-if value="{{forgotError}}" hint-placeholder-val="{{ false }}">
+<div class="tile errcard st d3"><p>Couldn't reach the server. Check your connection and try again.</p></div>
+</sc-if>
 <button class="cta st d3" type="button" onClick="{{authForgotSubmit}}">Send reset link</button>
 <button class="txtbtn linkrow st d3" type="button" onClick="{{goSignIn}}">Back to sign in</button>
 </sc-if>
@@ -788,6 +812,12 @@
 <header class="st d1"><p class="mono">Choose a new password</p><h1 class="ttl">Reset password</h1></header>
 <div class="tile field st d2" style="margin-top: 16px"><label class="mono" for="teilo-rp-pass">New password</label><input id="teilo-rp-pass" class="desc" type="password" value="{{authNewPass}}" onChange="{{onAuthNewPass}}" placeholder="At least 8 characters" autocomplete="new-password"></div>
 <div class="tile field st d2"><label class="mono" for="teilo-rp-pass2">Confirm password</label><input id="teilo-rp-pass2" class="desc" type="password" value="{{authNewPass2}}" onChange="{{onAuthNewPass2}}" placeholder="Repeat the password" autocomplete="new-password"></div>
+<sc-if value="{{resetExpired}}" hint-placeholder-val="{{ false }}">
+<div class="tile errcard st d3">
+<p>This reset link has expired.</p>
+<button class="txtbtn linkrow left" type="button" onClick="{{goForgot}}">Request a new link</button>
+</div>
+</sc-if>
 <button class="cta st d3" type="button" onClick="{{authResetSubmit}}">Update password</button>
 <p class="note">This screen opens from the email deep link. If the link has expired, request a new one from Forgot password.</p>
 </sc-if>
@@ -807,6 +837,12 @@
 <div class="tile field st d2" style="margin-top: 14px"><label class="mono" for="teilo-srv">Server URL</label><input id="teilo-srv" class="desc" type="url" value="{{authServer}}" onChange="{{onAuthServer}}" placeholder="https://api.teilo.app" autocomplete="url"></div>
 <sc-if value="{{serverFromAccount}}" hint-placeholder-val="{{ false }}"><div class="tile warncard st d3"><span class="mono">Before you change the server</span><p>Changing the server signs you out and wipes this device’s local data, including unsynced changes.</p></div></sc-if>
 <p class="hint">The hosted instance uses Supabase Auth for identity. To self-host, run one Go binary plus PostgreSQL and point this at it.</p>
+<sc-if value="{{serverError}}" hint-placeholder-val="{{ false }}">
+<div class="tile errcard st d3">
+<p>Can't reach that server at /v1/config</p>
+<button class="txtbtn linkrow left" type="button" onClick="{{serverRetry}}">Retry</button>
+</div>
+</sc-if>
 <button class="cta st d3" type="button" onClick="{{serverSave}}">{{serverCta}}</button>
 <p class="note">The server address is saved on this device only. Nothing is sent until you continue.</p>
 </main>
