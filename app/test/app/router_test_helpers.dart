@@ -7,11 +7,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/app.dart';
+import 'package:teilo/app/app_links_service.dart';
+import 'package:teilo/app/deeplinks.dart';
 import 'package:teilo/app/router.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/auth/auth_gateway.dart';
 import 'package:teilo/core/config/boot_controller.dart';
+import 'package:teilo/core/database/app_database.dart';
+import 'package:teilo/core/database/providers.dart';
+import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/sync/sync_controller.dart';
+import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/core/sync/triggers.dart';
+import 'package:teilo/features/groups/data/groups_repository.dart';
+
+import '../core/database/database_test_utils.dart';
+import '../support/fake_clock.dart';
 
 /// Mutable auth controller used by router and shell widget tests.
 class TestAuthController extends AuthController {
@@ -84,6 +95,53 @@ class TestAppLinkListener implements AppLinkListener {
   }
 }
 
+const String _routerTestCatalogJson = r'''
+{
+  "cldr_version": "49.0.0",
+  "currencies": [
+    {"code": "EUR", "name": "Euro", "symbol": "€", "exponent": 2},
+    {"code": "GBP", "name": "British Pound", "symbol": "£", "exponent": 2},
+    {"code": "USD", "name": "US Dollar", "symbol": "$", "exponent": 2},
+    {"code": "INR", "name": "Indian Rupee", "symbol": "₹", "exponent": 2},
+    {"code": "JPY", "name": "Japanese Yen", "symbol": "¥", "exponent": 0},
+    {"code": "CHF", "name": "Swiss Franc", "symbol": "CHF", "exponent": 2}
+  ]
+}
+''';
+
+final CurrencyCatalog _routerTestCatalog = CurrencyCatalog.load(
+  _routerTestCatalogJson,
+);
+
+/// App-links platform that emits nothing and avoids platform channels in tests.
+class _NoopAppLinksPlatform implements AppLinksPlatform {
+  const new();
+
+  @override
+  Future<Uri?> getInitialLink() async => null;
+
+  @override
+  Stream<Uri> get uriLinkStream => const Stream<Uri>.empty();
+}
+
+/// Test sync controller returning a fixed state for router tests.
+class RouterTestSyncController extends SyncController {
+  /// Creates a controller returning [initial].
+  new(this.initial);
+
+  /// Fixed state returned from [build].
+  final SyncState initial;
+
+  @override
+  SyncState build() => initial;
+
+  @override
+  Future<void> kick() async {}
+
+  @override
+  Future<void> syncNow() async {}
+}
+
 /// Running router harness for widget tests.
 class RouterHarness {
   /// Creates a harness over an explicit container and controllers.
@@ -134,6 +192,8 @@ Future<RouterHarness> pumpTeiloRouter(
   TargetPlatform platform = TargetPlatform.iOS,
   List<Override> extraOverrides = const <Override>[],
   bool settle = true,
+  AppDatabase? database,
+  SyncState syncState = const SyncState(),
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -147,16 +207,39 @@ Future<RouterHarness> pumpTeiloRouter(
     debugDefaultTargetPlatformOverride = null;
   });
 
+  final db = database ?? openTestDatabase();
+  if (database == null) {
+    addTearDown(db.close);
+  }
+  final clock = FakeClock(initialTime: DateTime(2026, 12, 19, 12));
+  final catalog = _routerTestCatalog;
   final auth = TestAuthController(authState);
   final boot = TestBootController(bootState);
   final container = ProviderContainer(
     overrides: [
       authControllerProvider.overrideWith(() => auth),
       bootControllerProvider.overrideWith(() => boot),
+      appDatabaseProvider.overrideWithValue(db),
+      syncUserIdProvider.overrideWith((ref) => 'user-1'),
+      syncClockProvider.overrideWithValue(clock),
+      syncControllerProvider.overrideWith(
+        () => RouterTestSyncController(syncState),
+      ),
+      currencyCatalogProvider.overrideWith((ref) => catalog),
+      appLinksServiceProvider.overrideWith(
+        (ref) => AppLinksService(platform: const _NoopAppLinksPlatform()),
+      ),
       ...extraOverrides,
     ],
   );
-  addTearDown(container.dispose);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.idle();
+    container.dispose();
+    await tester.idle();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.idle();
+  });
   // Bind the notifier instances before any state updates.
   container
     ..read(authControllerProvider)

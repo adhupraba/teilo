@@ -646,4 +646,65 @@ abstract final class TeiloTypography {
     labelMedium: TeiloTypography.labelMono,
     labelSmall: TeiloTypography.labelMonoSmall,
   );
+
+  /// Currency picker symbol glyph.
+  static const TextStyle currencySymbol = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 17,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    color: TeiloColors.paper,
+  );
+
+  /// Currency picker ISO code.
+  static const TextStyle currencyCode = TextStyle(
+    fontFamily: fontFamilyMono,
+    fontSize: 9,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.72,
+    color: TeiloColors.muted,
+  );
+
+  /// Groups home count tile value.
+  static const TextStyle countValue = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 24,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.035 * 24,
+    color: TeiloColors.paper,
+    fontFeatures: tabularFigures,
+    fontVariations: <FontVariation>[FontVariation('wdth', 100)],
+  );
+
+  /// Icon picker monogram option label.
+  static const TextStyle iconOptionMonogram = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 13,
+    height: 1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.02 * 13,
+    color: TeiloColors.paper,
+    fontVariations: <FontVariation>[FontVariation('wdth', 100)],
+  );
+
+  /// Second line of a group row (latest activity).
+  static const TextStyle rowSubtitle = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 12.5,
+    height: 1.25,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.01 * 12.5,
+    color: TeiloColors.muted,
+  );
+
+  /// Supporting hint copy under counts or pickers.
+  static const TextStyle hintText = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 12,
+    height: 1.45,
+    fontWeight: FontWeight.w400,
+    color: TeiloColors.muted,
+  );
 }

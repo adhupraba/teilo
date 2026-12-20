@@ -56,6 +56,9 @@ abstract final class TeiloAlphas {
 
   /// Midpoint opacity for pulsing dots.
   static const double pulseOpacity = 0.5;
+
+  /// Opacity of a settled group's tile on Groups home.
+  static const double settledTile = 0.55;
 }
 
 /// Geometry, transform and motion-shape tokens for shared components.
@@ -311,4 +314,10 @@ abstract final class TeiloComponentMetrics {
 
   /// Skeleton gradient color stops.
   static const List<double> skeletonShimmerStops = <double>[0.25, 0.5, 0.75];
+
+  /// Colour swatch selected border stroke width.
+  static const double colourSwatchBorderWidth = 2;
+
+  /// Selected colour swatch scale.
+  static const double colourSwatchSelectedScale = 1.07;
 }

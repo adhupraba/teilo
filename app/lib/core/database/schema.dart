@@ -38,6 +38,9 @@ abstract final class LocalMetaKeys {
 
   /// Normalized server URL that owns the cached `/v1/config` row.
   static const String cachedConfigServerUrl = 'cached_config_server_url';
+
+  /// Last currency selected when creating a group on this device.
+  static const String lastGroupCurrency = 'last_group_currency';
 }
 
 /// Allowed outbox operation values.

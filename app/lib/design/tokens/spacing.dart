@@ -101,4 +101,7 @@ abstract final class TeiloSpacing {
 
   /// Focus ring offset.
   static const double focusOffset = 2;
+
+  /// Bottom scroll padding that clears the floating tab navigation.
+  static const double tabRootBottomPadding = 132;
 }

@@ -1,8 +1,10 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/shell.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
+import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/account/presentation/account_placeholder.dart';
@@ -10,19 +12,63 @@ import 'package:teilo/features/activity/presentation/activity_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_detail_placeholder.dart';
-import 'package:teilo/features/groups/presentation/groups_placeholder.dart';
+import 'package:teilo/features/groups/presentation/groups_screen.dart';
 
+import '../core/database/database_test_utils.dart';
 import 'router_test_helpers.dart';
+
+Finder _navLabel(String text) {
+  return find.descendant(
+    of: find.byWidgetPredicate(
+      (widget) => widget is IosLiquidGlassNav || widget is AndroidKernBar,
+    ),
+    matching: find.text(text),
+  );
+}
+
+Future<void> _seedScrollableGroups(AppDatabase db) async {
+  final stamp = DateTime.utc(2026, 12, 19, 8);
+  for (var index = 0; index < 12; index++) {
+    final id = 'scroll-group-$index';
+    await db.groupsDao.upsertGroup(
+      GroupsCompanion.insert(
+        id: id,
+        name: 'Scrollable group $index',
+        currency: 'EUR',
+        icon: '',
+        color: 1,
+        simplifyDebts: const Value(true),
+        createdBy: 'user-1',
+        serverVersion: 1,
+        updatedAt: stamp,
+      ),
+    );
+    await db.groupMembersDao.upsertMember(
+      GroupMembersCompanion.insert(
+        groupId: id,
+        userId: 'user-1',
+        role: 'owner',
+        joinedAt: stamp,
+        serverVersion: 1,
+        updatedAt: stamp,
+      ),
+    );
+  }
+}
 
 Future<RouterHarness> _signedIn(
   WidgetTester tester, {
   required TargetPlatform platform,
-}) {
-  return pumpTeiloRouter(
+}) async {
+  final db = openTestDatabase();
+  addTearDown(db.close);
+  await _seedScrollableGroups(db);
+  return await pumpTeiloRouter(
     tester,
     authState: const AuthState.signedIn('user-1'),
     bootState: const BootState.readyAuthenticated(testAuthUser),
     platform: platform,
+    database: db,
   );
 }
 
@@ -34,11 +80,11 @@ void main() {
       expect(find.byType(AppShell), findsOneWidget);
       expect(find.byType(IosLiquidGlassNav), findsOneWidget);
       expect(find.byType(AndroidKernBar), findsNothing);
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
-      expect(find.text('GROUPS'), findsOneWidget);
-      expect(find.text('FRIENDS'), findsOneWidget);
-      expect(find.text('ACTIVITY'), findsOneWidget);
-      expect(find.text('ACCOUNT'), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
+      expect(_navLabel('GROUPS'), findsOneWidget);
+      expect(_navLabel('FRIENDS'), findsOneWidget);
+      expect(_navLabel('ACTIVITY'), findsOneWidget);
+      expect(_navLabel('ACCOUNT'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Friends'));
       await tester.pumpAndSettle();
@@ -55,7 +101,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Groups'));
       await tester.pumpAndSettle();
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
       expect(harness.path, '/groups');
     });
 
@@ -64,7 +110,7 @@ void main() {
 
       expect(find.byType(AndroidKernBar), findsOneWidget);
       expect(find.byType(IosLiquidGlassNav), findsNothing);
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Friends'));
       await tester.pumpAndSettle();
@@ -89,7 +135,7 @@ void main() {
 
       harness.router.pop();
       await tester.pumpAndSettle();
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
       expect(find.byType(IosLiquidGlassNav), findsOneWidget);
     });
 
@@ -119,13 +165,13 @@ void main() {
 
         harness.router.pop();
         await tester.pumpAndSettle();
-        expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+        expect(find.byType(GroupsScreen), findsOneWidget);
         final nav = tester.widget<IosLiquidGlassNav>(
           find.byType(IosLiquidGlassNav),
         );
         expect(nav.condensed, isFalse);
         expect(tester.getSize(capsule), const Size(354, 66));
-        expect(find.text('GROUPS'), findsOneWidget);
+        expect(_navLabel('GROUPS'), findsOneWidget);
       },
     );
 
@@ -147,7 +193,7 @@ void main() {
 
         harness.router.pop();
         await tester.pumpAndSettle();
-        expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+        expect(find.byType(GroupsScreen), findsOneWidget);
         final slide = tester.widget<AnimatedSlide>(
           find.byKey(const Key('teilo-android-slide')),
         );
@@ -190,12 +236,10 @@ void main() {
         expect(scrollable.position.pixels, greaterThan(100));
         final offsetBefore = scrollable.position.pixels;
 
-        final gesture = await tester.startGesture(
-          tester.getCenter(find.byKey(const Key('groups-scroll'))),
+        await tester.drag(
+          find.byKey(const Key('groups-scroll')),
+          const Offset(0, 120),
         );
-        await gesture.moveBy(const Offset(0, 120));
-        await tester.pumpAndSettle();
-        await gesture.up();
         await tester.pumpAndSettle();
         expect(scrollable.position.pixels, lessThan(offsetBefore));
         final nav = tester.widget<IosLiquidGlassNav>(
@@ -203,7 +247,7 @@ void main() {
         );
         expect(nav.condensed, isFalse);
         expect(tester.getSize(capsule), const Size(354, 66));
-        expect(find.text('GROUPS'), findsOneWidget);
+        expect(_navLabel('GROUPS'), findsOneWidget);
       },
     );
 
@@ -241,12 +285,10 @@ void main() {
         expect(scrollable.position.pixels, greaterThan(100));
         final offsetBefore = scrollable.position.pixels;
 
-        final gesture = await tester.startGesture(
-          tester.getCenter(find.byKey(const Key('groups-scroll'))),
+        await tester.drag(
+          find.byKey(const Key('groups-scroll')),
+          const Offset(0, 120),
         );
-        await gesture.moveBy(const Offset(0, 120));
-        await tester.pumpAndSettle();
-        await gesture.up();
         await tester.pumpAndSettle();
         expect(scrollable.position.pixels, lessThan(offsetBefore));
         slide = tester.widget<AnimatedSlide>(
@@ -271,7 +313,7 @@ void main() {
 
       harness.router.go('/groups');
       await tester.pumpAndSettle();
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
       expect(find.byType(IosLiquidGlassNav), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Friends'));
@@ -294,7 +336,7 @@ void main() {
         const Offset(0, -320),
       );
       await tester.pumpAndSettle();
-      expect(find.text('GROUPS'), findsNothing);
+      expect(_navLabel('GROUPS'), findsNothing);
       expect(tester.getSize(capsule), const Size(236, 54));
 
       await tester.drag(
@@ -302,7 +344,7 @@ void main() {
         const Offset(0, 160),
       );
       await tester.pumpAndSettle();
-      expect(find.text('GROUPS'), findsOneWidget);
+      expect(_navLabel('GROUPS'), findsOneWidget);
       expect(tester.getSize(capsule), const Size(354, 66));
     });
 

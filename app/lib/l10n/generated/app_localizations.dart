@@ -1074,6 +1074,426 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This confirmation link has expired or is invalid. Resend the email to try again.'**
   String get checkEmailLinkExpiredError;
+
+  /// Sync pill label when all local changes are synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get syncSynced;
+
+  /// Sync pill label while a push/pull run is active.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get syncSyncing;
+
+  /// Sync pill label when the device is offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get syncOffline;
+
+  /// Sync pill label after a retryable sync failure.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying'**
+  String get syncRetrying;
+
+  /// Sync pill label when outbox changes are waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} pending'**
+  String syncPending(int count);
+
+  /// Full-width offline strip text under the Groups header.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — changes are saved on this device'**
+  String get syncOfflineStrip;
+
+  /// Full-width retrying strip text under the Groups header.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server — retrying in the background.'**
+  String get syncRetryStrip;
+
+  /// Accessibility label for the Groups sync pill tap action.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncActionSemantic;
+
+  /// Hint under the currency-free Groups home counts.
+  ///
+  /// In en, this message translates to:
+  /// **'Each balance stays in its group’s own currency. Nothing is added up across currencies or converted.'**
+  String get groupsHint;
+
+  /// Group count tile and positive row balance label.
+  ///
+  /// In en, this message translates to:
+  /// **'Owed to you'**
+  String get groupsOwedToYou;
+
+  /// Group count tile and negative row balance label.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe'**
+  String get groupsYouOwe;
+
+  /// Group count tile and settled row balance label.
+  ///
+  /// In en, this message translates to:
+  /// **'All square'**
+  String get groupsAllSquare;
+
+  /// Unit label under a Groups home count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{group} other{groups}}'**
+  String groupsGroupCount(int count);
+
+  /// Open groups section header with zero-padded count.
+  ///
+  /// In en, this message translates to:
+  /// **'Open · {count}'**
+  String groupsOpenHeader(String count);
+
+  /// Open groups section trailing label.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest first'**
+  String get groupsLatestFirst;
+
+  /// Settled groups section header with zero-padded count.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled · {count}'**
+  String groupsSettledHeader(String count);
+
+  /// Settled groups section trailing label.
+  ///
+  /// In en, this message translates to:
+  /// **'History kept'**
+  String get groupsHistoryKept;
+
+  /// Amount text for a settled group row.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled'**
+  String get groupsSettledText;
+
+  /// Amount text for a group row with no expenses yet.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get groupsEmptyAmount;
+
+  /// Balance label for a group row with no expenses yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get groupsEmpty;
+
+  /// Groups home footer left label.
+  ///
+  /// In en, this message translates to:
+  /// **'Every cent accounted for'**
+  String get groupsFooterLeft;
+
+  /// Groups home footer right label.
+  ///
+  /// In en, this message translates to:
+  /// **'Local-first'**
+  String get groupsFooterRight;
+
+  /// Empty groups card kicker.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups yet'**
+  String get groupsEmptyTitle;
+
+  /// Empty groups card body copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a group for a trip, a flat or a dinner. Every group keeps its own currency and its own ledger — nothing is added up across currencies.'**
+  String get groupsEmptyBody;
+
+  /// Groups header plus key, empty-state action and New group header label.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get groupsNewGroup;
+
+  /// Member count label in a group row meta line.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member} other{{count} members}}'**
+  String groupsMemberCount(int count);
+
+  /// Meta date placeholder for a group with no expenses yet.
+  ///
+  /// In en, this message translates to:
+  /// **'new'**
+  String get groupsMetaNew;
+
+  /// Latest activity line for a group with no rows.
+  ///
+  /// In en, this message translates to:
+  /// **'No expenses yet · invite people to start'**
+  String get groupsNoExpensesYet;
+
+  /// Latest expense activity line on a group row.
+  ///
+  /// In en, this message translates to:
+  /// **'{payer} paid {amount} for {title}'**
+  String groupsActivityExpenseLine(String payer, String amount, String title);
+
+  /// Latest settlement activity line on a group row.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} paid {to} {amount}'**
+  String groupsActivitySettlementLine(String from, String to, String amount);
+
+  /// Display name used for the signed-in user in activity lines.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get groupsYouName;
+
+  /// Lowercase display name used for the signed-in user as settlement recipient.
+  ///
+  /// In en, this message translates to:
+  /// **'you'**
+  String get groupsYouLowerName;
+
+  /// Fallback display name when a profile is missing locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone'**
+  String get groupsUnknownMember;
+
+  /// Accessibility label for a group row where you are owed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, you are owed {amount}'**
+  String groupsRowAriaOwed(String name, String amount);
+
+  /// Accessibility label for a group row where you owe.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, you owe {amount}'**
+  String groupsRowAriaOwe(String name, String amount);
+
+  /// Accessibility label for a zero-balance group row.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, all square'**
+  String groupsRowAriaSquare(String name);
+
+  /// Local calendar date label for today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get dateToday;
+
+  /// Local calendar date label for yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get dateYesterday;
+
+  /// Signal-coloured prefix shown before pending row metadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing · '**
+  String get syncingPrefix;
+
+  /// Title of the New group full sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get newGroupTitle;
+
+  /// Label for the New group name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get newGroupNameLabel;
+
+  /// Placeholder for the New group name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Porto Spring, Flat 12B…'**
+  String get newGroupNamePlaceholder;
+
+  /// Validation error for an empty group name.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a group name.'**
+  String get errorEnterGroupName;
+
+  /// Validation error for a group name longer than 80 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 80 characters or fewer.'**
+  String get errorGroupNameTooLong;
+
+  /// Label above the New group currency picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get newGroupCurrencyLabel;
+
+  /// Placeholder for the New group currency search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search ISO 4217 currencies'**
+  String get newGroupSearchCurrencies;
+
+  /// Hint under the New group currency grid.
+  ///
+  /// In en, this message translates to:
+  /// **'One currency per group. Every expense and payment in it uses this currency, and it locks once the first expense or payment is added.'**
+  String get newGroupCurrencyHint;
+
+  /// Empty result line for the New group currency search.
+  ///
+  /// In en, this message translates to:
+  /// **'No currency matches “{query}”'**
+  String newGroupNoCurrencyMatches(String query);
+
+  /// Section label above the New group icon and colour pickers.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon & colour'**
+  String get newGroupIconColour;
+
+  /// Auto monogram icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get newGroupIconAuto;
+
+  /// Plane icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Plane'**
+  String get newGroupIconPlane;
+
+  /// Home icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get newGroupIconHome;
+
+  /// Food icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get newGroupIconFood;
+
+  /// Gift icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift'**
+  String get newGroupIconGift;
+
+  /// Mountain icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Mountain'**
+  String get newGroupIconMountain;
+
+  /// Briefcase icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Briefcase'**
+  String get newGroupIconBriefcase;
+
+  /// Heart icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart'**
+  String get newGroupIconHeart;
+
+  /// Sparkles icon option semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Sparkles'**
+  String get newGroupIconSparkles;
+
+  /// Signal colour swatch semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Signal'**
+  String get newGroupColourSignal;
+
+  /// Acid colour swatch semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Acid'**
+  String get newGroupColourAcid;
+
+  /// Paper colour swatch semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get newGroupColourPaper;
+
+  /// Rose colour swatch semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose'**
+  String get newGroupColourRose;
+
+  /// Graphite colour swatch semantic label.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphite'**
+  String get newGroupColourGraphite;
+
+  /// Simplify debts toggle row title on New group.
+  ///
+  /// In en, this message translates to:
+  /// **'Simplify debts'**
+  String get newGroupSimplifyTitle;
+
+  /// Simplify debts toggle row subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewest payments when settling up'**
+  String get newGroupSimplifySubtitle;
+
+  /// Primary CTA on the New group sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get newGroupCreateCta;
+
+  /// CTA busy label while creating a group locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating…'**
+  String get newGroupCreating;
+
+  /// CTA saved label after creating a group locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get newGroupSaved;
+
+  /// Accessibility label for the Groups sync pill combining status and action.
+  ///
+  /// In en, this message translates to:
+  /// **'{status}, {action}'**
+  String syncPillSemantic(String status, String action);
+
+  /// Fallback two-letter monogram for group names without letters or digits.
+  ///
+  /// In en, this message translates to:
+  /// **'NG'**
+  String get groupsMonogramFallback;
 }
 
 class _AppLocalizationsDelegate

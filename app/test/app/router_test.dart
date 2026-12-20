@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/deeplinks.dart';
 import 'package:teilo/app/router.dart';
+import 'package:teilo/app/routes.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/features/account/presentation/left_group_detail_placeholder.dart';
@@ -18,7 +19,7 @@ import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_detail_placeholder.dart';
-import 'package:teilo/features/groups/presentation/groups_placeholder.dart';
+import 'package:teilo/features/groups/presentation/groups_screen.dart';
 import 'package:teilo/features/invites/presentation/invite_join_placeholder.dart';
 import 'package:teilo/features/invites/presentation/join_error_placeholder.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
@@ -106,7 +107,8 @@ void main() {
       );
 
       expect(harness.path, '/groups');
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
+      expect(goGroup('g1'), '/groups/g1');
 
       for (final authRoute in <String>[
         '/sign-in',
@@ -135,7 +137,7 @@ void main() {
       harness.boot.emit(const BootState.readyAuthenticated(testAuthUser));
       await tester.pumpAndSettle();
       expect(harness.path, '/groups');
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
 
       harness.auth.emit(const AuthState.bootstrapping());
       harness.boot.emit(const BootState.loading());
@@ -397,7 +399,7 @@ void main() {
       harness.router.go('/does-not-exist');
       await tester.pumpAndSettle();
       expect(harness.path, '/groups');
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
     });
 
     testWidgets('unknown routes while signed out fall back to Welcome', (
@@ -440,7 +442,7 @@ void main() {
       harness.router.pop();
       await tester.pumpAndSettle();
       expect(harness.path, '/groups');
-      expect(find.byType(GroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupsScreen), findsOneWidget);
     });
 
     testWidgets('app link listener hook navigates to parsed targets', (

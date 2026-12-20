@@ -541,4 +541,254 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get checkEmailLinkExpiredError =>
       'This confirmation link has expired or is invalid. Resend the email to try again.';
+
+  @override
+  String get syncSynced => 'Synced';
+
+  @override
+  String get syncSyncing => 'Syncing';
+
+  @override
+  String get syncOffline => 'Offline';
+
+  @override
+  String get syncRetrying => 'Retrying';
+
+  @override
+  String syncPending(int count) {
+    return '$count pending';
+  }
+
+  @override
+  String get syncOfflineStrip => 'Offline — changes are saved on this device';
+
+  @override
+  String get syncRetryStrip =>
+      'Could not reach the server — retrying in the background.';
+
+  @override
+  String get syncActionSemantic => 'Sync now';
+
+  @override
+  String get groupsHint =>
+      'Each balance stays in its group’s own currency. Nothing is added up across currencies or converted.';
+
+  @override
+  String get groupsOwedToYou => 'Owed to you';
+
+  @override
+  String get groupsYouOwe => 'You owe';
+
+  @override
+  String get groupsAllSquare => 'All square';
+
+  @override
+  String groupsGroupCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'groups',
+      one: 'group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String groupsOpenHeader(String count) {
+    return 'Open · $count';
+  }
+
+  @override
+  String get groupsLatestFirst => 'Latest first';
+
+  @override
+  String groupsSettledHeader(String count) {
+    return 'Settled · $count';
+  }
+
+  @override
+  String get groupsHistoryKept => 'History kept';
+
+  @override
+  String get groupsSettledText => 'Settled';
+
+  @override
+  String get groupsEmptyAmount => '—';
+
+  @override
+  String get groupsEmpty => 'Empty';
+
+  @override
+  String get groupsFooterLeft => 'Every cent accounted for';
+
+  @override
+  String get groupsFooterRight => 'Local-first';
+
+  @override
+  String get groupsEmptyTitle => 'No groups yet';
+
+  @override
+  String get groupsEmptyBody =>
+      'Create a group for a trip, a flat or a dinner. Every group keeps its own currency and its own ledger — nothing is added up across currencies.';
+
+  @override
+  String get groupsNewGroup => 'New group';
+
+  @override
+  String groupsMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupsMetaNew => 'new';
+
+  @override
+  String get groupsNoExpensesYet => 'No expenses yet · invite people to start';
+
+  @override
+  String groupsActivityExpenseLine(String payer, String amount, String title) {
+    return '$payer paid $amount for $title';
+  }
+
+  @override
+  String groupsActivitySettlementLine(String from, String to, String amount) {
+    return '$from paid $to $amount';
+  }
+
+  @override
+  String get groupsYouName => 'You';
+
+  @override
+  String get groupsYouLowerName => 'you';
+
+  @override
+  String get groupsUnknownMember => 'Someone';
+
+  @override
+  String groupsRowAriaOwed(String name, String amount) {
+    return '$name, you are owed $amount';
+  }
+
+  @override
+  String groupsRowAriaOwe(String name, String amount) {
+    return '$name, you owe $amount';
+  }
+
+  @override
+  String groupsRowAriaSquare(String name) {
+    return '$name, all square';
+  }
+
+  @override
+  String get dateToday => 'Today';
+
+  @override
+  String get dateYesterday => 'Yesterday';
+
+  @override
+  String get syncingPrefix => 'Syncing · ';
+
+  @override
+  String get newGroupTitle => 'New group';
+
+  @override
+  String get newGroupNameLabel => 'Name';
+
+  @override
+  String get newGroupNamePlaceholder => 'Porto Spring, Flat 12B…';
+
+  @override
+  String get errorEnterGroupName => 'Enter a group name.';
+
+  @override
+  String get errorGroupNameTooLong => 'Use 80 characters or fewer.';
+
+  @override
+  String get newGroupCurrencyLabel => 'Currency';
+
+  @override
+  String get newGroupSearchCurrencies => 'Search ISO 4217 currencies';
+
+  @override
+  String get newGroupCurrencyHint =>
+      'One currency per group. Every expense and payment in it uses this currency, and it locks once the first expense or payment is added.';
+
+  @override
+  String newGroupNoCurrencyMatches(String query) {
+    return 'No currency matches “$query”';
+  }
+
+  @override
+  String get newGroupIconColour => 'Icon & colour';
+
+  @override
+  String get newGroupIconAuto => 'Auto';
+
+  @override
+  String get newGroupIconPlane => 'Plane';
+
+  @override
+  String get newGroupIconHome => 'Home';
+
+  @override
+  String get newGroupIconFood => 'Food';
+
+  @override
+  String get newGroupIconGift => 'Gift';
+
+  @override
+  String get newGroupIconMountain => 'Mountain';
+
+  @override
+  String get newGroupIconBriefcase => 'Briefcase';
+
+  @override
+  String get newGroupIconHeart => 'Heart';
+
+  @override
+  String get newGroupIconSparkles => 'Sparkles';
+
+  @override
+  String get newGroupColourSignal => 'Signal';
+
+  @override
+  String get newGroupColourAcid => 'Acid';
+
+  @override
+  String get newGroupColourPaper => 'Paper';
+
+  @override
+  String get newGroupColourRose => 'Rose';
+
+  @override
+  String get newGroupColourGraphite => 'Graphite';
+
+  @override
+  String get newGroupSimplifyTitle => 'Simplify debts';
+
+  @override
+  String get newGroupSimplifySubtitle => 'Fewest payments when settling up';
+
+  @override
+  String get newGroupCreateCta => 'Create group';
+
+  @override
+  String get newGroupCreating => 'Creating…';
+
+  @override
+  String get newGroupSaved => 'Saved';
+
+  @override
+  String syncPillSemantic(String status, String action) {
+    return '$status, $action';
+  }
+
+  @override
+  String get groupsMonogramFallback => 'NG';
 }
