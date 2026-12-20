@@ -38,8 +38,17 @@ class ApiGroupSnapshotRefresher implements GroupSnapshotRefresher {
     final SnapshotResponse snapshot;
     try {
       snapshot = await _loader.fetchGroupSnapshot(groupId);
-    } on Object {
-      await addResyncGroupId(_db, groupId);
+    } on Object catch (error) {
+      if (isTerminalSnapshotFailure(error)) {
+        await reconcileTerminalSnapshotFailure(
+          db: _db,
+          groupId: groupId,
+          error: error,
+          userId: _userId,
+        );
+      } else {
+        await addResyncGroupId(_db, groupId);
+      }
       rethrow;
     }
     bool skippedPending;

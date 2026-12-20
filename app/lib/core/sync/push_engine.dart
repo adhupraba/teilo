@@ -67,7 +67,12 @@ class PushEngine {
 
   /// Refreshes every group id queued for snapshot resync.
   Future<void> drainResyncGroups() {
-    return drainResyncGroupIds(db: _db, refresher: _refresher);
+    return drainResyncGroupIds(
+      db: _db,
+      refresher: _refresher,
+      userId: _userId,
+      clock: _clock,
+    );
   }
 
   /// Drains all due outbox rows sequentially until none remain due.
@@ -104,11 +109,15 @@ class PushEngine {
     }
     while (true) {
       final now = _now();
-      final nextDue = await _db.outboxDao.nextDue(now);
-      if (nextDue == null) {
+      final head = await _db.outboxDao.nextInOrder();
+      if (head == null) {
         return;
       }
-      final started = await _db.outboxDao.markAttemptStarted(nextDue.scopeKey);
+      final nextAttemptAt = head.nextAttemptAt?.toUtc();
+      if (nextAttemptAt != null && nextAttemptAt.isAfter(now)) {
+        return;
+      }
+      final started = await _db.outboxDao.markAttemptStarted(head.scopeKey);
       if (started == null) {
         continue;
       }
@@ -125,16 +134,14 @@ class PushEngine {
         continue;
       }
       final version = _versionOf(response);
-      final latestRaw = await _db.outboxDao.get(row.scopeKey);
-      if (latestRaw == null) {
-        await _db.transaction(() async {
-          await _applyServerResponse(row, response, replaceFields: false);
-        });
-        continue;
-      }
-      final latest = latestRaw.toOutboxEntry();
-      final decision = onPushSuccess(row: latest, serverVersion: version);
       await _db.transaction(() async {
+        final latestRaw = await _db.outboxDao.get(row.scopeKey);
+        if (latestRaw == null) {
+          await _applyServerResponse(row, response, replaceFields: false);
+          return;
+        }
+        final latest = latestRaw.toOutboxEntry();
+        final decision = onPushSuccess(row: latest, serverVersion: version);
         await _applyServerResponse(
           latest,
           response,
@@ -185,7 +192,9 @@ class PushEngine {
           nextAttemptAt: decision.nextAttemptAt,
           lastError: failure.messageKey,
         );
-        return false;
+        // Preserve strict localSeq head-of-line ordering: later rows wait
+        // until the blocked head succeeds or is rejected.
+        return true;
       case PushFailureDisposition.authRequired:
         await _db.outboxDao.clearInFlight(row.scopeKey);
         final handler = _onAuthRequired;
@@ -239,8 +248,22 @@ class PushEngine {
           if (!await hasPendingOutboxForGroup(_db, groupId)) {
             await removeResyncGroupId(_db, groupId);
           }
-        } on Object {
-          await addResyncGroupId(_db, groupId);
+        } on Object catch (error) {
+          if (isTerminalSnapshotFailure(error)) {
+            final rejectedLocalCreate =
+                row.entityType == OutboxEntityTypes.group &&
+                row.op == OutboxOp.create;
+            await reconcileTerminalSnapshotFailure(
+              db: _db,
+              groupId: groupId,
+              error: error,
+              userId: _userId,
+              now: _now(),
+              removeLocalGroup: rejectedLocalCreate,
+            );
+          } else {
+            await addResyncGroupId(_db, groupId);
+          }
         }
       case RestoreTarget.profile:
         try {

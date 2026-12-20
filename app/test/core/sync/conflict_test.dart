@@ -313,6 +313,22 @@ void main() {
       expect(await readResyncGroupIds(db), isEmpty);
     });
 
+    test(
+      'drain clears terminal failures and keeps transient ones queued',
+      () async {
+        await addResyncGroupId(db, 'g1');
+        await addResyncGroupId(db, 'g2');
+        final refresher = FakeGroupSnapshotRefresher()
+          ..failures.addAll(<Exception>[
+            const MemberFailure(),
+            const NetworkFailure(),
+          ]);
+        await drainResyncGroupIds(db: db, refresher: refresher);
+        expect(refresher.calls, ['g1', 'g2']);
+        expect(await readResyncGroupIds(db), ['g2']);
+      },
+    );
+
     test('malformed resync group metadata falls back to empty', () async {
       await db.localMetaDao.set(LocalMetaKeys.resyncGroupIds, 'not-json');
       expect(await readResyncGroupIds(db), isEmpty);

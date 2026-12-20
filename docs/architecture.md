@@ -44,11 +44,21 @@ Go module path is `github.com/adhupraba/teilo/server` (tracked in the
   plus `outbox`, `local_meta` and `cached_config`.
 - **Sync client:** `SyncController` pushes then pulls in a single flight, exposes
   `idle | syncing | offline | retrying(reason)` and pending count, applies pull batches in one
-  Drift transaction. Triggers: local mutation, connectivity regained, app resume, FCM data
-  message, SSE cursor event, 30 s foreground fallback only while SSE is disconnected, manual.
+  Drift transaction. Outbox pushing is strictly head-of-line in global `localSeq` order: a
+  transient or rate-limited head blocks later rows until it succeeds or is rejected; applying a
+  success response and advancing/deleting its outbox row happens in one Drift transaction so a
+  concurrent coalesced edit is never overwritten. Terminal snapshot failures
+  (`not_member`/`not_found`/`forbidden`) clear `resync_group_ids` and reconcile local group state
+  (remove absent/rejected local creates or mark the caller left) instead of retrying forever.
+  Triggers: local mutation, connectivity regained, app resume, FCM data message, SSE cursor
+  event, 30 s foreground fallback only while SSE is disconnected, manual.
 - **Identity:** `AuthGateway` with `SupabaseAuthGateway` (supabase_flutter 2.18.5,
   `flutter_secure_storage` adapter) and `FakeAuthGateway` for tests. Boot: server URL →
   `GET /v1/config` → initialise Supabase (`auth.url` + `auth.publishable_key`) → restore session.
+  Server and auth URLs require `https`, except loopback `http` development hosts (`localhost`,
+  `127.0.0.1`, `::1`). The Android main manifest declares the `INTERNET` permission for release
+  builds; debug builds only allow cleartext HTTP to loopback hosts via a debug-only network
+  security config.
 - **API client:** Dio 5.11.1 with interceptors (bearer token, `Idempotency-Key` per mutation,
   redacted debug logging); typed DTOs (freezed + json_serializable); sealed `ApiFailure`.
 - **Money and ledger:** `Money` (int minor units + `Currency` from pinned fixture), ledger

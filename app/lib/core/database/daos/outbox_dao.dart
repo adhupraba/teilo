@@ -153,6 +153,15 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
     return rows.isEmpty ? null : rows.first;
   }
 
+  /// Returns the earliest row by `localSeq`, regardless of its due time.
+  Future<OutboxData?> nextInOrder() async {
+    final query = select(outbox)
+      ..orderBy([(row) => OrderingTerm.asc(row.localSeq)])
+      ..limit(1);
+    final rows = await query.get();
+    return rows.isEmpty ? null : rows.first;
+  }
+
   /// Starts an attempt for [scopeKey], snapshotting pending fields if needed.
   ///
   /// Returns `null` when no row exists. When a snapshot is already present it

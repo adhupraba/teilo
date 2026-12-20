@@ -74,6 +74,46 @@ void main() {
         );
       }
     });
+
+    test('allows cleartext http only for loopback hosts', () {
+      expect(
+        normalizeServerUrl(Uri.parse('HTTP://LOCALHOST:8080/')),
+        'http://localhost:8080',
+      );
+      expect(
+        normalizeServerUrl(Uri.parse('http://127.0.0.1:8080/')),
+        'http://127.0.0.1:8080',
+      );
+      expect(
+        normalizeServerUrl(Uri.parse('http://[::1]:8080/')),
+        'http://[::1]:8080',
+      );
+      for (final raw in <String>[
+        'http://example.com',
+        'http://api.teilo.app',
+        'http://192.168.1.5:8080',
+        'http://localhost.example.com',
+      ]) {
+        expect(
+          () => normalizeServerUrl(Uri.parse(raw)),
+          throwsFormatException,
+          reason: raw,
+        );
+      }
+    });
+
+    test('rejects cleartext non-loopback auth URL in server config', () {
+      expect(
+        () => ServerConfig.fromJson(
+          validConfigJson(authUrl: 'http://example.com'),
+        ),
+        throwsA(isA<InvalidConfigException>()),
+      );
+      final config = ServerConfig.fromJson(
+        validConfigJson(authUrl: 'http://localhost:54321/'),
+      );
+      expect(config.authUrl, Uri.parse('http://localhost:54321'));
+    });
   });
 
   group('ConfigRepository', () {

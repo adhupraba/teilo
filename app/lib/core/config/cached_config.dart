@@ -215,14 +215,17 @@ class InvalidConfigException implements Exception {
   String toString() => 'InvalidConfigException: $message';
 }
 
+const Set<String> _loopbackHosts = <String>{'localhost', '127.0.0.1', '::1'};
+
 /// Normalizes a server base URL for requests and cache keying.
 ///
 /// Trims trailing slashes, lowercases scheme and host, drops default ports and
 /// rejects non-HTTP(S) URLs, credentials, query strings and fragments.
+/// Cleartext `http` is accepted only for loopback development hosts.
 String normalizeServerUrl(Uri uri) {
   final scheme = uri.scheme.toLowerCase();
   if (scheme != 'https' && scheme != 'http') {
-    throw const FormatException('Server URL must use http or https.');
+    throw const FormatException('Server URL must use https or http.');
   }
   if (!uri.hasAuthority || uri.host.isEmpty) {
     throw const FormatException('Server URL must include a host.');
@@ -233,6 +236,11 @@ String normalizeServerUrl(Uri uri) {
     );
   }
   final host = uri.host.toLowerCase();
+  if (scheme == 'http' && !_loopbackHosts.contains(host)) {
+    throw const FormatException(
+      'Server URL must use https except for localhost.',
+    );
+  }
   final hostPart = host.contains(':') ? '[$host]' : host;
   final port = uri.hasPort ? uri.port : null;
   final isDefaultPort =

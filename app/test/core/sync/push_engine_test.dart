@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teilo/core/api/api.dart' as api;
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/sync/conflict.dart';
 import 'package:teilo/core/sync/mutation_writer.dart';
 import 'package:teilo/core/sync/push_engine.dart';
+import 'package:teilo/core/sync/snapshot_loader.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/fake_clock.dart';
@@ -36,6 +38,90 @@ class _DelayedUpdateGroupApi extends FakeApi {
       idempotencyKey: idempotencyKey,
       context: context,
     );
+  }
+}
+
+class _TwoPhaseUpdateGroupApi extends FakeApi {
+  final Completer<void> firstEntered = Completer<void>();
+  final Completer<void> firstRelease = Completer<void>();
+  final Completer<void> secondEntered = Completer<void>();
+  final Completer<void> secondRelease = Completer<void>();
+  int updateGroupCalls = 0;
+
+  @override
+  Future<api.Group> updateGroup(
+    String groupId,
+    api.UpdateGroupRequest request, {
+    api.IdempotencyKey? idempotencyKey,
+    api.MutationContext? context,
+  }) async {
+    updateGroupCalls++;
+    if (updateGroupCalls == 1) {
+      if (!firstEntered.isCompleted) {
+        firstEntered.complete();
+      }
+      await firstRelease.future;
+    } else if (updateGroupCalls == 2) {
+      if (!secondEntered.isCompleted) {
+        secondEntered.complete();
+      }
+      await secondRelease.future;
+    }
+    return await super.updateGroup(
+      groupId,
+      request,
+      idempotencyKey: idempotencyKey,
+      context: context,
+    );
+  }
+}
+
+class _RacingUpdateGroupApi extends FakeApi {
+  final Completer<void> entered = Completer<void>();
+  final Completer<void> release = Completer<void>();
+  void Function()? onBeforeReturn;
+  int updateGroupCalls = 0;
+
+  @override
+  Future<api.Group> updateGroup(
+    String groupId,
+    api.UpdateGroupRequest request, {
+    api.IdempotencyKey? idempotencyKey,
+    api.MutationContext? context,
+  }) async {
+    updateGroupCalls++;
+    if (updateGroupCalls == 1) {
+      if (!entered.isCompleted) {
+        entered.complete();
+      }
+      await release.future;
+      onBeforeReturn?.call();
+    }
+    return await super.updateGroup(
+      groupId,
+      request,
+      idempotencyKey: idempotencyKey,
+      context: context,
+    );
+  }
+}
+
+class _RacingDatabase extends AppDatabase {
+  new(super.e) : super.forTesting();
+
+  Future<void> Function()? beforeNextTransaction;
+
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) async {
+    final hook = beforeNextTransaction;
+    if (hook != null) {
+      beforeNextTransaction = null;
+      await hook();
+    }
+    return await super.transaction<T>(action, requireNew: requireNew);
   }
 }
 
@@ -743,6 +829,182 @@ void main() {
       },
     );
 
+    test(
+      'coalesced edit during in-flight request keeps newer payload, advances '
+      'baseVersion and pushes with fresh key',
+      () async {
+        final delayed = _TwoPhaseUpdateGroupApi();
+        final engine = PushEngine(
+          db: db,
+          api: delayed,
+          userId: 'u1',
+          clock: clock,
+          refresher: refresher,
+          onNotice: notices.add,
+        );
+        await writer.updateGroup('g1', _updateGroupReq());
+        final initial = await onlyRow('group:g1');
+        final firstKey = initial.opId;
+
+        delayed.enqueueResult(
+          'updateGroup',
+          testGroupDto(
+            name: 'Updated Trip',
+            currency: 'GBP',
+            icon: 'star',
+            color: 4,
+            simplifyDebts: false,
+            version: 3,
+          ),
+        );
+        final drain = engine.drain();
+        await delayed.firstEntered.future;
+
+        const newerReq = api.UpdateGroupRequest(
+          name: 'Newer Edit',
+          currency: 'JPY',
+          icon: 'home',
+          color: 2,
+          simplifyDebts: true,
+          baseVersion: 2,
+        );
+        await writer.updateGroup('g1', newerReq);
+        final pending = await onlyRow('group:g1');
+        final newerKey = pending.opId;
+        expect(newerKey, isNot(firstKey));
+        expect(pending.payload, contains('Newer Edit'));
+        expect(pending.localSeq, 2);
+        expect(pending.inFlightOpId, firstKey);
+        expect((await db.groupsDao.getGroup('g1'))!.name, 'Newer Edit');
+        expect((await db.groupsDao.getGroup('g1'))!.currency, 'JPY');
+
+        delayed
+          ..enqueueResult(
+            'updateGroup',
+            testGroupDto(
+              name: 'Newer Edit',
+              currency: 'JPY',
+              icon: 'home',
+              version: 4,
+            ),
+          )
+          ..firstRelease.complete();
+        await delayed.secondEntered.future;
+
+        final retained = await onlyRow('group:g1');
+        expect(retained.opId, newerKey);
+        expect(retained.payload, contains('Newer Edit'));
+        expect(retained.localSeq, 2);
+        expect(retained.baseVersion, 3);
+        expect(retained.inFlightOpId, newerKey);
+        expect(retained.inFlightPayload, contains('Newer Edit'));
+        expect(retained.inFlightBaseVersion, 3);
+        final preserved = await db.groupsDao.getGroup('g1');
+        expect(preserved!.name, 'Newer Edit');
+        expect(preserved.currency, 'JPY');
+        expect(preserved.serverVersion, 3);
+
+        delayed.secondRelease.complete();
+        await drain;
+
+        expect(delayed.calls.map((call) => call.operation), [
+          'updateGroup',
+          'updateGroup',
+        ]);
+        expect(delayed.calls[0].idempotencyKey, firstKey);
+        expect(delayed.calls[1].idempotencyKey, newerKey);
+        final secondBody = delayed.calls[1].body! as api.UpdateGroupRequest;
+        expect(secondBody.name, 'Newer Edit');
+        expect(secondBody.currency, 'JPY');
+        expect(secondBody.baseVersion, 3);
+        expect(await db.outboxDao.getAll(), isEmpty);
+        final finalGroup = await db.groupsDao.getGroup('g1');
+        expect(finalGroup!.name, 'Newer Edit');
+        expect(finalGroup.currency, 'JPY');
+        expect(finalGroup.serverVersion, 4);
+      },
+    );
+
+    test(
+      'local edit arriving between success read and write is not lost',
+      () async {
+        final racingDb = _RacingDatabase(NativeDatabase.memory());
+        addTearDown(racingDb.close);
+        await seedProfile(racingDb);
+        await seedGroup(racingDb, version: 2);
+        await seedMember(racingDb, version: 2);
+        final racingApi = _RacingUpdateGroupApi();
+        final racingWriter = MutationWriter(
+          db: racingDb,
+          userId: 'u1',
+          clock: clock,
+          kickSync: () {},
+        );
+        final engine = PushEngine(
+          db: racingDb,
+          api: racingApi,
+          userId: 'u1',
+          clock: clock,
+          refresher: refresher,
+          onNotice: notices.add,
+        );
+        await racingWriter.updateGroup('g1', _updateGroupReq());
+        final initial = (await racingDb.outboxDao.get('group:g1'))!;
+        final firstKey = initial.opId;
+        const newerReq = api.UpdateGroupRequest(
+          name: 'Newer Edit',
+          currency: 'JPY',
+          icon: 'home',
+          color: 2,
+          simplifyDebts: true,
+          baseVersion: 2,
+        );
+        racingApi
+          ..enqueueResult(
+            'updateGroup',
+            testGroupDto(
+              name: 'Updated Trip',
+              currency: 'GBP',
+              icon: 'star',
+              color: 4,
+              simplifyDebts: false,
+              version: 3,
+            ),
+          )
+          ..enqueueResult(
+            'updateGroup',
+            testGroupDto(
+              name: 'Newer Edit',
+              currency: 'JPY',
+              icon: 'home',
+              version: 4,
+            ),
+          )
+          ..onBeforeReturn = () {
+            racingDb.beforeNextTransaction = () async {
+              await racingWriter.updateGroup('g1', newerReq);
+            };
+          };
+
+        final drain = engine.drain();
+        await racingApi.entered.future;
+        racingApi.release.complete();
+        await drain;
+
+        expect(racingApi.calls, hasLength(2));
+        expect(racingApi.calls[0].idempotencyKey, firstKey);
+        expect(racingApi.calls[1].idempotencyKey, isNot(firstKey));
+        final secondBody = racingApi.calls[1].body! as api.UpdateGroupRequest;
+        expect(secondBody.name, 'Newer Edit');
+        expect(secondBody.baseVersion, 3);
+        expect(await racingDb.outboxDao.getAll(), isEmpty);
+        final finalGroup = await racingDb.groupsDao.getGroup('g1');
+        expect(finalGroup!.name, 'Newer Edit');
+        expect(finalGroup.currency, 'JPY');
+        expect(finalGroup.serverVersion, 4);
+      },
+    );
+
     test('restart recovery preserves snapshots and resends first', () async {
       await writer.updateExpense('e1', _updateExpenseReq());
       final initial = await onlyRow('expense:g1:e1');
@@ -799,6 +1061,110 @@ void main() {
   });
 
   group('ordering and coalescing', () {
+    test(
+      'stops drain on transient failure instead of skipping blocked head',
+      () async {
+        await writer.updateGroup('g1', _updateGroupReq());
+        await writer.updateExpense('e1', _updateExpenseReq());
+        fakeApi
+          ..enqueueError(
+            'updateGroup',
+            const api.ServerFailure(statusCode: 500),
+          )
+          ..enqueueResult('updateExpense', testExpenseDto(version: 3));
+
+        await makeEngine().drain();
+
+        expect(fakeApi.calls.map((call) => call.operation), ['updateGroup']);
+        final blocked = await db.outboxDao.get('group:g1');
+        expect(blocked!.attempts, 1);
+        expect(blocked.nextAttemptAt, isNotNull);
+
+        clock.advance(const Duration(seconds: 1));
+        await makeEngine().drain();
+        expect(fakeApi.calls.map((call) => call.operation), ['updateGroup']);
+
+        clock.advance(const Duration(seconds: 1));
+        fakeApi.enqueueResult('updateGroup', testGroupDto(version: 3));
+        await makeEngine().drain();
+
+        expect(fakeApi.calls.map((call) => call.operation), [
+          'updateGroup',
+          'updateGroup',
+          'updateExpense',
+        ]);
+        expect(await db.outboxDao.getAll(), isEmpty);
+      },
+    );
+
+    test(
+      'stops drain on rate limit instead of skipping blocked head',
+      () async {
+        await writer.updateGroup('g1', _updateGroupReq());
+        await writer.updateExpense('e1', _updateExpenseReq());
+        fakeApi
+          ..enqueueError(
+            'updateGroup',
+            const api.RateLimitedFailure(retryAfter: Duration(seconds: 30)),
+          )
+          ..enqueueResult('updateExpense', testExpenseDto(version: 3));
+
+        await makeEngine().drain();
+
+        expect(fakeApi.calls.map((call) => call.operation), ['updateGroup']);
+
+        clock.advance(const Duration(seconds: 30));
+        fakeApi.enqueueResult('updateGroup', testGroupDto(version: 3));
+        await makeEngine().drain();
+
+        expect(fakeApi.calls.map((call) => call.operation), [
+          'updateGroup',
+          'updateGroup',
+          'updateExpense',
+        ]);
+        expect(await db.outboxDao.getAll(), isEmpty);
+      },
+    );
+
+    test('transient group create failure does not send dependent rows before '
+        '404 membership rejection', () async {
+      await writer.createGroup(_createGroupReq());
+      await writer.createExpense(
+        const api.CreateExpenseRequest(
+          id: 'e9',
+          groupId: 'g2',
+          description: 'Snack',
+          amountMinor: 100,
+          category: 'food_drink',
+          expenseDate: '2026-06-01',
+          splitMode: 'equal',
+          payers: [api.ExpensePayerInput(userId: 'u1', amountMinor: 100)],
+          splits: [api.ExpenseSplitInput(userId: 'u1', amountMinor: 100)],
+        ),
+      );
+
+      fakeApi.enqueueError(
+        'createGroup',
+        const api.ServerFailure(statusCode: 500),
+      );
+      await makeEngine().drain();
+      expect(fakeApi.calls.map((call) => call.operation), ['createGroup']);
+      expect(await db.outboxDao.getAll(), hasLength(2));
+
+      clock.advance(const Duration(seconds: 2));
+      fakeApi.enqueueError('createGroup', const api.MemberFailure());
+      await makeEngine().drain();
+
+      expect(fakeApi.calls.map((call) => call.operation), [
+        'createGroup',
+        'createGroup',
+      ]);
+      expect(await db.outboxDao.getAll(), isEmpty);
+      final own = await db.groupMembersDao.getMember('g2', 'u1');
+      expect(own!.leftAt, isNotNull);
+      expect(notices.whereType<LeftGroupNotice>(), hasLength(1));
+    });
+
     test(
       'drains in global localSeq order across entities and commands',
       () async {
@@ -1120,6 +1486,96 @@ void main() {
         )..where((table) => table.id.equals('e1'))).getSingle();
         expect(expense.deleted, isTrue);
         expect(expense.serverVersion, 3);
+      },
+    );
+
+    test(
+      'terminal snapshot failure in rejection flow does not queue resync',
+      () async {
+        await writer.updateExpense('e1', _updateExpenseReq());
+        refresher.failures.add(const api.MemberFailure());
+        fakeApi.enqueueError(
+          'updateExpense',
+          _problemFailure(
+            status: 409,
+            code: 'conflict_version',
+            actorId: 'u2',
+            currentVersion: 5,
+            currentDeleted: false,
+          ),
+        );
+
+        await makeEngine().drain();
+
+        expect(await db.outboxDao.getAll(), isEmpty);
+        expect(refresher.calls, ['g1']);
+        expect(await readResyncGroupIdsForTest(db), isEmpty);
+        final own = await db.groupMembersDao.getMember('g1', 'u1');
+        expect(own!.leftAt, isNotNull);
+      },
+    );
+
+    test(
+      'rejected local group create terminal snapshot leaves no ghost or resync',
+      () async {
+        final productionRefresher = ApiGroupSnapshotRefresher(
+          db: db,
+          loader: ApiSnapshotLoader(fakeApi),
+          userId: 'u1',
+        );
+        final engine = PushEngine(
+          db: db,
+          api: fakeApi,
+          userId: 'u1',
+          clock: clock,
+          refresher: productionRefresher,
+          onNotice: notices.add,
+        );
+        await writer.createGroup(_createGroupReq());
+        await writer.createExpense(
+          const api.CreateExpenseRequest(
+            id: 'e9',
+            groupId: 'g2',
+            description: 'Snack',
+            amountMinor: 100,
+            category: 'food_drink',
+            expenseDate: '2026-06-01',
+            splitMode: 'equal',
+            payers: [api.ExpensePayerInput(userId: 'u1', amountMinor: 100)],
+            splits: [api.ExpenseSplitInput(userId: 'u1', amountMinor: 100)],
+          ),
+        );
+        fakeApi
+          ..enqueueError(
+            'createGroup',
+            _problemFailure(status: 422, code: 'validation_error'),
+          )
+          ..enqueueError('groupSnapshot', const api.MemberFailure());
+
+        await engine.drain();
+
+        expect(fakeApi.calls.map((call) => call.operation), [
+          'createGroup',
+          'groupSnapshot',
+        ]);
+        expect(notices.single, isA<ValidationRejectedNotice>());
+        expect(await db.outboxDao.getAll(), isEmpty);
+        expect(await readResyncGroupIdsForTest(db), isEmpty);
+        expect(await db.groupsDao.getGroup('g2'), isNull);
+        expect(await db.groupMembersDao.getMember('g2', 'u1'), isNull);
+        expect(
+          await (db.select(
+            db.expenses,
+          )..where((row) => row.id.equals('e9'))).getSingleOrNull(),
+          isNull,
+        );
+
+        await engine.drain();
+        expect(fakeApi.calls.map((call) => call.operation), [
+          'createGroup',
+          'groupSnapshot',
+        ]);
+        expect(await readResyncGroupIdsForTest(db), isEmpty);
       },
     );
 

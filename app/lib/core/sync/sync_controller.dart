@@ -538,6 +538,7 @@ class SyncController extends Notifier<SyncState> {
     final db = ref.read(appDatabaseProvider);
     final refresher = ref.read(groupSnapshotRefresherProvider);
     final ids = await readResyncGroupIds(db);
+    final now = (_clock ?? const SystemClock()).now().toUtc();
     for (final groupId in ids) {
       if (!_isCurrent(generation)) {
         return;
@@ -550,7 +551,16 @@ class SyncController extends Notifier<SyncState> {
         if (!await hasPendingOutboxForGroup(db, groupId)) {
           await removeResyncGroupId(db, groupId);
         }
-      } on Object {
+      } on Object catch (error) {
+        if (isTerminalSnapshotFailure(error)) {
+          await reconcileTerminalSnapshotFailure(
+            db: db,
+            groupId: groupId,
+            error: error,
+            userId: _userId,
+            now: now,
+          );
+        }
         continue;
       }
     }

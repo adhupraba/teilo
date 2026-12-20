@@ -721,6 +721,21 @@ void main() {
       expect(await readResyncGroupIds(h.db), ['g1']);
       expect(h.pullCalls, 1);
     });
+
+    test('clears terminal resync id instead of retrying forever', () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      await h.build();
+      await h.db.localMetaDao.set(LocalMetaKeys.resyncGroupIds, '["g1"]');
+      h.refresher.failures.add(const api.NotFoundFailure(code: 'not_found'));
+      h.queuePull();
+
+      await h.controller.syncNow();
+
+      expect(h.refresher.calls, ['g1']);
+      expect(await readResyncGroupIds(h.db), isEmpty);
+      expect(h.pullCalls, 1);
+    });
   });
 
   group('SyncController provider lifecycle and races', () {

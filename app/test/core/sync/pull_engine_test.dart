@@ -927,6 +927,72 @@ void main() {
       },
     );
 
+    test('terminal membership or forbidden snapshot failure clears queue and '
+        'marks caller left', () async {
+      for (final failure in const <api.ApiFailure>[
+        api.MemberFailure(),
+        api.ForbiddenFailure(),
+      ]) {
+        await seedBase();
+        await addResyncGroupId(db, 'g1');
+        fakeApi.enqueueError('groupSnapshot', failure);
+        await expectLater(
+          makeRefresher().refresh('g1'),
+          throwsA(isA<api.ApiFailure>()),
+        );
+        expect(await readResyncGroupIds(db), isEmpty);
+        final own = await db.groupMembersDao.getMember('g1', 'u1');
+        expect(own!.leftAt, isNotNull);
+        expect(await db.groupsDao.getGroup('g1'), isNotNull);
+        await db.localMetaDao.set(LocalMetaKeys.resyncGroupIds, '');
+      }
+    });
+
+    test(
+      'not_found snapshot failure removes absent local group and dependents',
+      () async {
+        await seedBase();
+        await addResyncGroupId(db, 'g1');
+        fakeApi.enqueueError(
+          'groupSnapshot',
+          const api.NotFoundFailure(code: 'not_found'),
+        );
+
+        await expectLater(
+          makeRefresher().refresh('g1'),
+          throwsA(isA<api.NotFoundFailure>()),
+        );
+
+        expect(await readResyncGroupIds(db), isEmpty);
+        expect(await db.groupsDao.getGroup('g1'), isNull);
+        expect(await db.groupMembersDao.getMember('g1', 'u1'), isNull);
+        expect(
+          await (db.select(
+            db.expenses,
+          )..where((row) => row.groupId.equals('g1'))).get(),
+          isEmpty,
+        );
+        expect(
+          await (db.select(
+            db.settlements,
+          )..where((row) => row.groupId.equals('g1'))).get(),
+          isEmpty,
+        );
+        expect(
+          await (db.select(
+            db.comments,
+          )..where((row) => row.groupId.equals('g1'))).get(),
+          isEmpty,
+        );
+        expect(
+          await (db.select(
+            db.activities,
+          )..where((row) => row.groupId.equals('g1'))).get(),
+          isEmpty,
+        );
+      },
+    );
+
     test('skips pending entities and queues resync', () async {
       await seedBase();
       await seedExpense(db, id: 'e-new', description: 'Local edit');
