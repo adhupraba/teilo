@@ -259,7 +259,7 @@ abstract class AppLocalizations {
   /// **'Coming soon'**
   String get placeholderComingSoon;
 
-  /// Placeholder title for the Group detail route.
+  /// Centered top-bar label while an unknown group snapshot loads.
   ///
   /// In en, this message translates to:
   /// **'Group detail'**
@@ -1494,6 +1494,353 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'NG'**
   String get groupsMonogramFallback;
+
+  /// Centered top-bar label on Group detail with the group currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Group · {currency}'**
+  String groupTopbarTitle(String currency);
+
+  /// Centered top-bar label on a left read-only group.
+  ///
+  /// In en, this message translates to:
+  /// **'Left · read-only'**
+  String get groupTopbarLeft;
+
+  /// Kicker on the left-group read-only bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only'**
+  String get groupReadOnlyKicker;
+
+  /// Body copy on the left-group read-only bar.
+  ///
+  /// In en, this message translates to:
+  /// **'You left this group. Its history stays on this device.'**
+  String get groupReadOnlyBody;
+
+  /// Inline loading card copy while fetching an unknown group snapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading group…'**
+  String get groupLoadLoading;
+
+  /// Kicker on the unknown group snapshot error card.
+  ///
+  /// In en, this message translates to:
+  /// **'Group unavailable'**
+  String get groupLoadErrorKicker;
+
+  /// Body copy on the unknown group snapshot error card.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this group yet. Check your connection and retry.'**
+  String get groupLoadErrorBody;
+
+  /// Member count label on Group detail when only the viewer is a member.
+  ///
+  /// In en, this message translates to:
+  /// **'1 member · just you'**
+  String get groupMemberJustYou;
+
+  /// Mono label at the top of the group balance hero.
+  ///
+  /// In en, this message translates to:
+  /// **'Your balance'**
+  String get groupBalanceLabel;
+
+  /// Hero label when debts are simplified.
+  ///
+  /// In en, this message translates to:
+  /// **'Simplify on'**
+  String get groupSimplifyOn;
+
+  /// Hero label when debts are shown as direct IOUs.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct IOUs'**
+  String get groupDirectIous;
+
+  /// Hero subline when the viewer is owed in the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Owed to you · {count, plural, =1{1 person owes you} other{{count} people owe you}}'**
+  String groupBalanceOwed(int count);
+
+  /// Hero subline when the viewer owes in the group.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe · settle from Balances'**
+  String get groupBalanceOwe;
+
+  /// Hero subline when the group has rows and the viewer is square.
+  ///
+  /// In en, this message translates to:
+  /// **'All square in {currency}'**
+  String groupBalanceSquare(String currency);
+
+  /// Hero subline when the group has no expenses or payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to split yet'**
+  String get groupBalanceEmpty;
+
+  /// Hero subline for a left read-only group.
+  ///
+  /// In en, this message translates to:
+  /// **'You left this group · history kept'**
+  String get groupBalanceLeft;
+
+  /// Accessibility label for the group balance hero amount.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, {amount} in {currency}'**
+  String groupHeroAria(String label, String amount, String currency);
+
+  /// Expenses segmented option label on Group detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get groupTabExpenses;
+
+  /// Balances segmented option label on Group detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Balances'**
+  String get groupTabBalances;
+
+  /// Payments segmented option label on Group detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments'**
+  String get groupTabPayments;
+
+  /// Accessibility label for the group detail FAB.
+  ///
+  /// In en, this message translates to:
+  /// **'Add expense'**
+  String get groupAddExpense;
+
+  /// Search bar placeholder on the Group detail Expenses tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in {group}'**
+  String expensesSearchPlaceholder(String group);
+
+  /// No-hits line when expense search has no matches.
+  ///
+  /// In en, this message translates to:
+  /// **'No expenses match “{query}”'**
+  String expensesNoMatches(String query);
+
+  /// Empty expenses card kicker on Group detail.
+  ///
+  /// In en, this message translates to:
+  /// **'No expenses yet'**
+  String get expensesEmptyTitle;
+
+  /// Empty expenses card body copy on Group detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Share an invite link so people can join, then add the first expense with the orange button.'**
+  String get expensesEmptyBody;
+
+  /// Empty expenses card CTA that opens Share invite sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share invite link'**
+  String get expensesShareInviteLink;
+
+  /// Empty expenses CTA label after the invite link was copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied · valid 7 days'**
+  String get expensesInviteCopied;
+
+  /// Expense row meta line combining payer names and category label.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by {names} · {category}'**
+  String expensePaidByMeta(String names, String category);
+
+  /// Expense row effect label when the viewer paid and owes the same amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get expenseEffectSquare;
+
+  /// Expense row effect label when the viewer is not a payer or participant.
+  ///
+  /// In en, this message translates to:
+  /// **'Not involved'**
+  String get expenseEffectNotInvolved;
+
+  /// Expense row effect label when only the viewer is involved.
+  ///
+  /// In en, this message translates to:
+  /// **'Just you'**
+  String get expenseEffectJustYou;
+
+  /// Accessibility label for an expense row.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, {meta}, {amount}, {effect}'**
+  String expenseRowAria(
+    String title,
+    String meta,
+    String amount,
+    String effect,
+  );
+
+  /// Expense category label for general.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get categoryGeneral;
+
+  /// Expense category label for food and drink.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & drink'**
+  String get categoryFoodDrink;
+
+  /// Expense category label for groceries.
+  ///
+  /// In en, this message translates to:
+  /// **'Groceries'**
+  String get categoryGroceries;
+
+  /// Expense category label for transport.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport'**
+  String get categoryTransport;
+
+  /// Expense category label for lodging.
+  ///
+  /// In en, this message translates to:
+  /// **'Lodging'**
+  String get categoryLodging;
+
+  /// Expense category label for entertainment.
+  ///
+  /// In en, this message translates to:
+  /// **'Entertainment'**
+  String get categoryEntertainment;
+
+  /// Expense category label for shopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping'**
+  String get categoryShopping;
+
+  /// Expense category label for utilities.
+  ///
+  /// In en, this message translates to:
+  /// **'Utilities'**
+  String get categoryUtilities;
+
+  /// Expense category label for health.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get categoryHealth;
+
+  /// Expense category label for travel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel'**
+  String get categoryTravel;
+
+  /// Expense category label for fees.
+  ///
+  /// In en, this message translates to:
+  /// **'Fees'**
+  String get categoryFees;
+
+  /// Expense category label for other.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get categoryOther;
+
+  /// Title of the Share invite full sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite to group'**
+  String get inviteSheetTitle;
+
+  /// Mono label above the invite link URL box.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite link'**
+  String get inviteLinkLabel;
+
+  /// Invite link expiry and usage meta label.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Expires in 1 day} other{Expires in {days} days}} · {uses} of {maxUses} uses'**
+  String inviteExpiryMeta(int days, int uses, int maxUses);
+
+  /// Primary CTA on Share invite sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get inviteCopyLink;
+
+  /// CTA label after copying the invite link.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get inviteLinkCopied;
+
+  /// Tall key that opens the OS share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share link'**
+  String get inviteShareLink;
+
+  /// Note copy at the bottom of Share invite sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone signed in who opens this link can join as a member. Links are multi-use (up to 10) and expire after 7 days by default; revoke any time from Members & invites.'**
+  String get inviteSheetNote;
+
+  /// Loading copy while Share invite sheet creates or refreshes the link.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating invite link…'**
+  String get inviteCreating;
+
+  /// Offline or network error notice when Share invite sheet cannot create a link.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create an invite link. Check your connection and try again.'**
+  String get inviteCreateError;
+
+  /// Error notice when the invite link cannot be written to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy the link. Try again.'**
+  String get inviteCopyError;
+
+  /// Error notice when the OS share sheet cannot be opened for an invite link.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open sharing. Try again.'**
+  String get inviteShareError;
+
+  /// Status shown when an active invite link was created on another device and has no local URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Created on another device'**
+  String get inviteCreatedOnAnotherDevice;
+
+  /// Note explaining why another device's invite link has no copyable URL.
+  ///
+  /// In en, this message translates to:
+  /// **'This link was created on another device, so its URL isn\'t available here.'**
+  String get inviteOtherDeviceNote;
 }
 
 class _AppLocalizationsDelegate

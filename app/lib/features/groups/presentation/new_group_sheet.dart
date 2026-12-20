@@ -95,7 +95,10 @@ class _NewGroupSheetState extends ConsumerState<NewGroupSheet> {
       widget.onCancel!();
       return;
     }
-    Navigator.maybePop(context);
+    final navigator = Navigator.maybeOf(context);
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+    }
   }
 
   Future<void> _create() async {

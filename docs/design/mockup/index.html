@@ -532,7 +532,7 @@
 </sc-for>
 </div></sc-if>
 <sc-if value="{{gmHasInvites}}" hint-placeholder-val="{{ false }}"><button class="key tall full st d4" type="button" onClick="{{gmCreateInvite}}">Create another invite link</button></sc-if>
-<p class="note">Invite links are multi-use (up to 10) and expire after 7 days by default. Tokens are stored only as a hash on the server.</p>
+<p class="note">Invite links are multi-use (up to 10) and expire after 7 days by default. Tokens are stored only as a hash on the server. Links created on another device show metadata here without a copyable URL; the server active list is authoritative on refresh.</p>
 </main>
 </sc-if>
 
@@ -992,7 +992,7 @@
 <div class="linkbox"><span class="mono">{{invUrl}}</span></div>
 <button class="cta" type="button" onClick="{{copyInvite}}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="9" height="10" rx="2"></rect><path d="M4.5 13V5a2 2 0 0 1 2-2H13"></path></svg><span>{{invCopyLabel}}</span></button>
 <button class="key tall full" type="button" onClick="{{invShare}}">Share link</button>
-<p class="note">Anyone signed in who opens this link can join as a member. Links are multi-use (up to 10) and expire after 7 days by default; revoke any time from Members &amp; invites.</p>
+<p class="note">Anyone signed in who opens this link can join as a member. Links are multi-use (up to 10) and expire after 7 days by default; revoke any time from Members &amp; invites. This sheet creates a link only when no active link exists; a link created on another device shows metadata without a copyable URL.</p>
 </div>
 </section>
 </div>

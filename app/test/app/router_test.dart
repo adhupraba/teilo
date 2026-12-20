@@ -18,7 +18,7 @@ import 'package:teilo/features/auth/presentation/sign_up_screen.dart';
 import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
-import 'package:teilo/features/groups/presentation/group_detail_placeholder.dart';
+import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
 import 'package:teilo/features/invites/presentation/invite_join_placeholder.dart';
 import 'package:teilo/features/invites/presentation/join_error_placeholder.dart';
@@ -291,23 +291,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(harness.path, '/groups/g1');
       expect(harness.uri.queryParameters['tab'], 'balances');
-      expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
-      expect(find.byKey(const Key('group-detail-group-id')), findsOneWidget);
-      expect(find.text('g1'), findsWidgets);
-      expect(find.byKey(const Key('group-detail-tab')), findsOneWidget);
-      expect(find.text('balances'), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
+      expect(find.byKey(const Key('group-detail-screen')), findsOneWidget);
 
       harness.router.go('/groups/g1?tab=payments');
       await tester.pumpAndSettle();
       expect(harness.path, '/groups/g1');
       expect(harness.uri.queryParameters['tab'], 'payments');
-      expect(find.text('payments'), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
 
       harness.router.go('/groups/g1/payments');
       await tester.pumpAndSettle();
       expect(harness.path, '/groups/g1/payments');
-      expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
-      expect(find.text('payments'), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
 
       harness.router.go('/groups/g1/expenses/e1');
       await tester.pumpAndSettle();
@@ -428,7 +424,7 @@ void main() {
       await tester.pumpAndSettle();
       harness.router.go('/groups/g1');
       await tester.pumpAndSettle();
-      expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
 
       harness.router.go('/groups/g1/expenses/e1');
       await tester.pumpAndSettle();
@@ -437,7 +433,7 @@ void main() {
       harness.router.pop();
       await tester.pumpAndSettle();
       expect(harness.path, '/groups/g1');
-      expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
 
       harness.router.pop();
       await tester.pumpAndSettle();
@@ -461,7 +457,7 @@ void main() {
       );
 
       expect(harness.path, '/groups/g7');
-      expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
 
       listener.emit(Uri.parse('teilo://friends/u2'));
       await tester.pumpAndSettle();

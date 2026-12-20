@@ -40,7 +40,11 @@ class TeiloSheet extends StatefulWidget {
   /// Optional trailing mono metadata label.
   final String? meta;
 
-  /// Called when the scrim is tapped.
+  /// Called when the sheet is dismissed by scrim, Escape/Back or system pop.
+  ///
+  /// Because the modal uses a [PopScope] with `canPop: false` while this
+  /// callback is set, callbacks that close the route must call
+  /// `Navigator.pop` (not `maybePop`) to avoid re-entering this callback.
   final VoidCallback? onDismiss;
 
   /// Optional accessibility label for the scrim.

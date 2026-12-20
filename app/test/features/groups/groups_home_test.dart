@@ -597,7 +597,7 @@ void main() {
       await tester.tap(find.text('Lisbon Weekend'));
       await tester.pumpAndSettle();
       expect(harness.path, '/groups/g-eur');
-      expect(find.byKey(const Key('group-detail-group-id')), findsOneWidget);
+      expect(find.byKey(const Key('group-detail-screen')), findsOneWidget);
     });
   });
 

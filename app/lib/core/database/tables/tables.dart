@@ -6,6 +6,7 @@ export 'expense_splits.dart';
 export 'expenses.dart';
 export 'group_members.dart';
 export 'groups.dart';
+export 'local_invites.dart';
 export 'local_meta.dart';
 export 'outbox.dart';
 export 'profiles.dart';

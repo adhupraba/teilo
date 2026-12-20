@@ -12,7 +12,7 @@ import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
-import 'package:teilo/features/groups/presentation/group_detail_placeholder.dart';
+import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/new_group_sheet.dart';
 import 'package:teilo/features/groups/presentation/widgets/currency_picker.dart';
 import 'package:teilo/features/groups/presentation/widgets/icon_colour_picker.dart';
@@ -316,8 +316,8 @@ void main() {
       expect(await db.localMetaDao.get(LocalMetaKeys.lastGroupCurrency), 'JPY');
 
       expect(harness.path, '/groups/${group.id}');
-      expect(find.byType(GroupDetailPlaceholderScreen), findsOneWidget);
-      expect(find.byKey(const Key('group-detail-group-id')), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
+      expect(find.byKey(const Key('group-detail-screen')), findsOneWidget);
     });
   });
 

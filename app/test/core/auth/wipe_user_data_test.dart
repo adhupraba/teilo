@@ -158,6 +158,17 @@ void main() {
       'https://api.example.com',
     );
     await db.configDao.save(json: '{"api_version":"v1"}', fetchedAt: now);
+    await db.localInvitesDao.upsert(
+      LocalInvitesCompanion.insert(
+        id: 'inv-1',
+        groupId: 'g1',
+        url: const Value('https://teilo.example.com/join/tok'),
+        expiresAt: now.add(const Duration(days: 7)),
+        maxUses: 10,
+        uses: 0,
+        createdAt: now,
+      ),
+    );
   }
 
   test(
@@ -176,6 +187,7 @@ void main() {
       expect(await db.select(db.settlements).get(), isEmpty);
       expect(await db.select(db.comments).get(), isEmpty);
       expect(await db.select(db.activities).get(), isEmpty);
+      expect(await db.select(db.localInvites).get(), isEmpty);
       expect(await db.select(db.outbox).get(), isEmpty);
 
       final meta = await db.localMetaDao.getAll();

@@ -55,24 +55,24 @@ void main() {
       verifier = SchemaVerifier(GeneratedHelper());
     });
 
-    test('schema v1 snapshot matches the current database schema', () async {
-      expect(GeneratedHelper.versions, const <int>[1]);
+    test('schema snapshots match versions 1 and 2', () async {
+      expect(GeneratedHelper.versions, const <int>[1, 2]);
       final connection = await verifier.startAt(1);
       final db = AppDatabase.forTesting(connection);
       addTearDown(db.close);
 
-      await verifier.migrateAndValidate(db, 1);
-      expect(db.schemaVersion, 1);
+      await verifier.migrateAndValidate(db, 2);
+      expect(db.schemaVersion, 2);
     });
 
-    test('fresh v1 database validates against the generated schema', () async {
+    test('fresh v2 database validates against the generated schema', () async {
       final db = AppDatabase.forTesting(
-        await verifier.schemaAt(1).then((schema) => schema.newConnection()),
+        await verifier.schemaAt(2).then((schema) => schema.newConnection()),
       );
       addTearDown(db.close);
 
       await db.validateDatabaseSchema();
-      expect(db.schemaVersion, 1);
+      expect(db.schemaVersion, 2);
     });
   });
 }

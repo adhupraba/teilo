@@ -602,8 +602,9 @@ are from `theme-tokens.md`.
 - **States:** content; empty expenses/payments; search no-hits; pending markers; syncing sweep;
   offline/retrying only shown via global status (Groups pill/Account) and pending markers —
   group header does not duplicate the strip **[Call]**; left read-only; error snapshot fetch
-  only when opening an unknown group: inline retry card replacing body ("Couldn't load this
-  group yet. Check your connection and retry.") with Retry key.
+  only when opening an unknown group: inline loading card `Loading group…` while the snapshot
+  refreshes, then an inline retry card replacing body with kicker `Group unavailable`, body
+  "Couldn't load this group yet. Check your connection and retry." and Retry key.
 - **Motion:** push from Groups (iOS 72 px / Android 30 px); header sections stagger d1–d4;
   tab body rise; balance tween; row insert/remove in place with `SliverAnimatedList` and flash;
   search filtering instant; FAB pops in 550 ms spring.
@@ -990,16 +991,24 @@ are from `theme-tokens.md`.
   invite links** — "Create a link and share it. Anyone signed in who opens it can join this
   group until it expires or is revoked." + signal key **Create invite link**; else tile list
   one row per active link: acid code tile `LINK`, URL in mono 10.5 px wrapping (`https://teilo.
-  app/join/…`), meta `Expires in 7 days · 0 of 10 uses`, key **Revoke**; if active links exist,
-  tall key **Create another invite link**; note "Invite links are multi-use (up to 10) and
-  expire after 7 days by default. Tokens are stored only as a hash on the server."
+  app/join/…`) when the link was created on this device, otherwise `Created on another device`
+  (no copyable URL), meta `Expires in 7 days · 0 of 10 uses`, key **Revoke**; if active links
+  exist, tall key **Create another invite link**; note "Invite links are multi-use (up to 10)
+  and expire after 7 days by default. Tokens are stored only as a hash on the server."
 - **Behaviour:** create/revoke invites call server endpoints (not synced); revoking shows notice
   "Invite link revoked." and removes row; creating opens Share/invite sheet with new link;
   removing zero-balance member allowed when no history, confirm then removes, notice "Bob
   removed from the group."; Add opens known-person sheet (no directory search/email lookup).
-- **States:** owner vs member; invites empty vs list; invite revoked; removal eligibility;
-  pending? commands not version-gated; offline mutations queued where available (invite create
-  needs server; show offline error notice if offline **[Call]**); left groups inaccessible.
+  The server's active invite list (`GET /v1/groups/{id}/invites`) is authoritative on refresh:
+  the device-local `local_invites` cache stores URLs only for links created on this device, a
+  cached URL is retained only while its id is present and active (not expired or revoked), and
+  every other cached row is pruned/marked revoked so a link revoked or expired elsewhere is
+  never copyable. Links created on another device show metadata and **Revoke** without a
+  copyable URL.
+- **States:** owner vs member; invites empty vs list; invite revoked; link created on another
+  device; removal eligibility; pending? commands not version-gated; offline mutations queued
+  where available (invite create needs server; show offline error notice if offline **[Call]**);
+  left groups inaccessible.
 - **Motion:** push; row removal; share sheet slide; notice toast.
 
 ### 5.27 Share / invite sheet
@@ -1008,19 +1017,28 @@ are from `theme-tokens.md`.
   **Create another invite link**.
 - **Layout (full sheet):** header Cancel · `Invite to group`; centered xl group tile; group
   name (Archivo 90 % 800 26 px); mono row `Invite link` + `Expires in 7 days · 0 of 10 uses`;
-  dashed link box with full `https://teilo.app/join/<token>` mono; CTA with copy icon **Copy
-  link** → after copy label **Link copied** (and group empty-state button label updates to
-  `Link copied · valid 7 days` while sheet state active); tall key **Share link** (system share
-  sheet via `share_plus` 13.3.1); note "Anyone signed in who opens this link can join as a
-  member. Links are multi-use (up to 10) and expire after 7 days by default; revoke any time
-  from Members & invites."
-- **Behaviour:** creates a link (default 7-day expiry, multi-use max 10) if the group has none
-  active, returns token; copy puts URL on clipboard; share opens OS share sheet; link opens app
-  via App Link/Universal Link or fallback page `/join/{token}` (static generic page); preview
+  dashed link box with full `https://teilo.app/join/<token>` mono for a local URL, or
+  `Created on another device` with its explanatory note when the active link was created
+  elsewhere; CTA with copy icon **Copy link** → after copy label **Link copied** (and group
+  empty-state button label updates to `Link copied · valid 7 days` while sheet state active);
+  tall key **Share link** (system share sheet via `share_plus` 13.3.1); note "Anyone signed in
+  who opens this link can join as a member. Links are multi-use (up to 10) and expire after 7
+  days by default; revoke any time from Members & invites. The empty-state button reads
+  `Link copied · valid 7 days` only while the sheet is open."
+- **Behaviour:** refreshes the authoritative server active list and creates a link (default
+  7-day expiry, multi-use max 10) only when the group has no active link; returns token; a
+  cached URL is shown only while its id is present and active, so a link revoked or expired
+  elsewhere is never copyable; links created on this device retain their URL across restarts in
+  `local_invites`; links created elsewhere show metadata without copyable URL (copy/share keys
+  hidden); copy puts URL on clipboard; share opens OS share sheet; link opens app via App
+  Link/Universal Link or fallback page `/join/{token}` (static generic page); preview
   `GET /v1/invites/{token}` requires auth and shows Join group preview. Token is 256-bit random,
   only SHA-256 hash stored server-side.
-- **States:** created/copying/copied; offline creation error notice; revoked elsewhere; reduced
-  motion no slide.
+- **States:** loading `Creating invite link…`; created/copying/copied; created on another
+  device (no URL); offline creation error notice "Couldn't create an invite link. Check your
+  connection and try again."; copy failure notice "Couldn't copy the link. Try again."; share
+  failure notice "Couldn't open sharing. Try again."; revoked/expired elsewhere pruned on
+  refresh; reduced motion no slide.
 - **Motion:** full sheet slide; copy label swap; notice.
 
 ### 5.28 Join group preview

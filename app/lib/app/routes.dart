@@ -20,7 +20,7 @@ import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
-import 'package:teilo/features/groups/presentation/group_detail_placeholder.dart';
+import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/group_members_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_settings_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_settle_placeholder.dart';
@@ -244,9 +244,9 @@ List<RouteBase> buildTeiloRoutes() {
                     final groupId = state.pathParameters['groupId']!;
                     return _teiloRoutePage(
                       state,
-                      GroupDetailPlaceholderScreen(
+                      GroupDetailScreen(
                         groupId: groupId,
-                        tab: _validTab(state),
+                        initialTab: _validTab(state),
                       ),
                       kind: TeiloTransitionKind.push,
                     );
@@ -259,10 +259,7 @@ List<RouteBase> buildTeiloRoutes() {
                         final tab = _validTab(state) ?? 'payments';
                         return _teiloRoutePage(
                           state,
-                          GroupDetailPlaceholderScreen(
-                            groupId: groupId,
-                            tab: tab,
-                          ),
+                          GroupDetailScreen(groupId: groupId, initialTab: tab),
                           kind: TeiloTransitionKind.push,
                         );
                       },
