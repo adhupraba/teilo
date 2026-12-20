@@ -65,7 +65,9 @@ flutter:
 
   assets:
     - assets/fonts/
+    - assets/licenses/
     - assets/fixtures/currencies.json
+    - assets/third_party_notices.json
 
   fonts:
     - family: Archivo

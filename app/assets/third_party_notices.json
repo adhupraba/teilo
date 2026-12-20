@@ -1,0 +1,1057 @@
+{
+  "notices": [
+    {
+      "kind": "font",
+      "licence": "OFL-1.1",
+      "name": "Archivo",
+      "package": "Archivo",
+      "source": "assets/fonts/OFL-Archivo.txt"
+    },
+    {
+      "kind": "font",
+      "licence": "OFL-1.1",
+      "name": "InterTight",
+      "package": "InterTight",
+      "source": "assets/fonts/OFL-InterTight.txt"
+    },
+    {
+      "kind": "font",
+      "licence": "OFL-1.1",
+      "name": "JetBrainsMono",
+      "package": "JetBrainsMono",
+      "source": "assets/fonts/OFL-JetBrainsMono.txt"
+    },
+    {
+      "kind": "icons",
+      "licence": "ISC",
+      "name": "Lucide icons",
+      "package": "Lucide",
+      "source": "assets/licenses/Lucide-ISC.txt"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "_flutterfire_internals",
+      "package": "_flutterfire_internals",
+      "source": "https://pub.dev/packages/_flutterfire_internals",
+      "version": "1.4.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "animations",
+      "package": "animations",
+      "source": "https://pub.dev/packages/animations",
+      "version": "3.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
+      "name": "app_links",
+      "package": "app_links",
+      "source": "https://pub.dev/packages/app_links",
+      "version": "7.2.2"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
+      "name": "app_links_platform_interface",
+      "package": "app_links_platform_interface",
+      "source": "https://pub.dev/packages/app_links_platform_interface",
+      "version": "2.0.4"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "args",
+      "package": "args",
+      "source": "https://pub.dev/packages/args",
+      "version": "2.7.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "async",
+      "package": "async",
+      "source": "https://pub.dev/packages/async",
+      "version": "2.13.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "boolean_selector",
+      "package": "boolean_selector",
+      "source": "https://pub.dev/packages/boolean_selector",
+      "version": "2.1.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "characters",
+      "package": "characters",
+      "source": "https://pub.dev/packages/characters",
+      "version": "1.4.1"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
+      "name": "clock",
+      "package": "clock",
+      "source": "https://pub.dev/packages/clock",
+      "version": "1.1.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "code_assets",
+      "package": "code_assets",
+      "source": "https://pub.dev/packages/code_assets",
+      "version": "2.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "collection",
+      "package": "collection",
+      "source": "https://pub.dev/packages/collection",
+      "version": "1.19.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "connectivity_plus",
+      "package": "connectivity_plus",
+      "source": "https://pub.dev/packages/connectivity_plus",
+      "version": "7.3.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "connectivity_plus_platform_interface",
+      "package": "connectivity_plus_platform_interface",
+      "source": "https://pub.dev/packages/connectivity_plus_platform_interface",
+      "version": "2.1.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "convert",
+      "package": "convert",
+      "source": "https://pub.dev/packages/convert",
+      "version": "3.1.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "cross_file",
+      "package": "cross_file",
+      "source": "https://pub.dev/packages/cross_file",
+      "version": "0.3.5+5"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "crypto",
+      "package": "crypto",
+      "source": "https://pub.dev/packages/crypto",
+      "version": "3.0.8"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "cupertino_ui",
+      "package": "cupertino_ui",
+      "source": "https://pub.dev/packages/cupertino_ui",
+      "version": "1.1.8"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "dart_jsonwebtoken",
+      "package": "dart_jsonwebtoken",
+      "source": "https://pub.dev/packages/dart_jsonwebtoken",
+      "version": "3.4.2"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "dio",
+      "package": "dio",
+      "source": "https://pub.dev/packages/dio",
+      "version": "5.11.1"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "dio_web_adapter",
+      "package": "dio_web_adapter",
+      "source": "https://pub.dev/packages/dio_web_adapter",
+      "version": "2.2.2"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "drift",
+      "package": "drift",
+      "source": "https://pub.dev/packages/drift",
+      "version": "2.36.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "drift_flutter",
+      "package": "drift_flutter",
+      "source": "https://pub.dev/packages/drift_flutter",
+      "version": "0.3.1"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
+      "name": "fake_async",
+      "package": "fake_async",
+      "source": "https://pub.dev/packages/fake_async",
+      "version": "1.3.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "ffi",
+      "package": "ffi",
+      "source": "https://pub.dev/packages/ffi",
+      "version": "2.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "file",
+      "package": "file",
+      "source": "https://pub.dev/packages/file",
+      "version": "7.0.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "firebase_core",
+      "package": "firebase_core",
+      "source": "https://pub.dev/packages/firebase_core",
+      "version": "5.3.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "firebase_core_platform_interface",
+      "package": "firebase_core_platform_interface",
+      "source": "https://pub.dev/packages/firebase_core_platform_interface",
+      "version": "8.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "firebase_messaging",
+      "package": "firebase_messaging",
+      "source": "https://pub.dev/packages/firebase_messaging",
+      "version": "17.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "firebase_messaging_platform_interface",
+      "package": "firebase_messaging_platform_interface",
+      "source": "https://pub.dev/packages/firebase_messaging_platform_interface",
+      "version": "4.12.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "fixnum",
+      "package": "fixnum",
+      "source": "https://pub.dev/packages/fixnum",
+      "version": "1.1.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter",
+      "package": "flutter",
+      "source": "Flutter SDK",
+      "version": "0.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter_localizations",
+      "package": "flutter_localizations",
+      "source": "https://github.com/flutter/flutter/blob/3.50.3/LICENSE",
+      "version": "0.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "flutter_riverpod",
+      "package": "flutter_riverpod",
+      "source": "https://pub.dev/packages/flutter_riverpod",
+      "version": "3.5.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter_secure_storage",
+      "package": "flutter_secure_storage",
+      "source": "https://pub.dev/packages/flutter_secure_storage",
+      "version": "11.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter_secure_storage_darwin",
+      "package": "flutter_secure_storage_darwin",
+      "source": "https://pub.dev/packages/flutter_secure_storage_darwin",
+      "version": "0.4.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter_secure_storage_platform_interface",
+      "package": "flutter_secure_storage_platform_interface",
+      "source": "https://pub.dev/packages/flutter_secure_storage_platform_interface",
+      "version": "2.1.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter_test",
+      "package": "flutter_test",
+      "source": "https://github.com/flutter/flutter/blob/3.50.3/LICENSE",
+      "version": "0.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "flutter_web_plugins",
+      "package": "flutter_web_plugins",
+      "source": "https://github.com/flutter/flutter/blob/3.50.3/LICENSE",
+      "version": "0.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "freezed_annotation",
+      "package": "freezed_annotation",
+      "source": "https://pub.dev/packages/freezed_annotation",
+      "version": "3.1.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "functions_client",
+      "package": "functions_client",
+      "source": "https://pub.dev/packages/functions_client",
+      "version": "2.7.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "glob",
+      "package": "glob",
+      "source": "https://pub.dev/packages/glob",
+      "version": "2.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "go_router",
+      "package": "go_router",
+      "source": "https://pub.dev/packages/go_router",
+      "version": "18.2.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "google_sign_in",
+      "package": "google_sign_in",
+      "source": "https://pub.dev/packages/google_sign_in",
+      "version": "7.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "google_sign_in_android",
+      "package": "google_sign_in_android",
+      "source": "https://pub.dev/packages/google_sign_in_android",
+      "version": "7.2.20"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "google_sign_in_ios",
+      "package": "google_sign_in_ios",
+      "source": "https://pub.dev/packages/google_sign_in_ios",
+      "version": "6.4.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "google_sign_in_platform_interface",
+      "package": "google_sign_in_platform_interface",
+      "source": "https://pub.dev/packages/google_sign_in_platform_interface",
+      "version": "3.1.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "gotrue",
+      "package": "gotrue",
+      "source": "https://pub.dev/packages/gotrue",
+      "version": "2.27.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "hooks",
+      "package": "hooks",
+      "source": "https://pub.dev/packages/hooks",
+      "version": "2.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "http",
+      "package": "http",
+      "source": "https://pub.dev/packages/http",
+      "version": "1.7.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "http_parser",
+      "package": "http_parser",
+      "source": "https://pub.dev/packages/http_parser",
+      "version": "4.1.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "intl",
+      "package": "intl",
+      "source": "https://pub.dev/packages/intl",
+      "version": "0.20.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "jni",
+      "package": "jni",
+      "source": "https://pub.dev/packages/jni",
+      "version": "1.3.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "jni_flutter",
+      "package": "jni_flutter",
+      "source": "https://pub.dev/packages/jni_flutter",
+      "version": "1.1.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "jni_util",
+      "package": "jni_util",
+      "source": "https://pub.dev/packages/jni_util",
+      "version": "1.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "json_annotation",
+      "package": "json_annotation",
+      "source": "https://pub.dev/packages/json_annotation",
+      "version": "4.12.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "leak_tracker",
+      "package": "leak_tracker",
+      "source": "https://pub.dev/packages/leak_tracker",
+      "version": "11.0.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "leak_tracker_flutter_testing",
+      "package": "leak_tracker_flutter_testing",
+      "source": "https://pub.dev/packages/leak_tracker_flutter_testing",
+      "version": "3.0.10"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "leak_tracker_testing",
+      "package": "leak_tracker_testing",
+      "source": "https://pub.dev/packages/leak_tracker_testing",
+      "version": "3.0.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "listen",
+      "package": "listen",
+      "source": "https://pub.dev/packages/listen",
+      "version": "1.0.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "logging",
+      "package": "logging",
+      "source": "https://pub.dev/packages/logging",
+      "version": "1.3.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "lucide_icons_flutter",
+      "package": "lucide_icons_flutter",
+      "source": "https://pub.dev/packages/lucide_icons_flutter",
+      "version": "4.0.5"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "matcher",
+      "package": "matcher",
+      "source": "https://pub.dev/packages/matcher",
+      "version": "0.12.20"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
+      "name": "material_color_utilities",
+      "package": "material_color_utilities",
+      "source": "https://pub.dev/packages/material_color_utilities",
+      "version": "0.13.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "material_ui",
+      "package": "material_ui",
+      "source": "https://pub.dev/packages/material_ui",
+      "version": "1.14.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "meta",
+      "package": "meta",
+      "source": "https://pub.dev/packages/meta",
+      "version": "1.19.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "mime",
+      "package": "mime",
+      "source": "https://pub.dev/packages/mime",
+      "version": "2.1.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "native_toolchain_c",
+      "package": "native_toolchain_c",
+      "source": "https://pub.dev/packages/native_toolchain_c",
+      "version": "0.19.7"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "objective_c",
+      "package": "objective_c",
+      "source": "https://pub.dev/packages/objective_c",
+      "version": "9.6.4"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "package_config",
+      "package": "package_config",
+      "source": "https://pub.dev/packages/package_config",
+      "version": "2.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "package_info_plus",
+      "package": "package_info_plus",
+      "source": "https://pub.dev/packages/package_info_plus",
+      "version": "10.2.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "package_info_plus_platform_interface",
+      "package": "package_info_plus_platform_interface",
+      "source": "https://pub.dev/packages/package_info_plus_platform_interface",
+      "version": "4.1.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "passkeys_platform_interface",
+      "package": "passkeys_platform_interface",
+      "source": "https://pub.dev/packages/passkeys_platform_interface",
+      "version": "2.11.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "path",
+      "package": "path",
+      "source": "https://pub.dev/packages/path",
+      "version": "1.9.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "path_provider",
+      "package": "path_provider",
+      "source": "https://pub.dev/packages/path_provider",
+      "version": "2.1.7"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "path_provider_android",
+      "package": "path_provider_android",
+      "source": "https://pub.dev/packages/path_provider_android",
+      "version": "2.3.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "path_provider_foundation",
+      "package": "path_provider_foundation",
+      "source": "https://pub.dev/packages/path_provider_foundation",
+      "version": "2.6.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "path_provider_platform_interface",
+      "package": "path_provider_platform_interface",
+      "source": "https://pub.dev/packages/path_provider_platform_interface",
+      "version": "2.1.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "platform",
+      "package": "platform",
+      "source": "https://pub.dev/packages/platform",
+      "version": "3.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "plugin_platform_interface",
+      "package": "plugin_platform_interface",
+      "source": "https://pub.dev/packages/plugin_platform_interface",
+      "version": "2.1.8"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "pointycastle",
+      "package": "pointycastle",
+      "source": "https://pub.dev/packages/pointycastle",
+      "version": "4.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "postgrest",
+      "package": "postgrest",
+      "source": "https://pub.dev/packages/postgrest",
+      "version": "2.9.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "process",
+      "package": "process",
+      "source": "https://pub.dev/packages/process",
+      "version": "5.0.6"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "pub_semver",
+      "package": "pub_semver",
+      "source": "https://pub.dev/packages/pub_semver",
+      "version": "2.2.1"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "realtime_client",
+      "package": "realtime_client",
+      "source": "https://pub.dev/packages/realtime_client",
+      "version": "2.13.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "record_use",
+      "package": "record_use",
+      "source": "https://pub.dev/packages/record_use",
+      "version": "1.1.1"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "riverpod",
+      "package": "riverpod",
+      "source": "https://pub.dev/packages/riverpod",
+      "version": "3.5.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "riverpod_annotation",
+      "package": "riverpod_annotation",
+      "source": "https://pub.dev/packages/riverpod_annotation",
+      "version": "4.0.8"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "share_plus",
+      "package": "share_plus",
+      "source": "https://pub.dev/packages/share_plus",
+      "version": "13.3.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "share_plus_platform_interface",
+      "package": "share_plus_platform_interface",
+      "source": "https://pub.dev/packages/share_plus_platform_interface",
+      "version": "7.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "shared_preferences",
+      "package": "shared_preferences",
+      "source": "https://pub.dev/packages/shared_preferences",
+      "version": "2.5.6"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "shared_preferences_android",
+      "package": "shared_preferences_android",
+      "source": "https://pub.dev/packages/shared_preferences_android",
+      "version": "2.5.5"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "shared_preferences_foundation",
+      "package": "shared_preferences_foundation",
+      "source": "https://pub.dev/packages/shared_preferences_foundation",
+      "version": "2.6.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "shared_preferences_platform_interface",
+      "package": "shared_preferences_platform_interface",
+      "source": "https://pub.dev/packages/shared_preferences_platform_interface",
+      "version": "2.4.2"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "sign_in_with_apple",
+      "package": "sign_in_with_apple",
+      "source": "https://pub.dev/packages/sign_in_with_apple",
+      "version": "8.2.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "sign_in_with_apple_platform_interface",
+      "package": "sign_in_with_apple_platform_interface",
+      "source": "https://pub.dev/packages/sign_in_with_apple_platform_interface",
+      "version": "2.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
+      "name": "sky_engine",
+      "package": "sky_engine",
+      "source": "Flutter SDK",
+      "version": "0.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-2-Clause",
+      "name": "sky_engine",
+      "package": "sky_engine",
+      "source": "Flutter SDK",
+      "version": "0.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "sky_engine",
+      "package": "sky_engine",
+      "source": "Flutter SDK",
+      "version": "0.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "sky_engine",
+      "package": "sky_engine",
+      "source": "Flutter SDK",
+      "version": "0.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "source_span",
+      "package": "source_span",
+      "source": "https://pub.dev/packages/source_span",
+      "version": "1.10.2"
+    },
+    {
+      "kind": "package",
+      "licence": "Apache-2.0",
+      "name": "sqlcipher_flutter_libs",
+      "package": "sqlcipher_flutter_libs",
+      "source": "https://pub.dev/packages/sqlcipher_flutter_libs",
+      "version": "0.7.0+eol"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "sqlcipher_flutter_libs",
+      "package": "sqlcipher_flutter_libs",
+      "source": "https://pub.dev/packages/sqlcipher_flutter_libs",
+      "version": "0.7.0+eol"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "sqlcipher_flutter_libs",
+      "package": "sqlcipher_flutter_libs",
+      "source": "https://pub.dev/packages/sqlcipher_flutter_libs",
+      "version": "0.7.0+eol"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "sqlite3",
+      "package": "sqlite3",
+      "source": "https://pub.dev/packages/sqlite3",
+      "version": "3.9.3"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "sqlite3_flutter_libs",
+      "package": "sqlite3_flutter_libs",
+      "source": "https://pub.dev/packages/sqlite3_flutter_libs",
+      "version": "0.6.0+eol"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "stack_trace",
+      "package": "stack_trace",
+      "source": "https://pub.dev/packages/stack_trace",
+      "version": "1.12.2"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "state_notifier",
+      "package": "state_notifier",
+      "source": "https://pub.dev/packages/state_notifier",
+      "version": "1.0.0"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "storage_client",
+      "package": "storage_client",
+      "source": "https://pub.dev/packages/storage_client",
+      "version": "2.8.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "stream_channel",
+      "package": "stream_channel",
+      "source": "https://pub.dev/packages/stream_channel",
+      "version": "2.1.4"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "string_scanner",
+      "package": "string_scanner",
+      "source": "https://pub.dev/packages/string_scanner",
+      "version": "1.4.1"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "supabase",
+      "package": "supabase",
+      "source": "https://pub.dev/packages/supabase",
+      "version": "2.16.6"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "supabase_common",
+      "package": "supabase_common",
+      "source": "https://pub.dev/packages/supabase_common",
+      "version": "0.1.2"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "supabase_flutter",
+      "package": "supabase_flutter",
+      "source": "https://pub.dev/packages/supabase_flutter",
+      "version": "2.18.5"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "term_glyph",
+      "package": "term_glyph",
+      "source": "https://pub.dev/packages/term_glyph",
+      "version": "1.2.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "test_api",
+      "package": "test_api",
+      "source": "https://pub.dev/packages/test_api",
+      "version": "0.7.16"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "typed_data",
+      "package": "typed_data",
+      "source": "https://pub.dev/packages/typed_data",
+      "version": "1.4.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "url_launcher",
+      "package": "url_launcher",
+      "source": "https://pub.dev/packages/url_launcher",
+      "version": "6.3.3"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "url_launcher_android",
+      "package": "url_launcher_android",
+      "source": "https://pub.dev/packages/url_launcher_android",
+      "version": "6.3.35"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "url_launcher_ios",
+      "package": "url_launcher_ios",
+      "source": "https://pub.dev/packages/url_launcher_ios",
+      "version": "6.4.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "url_launcher_platform_interface",
+      "package": "url_launcher_platform_interface",
+      "source": "https://pub.dev/packages/url_launcher_platform_interface",
+      "version": "2.3.2"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "uuid",
+      "package": "uuid",
+      "source": "https://pub.dev/packages/uuid",
+      "version": "4.7.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "vector_math",
+      "package": "vector_math",
+      "source": "https://pub.dev/packages/vector_math",
+      "version": "2.4.4"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "vm_service",
+      "package": "vm_service",
+      "source": "https://pub.dev/packages/vm_service",
+      "version": "15.4.0"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "web",
+      "package": "web",
+      "source": "https://pub.dev/packages/web",
+      "version": "1.1.2"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "web_socket",
+      "package": "web_socket",
+      "source": "https://pub.dev/packages/web_socket",
+      "version": "1.0.1"
+    },
+    {
+      "kind": "package",
+      "licence": "BSD-3-Clause",
+      "name": "web_socket_channel",
+      "package": "web_socket_channel",
+      "source": "https://pub.dev/packages/web_socket_channel",
+      "version": "3.0.3"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "yaml",
+      "package": "yaml",
+      "source": "https://pub.dev/packages/yaml",
+      "version": "3.1.4"
+    },
+    {
+      "kind": "package",
+      "licence": "MIT",
+      "name": "yet_another_json_isolate",
+      "package": "yet_another_json_isolate",
+      "source": "https://pub.dev/packages/yet_another_json_isolate",
+      "version": "2.1.2"
+    }
+  ],
+  "schemaVersion": 1
+}

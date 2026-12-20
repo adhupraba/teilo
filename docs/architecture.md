@@ -1,9 +1,9 @@
 # Architecture
 
 Architecture overview seeded from the approved [design spec](superpowers/specs/2026-12-19-teilo-design.md)
-(§6, §7) and implemented by the Phase 2 server core. The full DDL lives in
-`server/migrations/` and the OpenAPI contract in `api/openapi.yaml`; both are authoritative and
-drift-checked (`make server-drift`).
+(§6, §7) and implemented by the Phase 2 server core and the Phase 3 Flutter app foundation. The
+full server DDL lives in `server/migrations/` and the OpenAPI contract in `api/openapi.yaml`; both
+are authoritative and drift-checked (`make server-drift`).
 
 ## Repository layout
 
@@ -14,12 +14,12 @@ teilo/
 ├── api/
 │   ├── openapi.yaml    contract (OpenAPI 3.1)
 │   └── fixtures/       currencies.json, ledger split vectors (shared by Dart and Go tests)
-├── app/                Flutter app (lib/ design/ core/ features/; test/; integration_test/; android/; ios/; assets/)
+├── app/                Flutter app (lib/ design/ core/ features/; test/; integration_test/; android/; ios/; assets/ incl. third_party_notices.json)
 ├── server/             Go module (cmd/teilo/, internal/…, migrations/, sql/ (sqlc), sqlc.yaml, Dockerfile)
 ├── deploy/             docker-compose.yml (api + postgres:19 + migrate), .env.example
 ├── docs/               knowledge base (see docs/README.md)
-├── tools/              scripts: currency fixture generator, licence/coverage/print checks, commit lint, docs/PII checks
-├── Makefile            dev tasks: server-generate/drift/lint/test/cover/security/licences/build, app-*, e2e
+├── tools/              scripts: currency fixture generator, licence/coverage/print checks for server and app, commit lint, docs/PII checks
+├── Makefile            dev tasks: server-generate/drift/lint/test/cover/security/licences/build, app-get/format/analyze/generate/test/goldens/drift-check/licence-check/build-android/build-ios, e2e
 └── .editorconfig  .gitattributes  .gitignore
 ```
 
@@ -56,6 +56,24 @@ Go module path is `github.com/adhupraba/teilo/server` (tracked in the
   The split allocator also exists in Go and both consume the same fixture vectors.
 - **Localisation, accessibility, motion, charts:** ARB/gen_l10n; WCAG AA, 200 % text scale,
   48 dp targets, reduced motion; `CustomPainter` charts from design tokens.
+- **Quality gates and build checks:** a token-literal test rejects colour/duration/curve/geometry
+  literals outside `lib/design/tokens/` and `lib/design/motion/`; generated Drift/freezed/riverpod,
+  JSON and localization files are committed and checked by `make app-drift-check` (`dart run
+  build_runner build --delete-conflicting-outputs`, `flutter gen-l10n`, `git diff --exit-code`).
+  `tools/check_app_coverage.py` enforces 100 % line coverage on non-generated files under
+  `lib/core/money/` and `lib/core/ledger/` plus `lib/core/sync/sync_policy.dart`, and ≥ 85 %
+  overall `lib/` LCOV line coverage excluding `*.g.dart`, `*.freezed.dart` and
+  `lib/l10n/generated/**`. Golden tests render real bundled fonts at normal, reduced-motion,
+  200 % text-scale and phase variants for both platforms. `tools/check_app_licences.py` reads each
+  shipped runtime package's `LICENSE`/`LICENSE.*` via `pubspec.lock` + the resolved package graph,
+  skips dev-only and non-Android/iOS platform-only packages, checks bundled font OFL files and the
+  Lucide ISC licence, enforces `tools/app-licence-allowlist.txt` (MIT, Apache-2.0, BSD-2-Clause,
+  BSD-3-Clause, ISC, OFL-1.1), uses `tools/app-licence-spdx.json` for Flutter SDK packages whose
+  metadata is not package-local, and verifies the deterministic bundled
+  `app/assets/third_party_notices.json` consumed by About. `make app-format app-analyze
+  app-generate app-drift-check app-test app-goldens app-licence-check app-build-android` run in
+  Linux CI `gate/app`; `make app-build-ios` (`flutter build ios --no-codesign`) runs in the macOS
+  `gate/app-ios` CI job; `make app-get` installs dependencies.
 
 ## Go server (`server/`) — modular monolith
 

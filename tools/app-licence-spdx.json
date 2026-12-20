@@ -1,0 +1,14 @@
+{
+  "flutter_localizations": {
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/flutter/flutter/blob/3.50.3/LICENSE"
+  },
+  "flutter_test": {
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/flutter/flutter/blob/3.50.3/LICENSE"
+  },
+  "flutter_web_plugins": {
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/flutter/flutter/blob/3.50.3/LICENSE"
+  }
+}

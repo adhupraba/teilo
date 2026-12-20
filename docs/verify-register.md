@@ -20,11 +20,11 @@ owner, a verification window and a status; update the status in the same change 
 | OpenAPI served at `/api/openapi.yaml` with a static docs page at `/docs` | Spec §6.3 | Server | Phase 2 HTTP API | Verified 2026-12-20 — embedded OpenAPI contract and static `/docs` covered by `internal/httpapi` tests; `make server-drift` and vacuum lint pass with 0 errors. |
 | Android API 35 emulator Patrol smoke flow in CI (KVM-enabled Ubuntu runner); move to nightly by ADR if flaky | Spec §8.1; UI spec §11 | CI / App | Phase 3 CI setup and Phase 5 | Planned |
 | Lucide icon names match `lucide_icons_flutter` 4.0.5 for curated group glyphs and category mappings | UI spec §11 | App (design tokens) | Phase 3 design tokens | Planned |
-| Final font binaries, sizes and third-party licence notices for Archivo, Inter Tight and JetBrains Mono (OFL 1.1) in About | UI spec §11; theme tokens §9; spec §10.3 | App / Owner | Phase 3 assets and About screen | Planned |
+| Final font binaries, sizes and third-party licence notices for Archivo, Inter Tight and JetBrains Mono (OFL 1.1) in About | UI spec §11; theme tokens §9; spec §10.3 | App / Owner | Phase 3 assets and About screen | Verified 2026-12-20 (assets) — bundled OFL fonts and deterministic `app/assets/third_party_notices.json` checked by `make app-licence-check`; the About screen itself consumes the notices in Phase 4. |
 | Reverse-DNS app id — placeholder `app.teilo` (release-time decision) | Spec §10.3 | Owner / Release | Before store release (Phase 5) | Planned |
 | Hosted API domain and default `API_BASE_URL` (release-time decision) | Spec §10.3 | Owner / Ops | Before store release (Phase 5) | Planned |
 | Repository URL / Go module path — module path `github.com/adhupraba/teilo/server` (remote URL at release) | Spec §6.1, §10.3 | Owner / Repo | When the remote exists / before release | Decided |
-| Final fonts — chosen in the design source (Archivo, Inter Tight, JetBrains Mono); confirm final binaries/notices and keep About third-party notices in sync | Spec §10.3; UI spec §11 | Owner / App | Phase 3 | Planned |
+| Final fonts — chosen in the design source (Archivo, Inter Tight, JetBrains Mono); confirm final binaries/notices and keep About third-party notices in sync | Spec §10.3; UI spec §11 | Owner / App | Phase 3 | Verified 2026-12-20 — Archivo, Inter Tight and JetBrains Mono bundled with OFL 1.1 texts; `tools/check_app_licences.py` keeps `app/assets/third_party_notices.json` in sync. |
 
 ## Related docs
 
