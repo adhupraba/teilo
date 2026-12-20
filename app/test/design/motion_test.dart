@@ -1,7 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/motion/draw_check.dart';
 import 'package:teilo/design/motion/flash.dart';
@@ -585,70 +584,149 @@ void main() {
       );
     });
 
-    testWidgets('reduced motion returns NoTransitionPage route', (
+    testWidgets(
+      'reduced motion returns a zero-duration route keeping page settings',
+      (tester) async {
+        late BuildContext navigatorContext;
+        const childKey = Key('reduced-motion-page');
+
+        await pumpTeilo(
+          tester,
+          Builder(
+            builder: (context) {
+              navigatorContext = context;
+              return const SizedBox.expand();
+            },
+          ),
+          reducedMotion: true,
+        );
+
+        final page = teiloPage<void>(
+          path: '/reduced',
+          kind: TeiloTransitionKind.push,
+          child: const SizedBox.expand(
+            key: childKey,
+            child: ColoredBox(color: TeiloColors.panel),
+          ),
+        );
+        expect(page.key, const ValueKey<String>('/reduced'));
+        final route = page.createRoute(navigatorContext) as PageRoute<void>;
+        expect(route.transitionDuration, Duration.zero);
+        expect(route.reverseTransitionDuration, Duration.zero);
+        expect(route.settings, same(page));
+
+        Navigator.of(navigatorContext).push(route);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byKey(childKey), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.byKey(childKey),
+            matching: find.byType(SlideTransition),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.ancestor(
+            of: find.byKey(childKey),
+            matching: find.byType(ScaleTransition),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.ancestor(
+            of: find.byKey(childKey),
+            matching: find.byType(ImageFiltered),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('Navigator.pages works with teiloPage under reduced motion', (
       tester,
     ) async {
-      late BuildContext navigatorContext;
-      const childKey = Key('reduced-motion-page');
+      const childKey = Key('pages-reduced-child');
 
       await pumpTeilo(
         tester,
-        Builder(
-          builder: (context) {
-            navigatorContext = context;
-            return const SizedBox.expand();
-          },
+        Navigator(
+          key: const Key('pages-reduced-navigator'),
+          pages: [
+            teiloPage<void>(
+              path: '/pages-reduced',
+              kind: TeiloTransitionKind.push,
+              child: const SizedBox.expand(
+                key: childKey,
+                child: Center(child: Text('Reduced page')),
+              ),
+            ),
+          ],
+          onDidRemovePage: (_) {},
         ),
         reducedMotion: true,
       );
-
-      final page = teiloPage<void>(
-        path: '/reduced',
-        kind: TeiloTransitionKind.push,
-        child: const SizedBox.expand(
-          key: childKey,
-          child: ColoredBox(color: TeiloColors.panel),
-        ),
-      );
-      expect(page.key, const ValueKey<String>('/reduced'));
-      final route = page.createRoute(navigatorContext) as PageRoute<void>;
-      expect(route.transitionDuration, Duration.zero);
-      expect(route.reverseTransitionDuration, Duration.zero);
-      expect(
-        route,
-        isA<Route<void>>().having(
-          (value) => value.settings,
-          'settings',
-          isA<NoTransitionPage<void>>(),
-        ),
-      );
-
-      Navigator.of(navigatorContext).push(route);
-      await tester.pump();
       await tester.pump();
 
       expect(find.byKey(childKey), findsOneWidget);
+      expect(find.text('Reduced page'), findsOneWidget);
+      final route =
+          ModalRoute.of(tester.element(find.byKey(childKey)))!
+              as PageRoute<void>;
+      expect(route.transitionDuration, Duration.zero);
+      expect(route.reverseTransitionDuration, Duration.zero);
+      expect(route.settings, isA<Page<void>>());
+      final navigator = find.byKey(const Key('pages-reduced-navigator'));
       expect(
-        find.ancestor(
-          of: find.byKey(childKey),
-          matching: find.byType(SlideTransition),
-        ),
+        find.descendant(of: navigator, matching: find.byType(SlideTransition)),
         findsNothing,
       );
       expect(
-        find.ancestor(
-          of: find.byKey(childKey),
-          matching: find.byType(ScaleTransition),
-        ),
+        find.descendant(of: navigator, matching: find.byType(ScaleTransition)),
         findsNothing,
       );
       expect(
-        find.ancestor(
-          of: find.byKey(childKey),
-          matching: find.byType(ImageFiltered),
-        ),
+        find.descendant(of: navigator, matching: find.byType(ImageFiltered)),
         findsNothing,
       );
+    });
+
+    testWidgets('same-path page rebuild shows the updated child', (
+      tester,
+    ) async {
+      late StateSetter setHostState;
+      var label = 'A';
+
+      await pumpTeilo(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHostState = setState;
+            return Navigator(
+              pages: [
+                teiloPage<void>(
+                  path: '/same-path',
+                  kind: TeiloTransitionKind.push,
+                  child: Center(child: Text(label)),
+                ),
+              ],
+              onDidRemovePage: (_) {},
+            );
+          },
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('A'), findsOneWidget);
+
+      setHostState(() {
+        label = 'B';
+      });
+      await tester.pump();
+
+      expect(find.text('B'), findsOneWidget);
+      expect(find.text('A'), findsNothing);
     });
   });
 
@@ -1245,6 +1323,45 @@ void main() {
       await gesture.up();
       await tester.pump();
       await tester.pump(TeiloMotion.press);
+      expect(_pressScale(tester, childKey), closeTo(1, 0.0001));
+    });
+
+    testWidgets('disabling while pressed restores the scale', (tester) async {
+      late StateSetter setHostState;
+      var enabled = true;
+      const childKey = Key('pressable-disable-child');
+
+      await pumpTeilo(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHostState = setState;
+            return Center(
+              child: Pressable(
+                enabled: enabled,
+                child: const SizedBox(key: childKey, width: 120, height: 48),
+              ),
+            );
+          },
+        ),
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(childKey)),
+      );
+      await tester.pump();
+      await tester.pump(TeiloMotion.press);
+      expect(_pressScale(tester, childKey), closeTo(0.96, 0.0001));
+
+      setHostState(() {
+        enabled = false;
+      });
+      await tester.pump();
+      await tester.pump(TeiloMotion.press);
+      expect(_pressScale(tester, childKey), closeTo(1, 0.0001));
+
+      await gesture.up();
+      await tester.pump();
       expect(_pressScale(tester, childKey), closeTo(1, 0.0001));
     });
 

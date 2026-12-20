@@ -55,7 +55,7 @@ class _PressableState extends State<Pressable>
   void didUpdateWidget(Pressable oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled && oldWidget.enabled) {
-      _setPressed(false);
+      _animatePressed(0);
     }
   }
 
@@ -69,7 +69,10 @@ class _PressableState extends State<Pressable>
     if (!widget.enabled) {
       return;
     }
-    final target = pressed ? 1.0 : 0.0;
+    _animatePressed(pressed ? 1.0 : 0.0);
+  }
+
+  void _animatePressed(double target) {
     if (_motion.press.inMicroseconds <= 0) {
       _controller.value = target;
       return;

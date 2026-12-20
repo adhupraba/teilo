@@ -1,7 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/tokens/motion.dart';
 import 'package:teilo/design/tokens/sizes.dart';
@@ -48,7 +47,8 @@ abstract final class TeiloPageMotion {
 /// previous page, so no manual forward/pop flag is required.
 ///
 /// When reduced motion is active in the surrounding [MediaQuery] or platform
-/// accessibility settings, the route is a [NoTransitionPage] (instant cut).
+/// accessibility settings, the created route keeps this page as its settings
+/// with zero transition durations and renders its child directly (instant cut).
 Page<T> teiloPage<T>({
   required Widget child,
   required String path,
@@ -83,27 +83,29 @@ class _TeiloPage<T> extends Page<T> {
         .platformDispatcher
         .accessibilityFeatures
         .disableAnimations;
-    if (mediaReduced || platformReduced) {
-      return NoTransitionPage<T>(
-        key: ValueKey<String>(path),
-        child: child,
-      ).createRoute(context);
-    }
-    return _TeiloPageRoute<T>(this, platform: defaultTargetPlatform);
+    final reduced = mediaReduced || platformReduced;
+    return _TeiloPageRoute<T>(
+      this,
+      platform: defaultTargetPlatform,
+      reducedMotion: reduced,
+    );
   }
 }
 
 class _TeiloPageRoute<T> extends PageRoute<T> {
-  new(this._page, {required this.platform}) : super(settings: _page);
+  new(_TeiloPage<T> page, {required this.platform, required this.reducedMotion})
+    : super(settings: page);
 
-  final _TeiloPage<T> _page;
+  _TeiloPage<T> get _page => settings as _TeiloPage<T>;
   final TargetPlatform platform;
+  final bool reducedMotion;
 
   bool get _isIos => platform == TargetPlatform.iOS;
 
   @override
-  Duration get transitionDuration =>
-      _isIos ? TeiloMotion.routeIos : TeiloMotion.routeAndroid;
+  Duration get transitionDuration => reducedMotion
+      ? Duration.zero
+      : (_isIos ? TeiloMotion.routeIos : TeiloMotion.routeAndroid);
 
   @override
   Duration get reverseTransitionDuration => transitionDuration;
@@ -146,6 +148,9 @@ class _TeiloPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (reducedMotion) {
+      return child;
+    }
     return _TeiloPageTransition(
       animation: animation,
       secondaryAnimation: secondaryAnimation,
