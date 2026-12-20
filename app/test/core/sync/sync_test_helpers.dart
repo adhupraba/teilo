@@ -376,3 +376,154 @@ class FakeGroupSnapshotRefresher implements GroupSnapshotRefresher {
     }
   }
 }
+
+api.PublicProfile testPublicProfile({
+  String id = 'u2',
+  String displayName = 'Ben',
+  int avatarColor = 1,
+  String locale = 'en',
+  int version = 2,
+}) {
+  return api.PublicProfile(
+    id: id,
+    displayName: displayName,
+    avatarColor: avatarColor,
+    locale: locale,
+    version: version,
+    createdAt: DateTime.utc(2026, 1, 2, 3, 4, 5),
+    updatedAt: DateTime.utc(2026, 1, 3, 3, 4, 5),
+  );
+}
+
+api.GroupWithMemberships testGroupWithMemberships({
+  api.Group? group,
+  List<api.GroupMember> memberships = const <api.GroupMember>[],
+}) {
+  final dto = group ?? testGroupDto();
+  return api.GroupWithMemberships(
+    id: dto.id,
+    name: dto.name,
+    currency: dto.currency,
+    icon: dto.icon,
+    color: dto.color,
+    simplifyDebts: dto.simplifyDebts,
+    createdBy: dto.createdBy,
+    version: dto.version,
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
+    memberships: memberships,
+  );
+}
+
+api.BootstrapResponse testBootstrapResponse({
+  int cursor = 10,
+  api.Profile? me,
+  List<api.GroupWithMemberships> groups = const <api.GroupWithMemberships>[],
+  List<api.PublicProfile> profiles = const <api.PublicProfile>[],
+  List<api.Expense> expenses = const <api.Expense>[],
+  List<api.Settlement> settlements = const <api.Settlement>[],
+  List<api.Comment> comments = const <api.Comment>[],
+  List<api.Activity> activity = const <api.Activity>[],
+}) {
+  return api.BootstrapResponse(
+    cursor: cursor,
+    me: me ?? testProfile(),
+    groups: groups,
+    profiles: profiles,
+    expenses: expenses,
+    settlements: settlements,
+    comments: comments,
+    activity: activity,
+  );
+}
+
+api.SnapshotResponse testSnapshotResponse({
+  int cursor = 10,
+  api.GroupWithMemberships? group,
+  List<api.PublicProfile> profiles = const <api.PublicProfile>[],
+  List<api.Expense> expenses = const <api.Expense>[],
+  List<api.Settlement> settlements = const <api.Settlement>[],
+  List<api.Comment> comments = const <api.Comment>[],
+  List<api.Activity> activity = const <api.Activity>[],
+}) {
+  return api.SnapshotResponse(
+    cursor: cursor,
+    group:
+        group ??
+        testGroupWithMemberships(
+          memberships: <api.GroupMember>[testMemberDto()],
+        ),
+    profiles: profiles,
+    expenses: expenses,
+    settlements: settlements,
+    comments: comments,
+    activity: activity,
+  );
+}
+
+api.Activity testActivityDto({
+  String id = 'a1',
+  String groupId = 'g1',
+  String type = 'expense_added',
+  String actorId = 'u1',
+  String? expenseId = 'e1',
+  Map<String, dynamic> payload = const <String, dynamic>{'seq': 1},
+}) {
+  return api.Activity(
+    id: id,
+    groupId: groupId,
+    type: type,
+    actorId: actorId,
+    expenseId: expenseId,
+    settlementId: null,
+    commentId: null,
+    payload: payload,
+    createdAt: DateTime.utc(2026, 1, 2, 3, 4, 5),
+  );
+}
+
+api.SyncChange testSyncChange({
+  required int seq,
+  required String type,
+  required String id,
+  String groupId = 'g1',
+  String op = 'upsert',
+  int version = 1,
+  Map<String, dynamic>? data,
+}) {
+  return api.SyncChange(
+    seq: seq,
+    type: type,
+    id: id,
+    groupId: groupId,
+    op: op,
+    version: version,
+    data: data,
+  );
+}
+
+Map<String, dynamic> testDeleteStub(int version) {
+  return <String, dynamic>{'deleted': true, 'version': version};
+}
+
+Future<void> seedActivity(
+  AppDatabase db, {
+  String id = 'a1',
+  String groupId = 'g1',
+  String type = 'expense_added',
+  String actorId = 'u1',
+  String? expenseId = 'e1',
+  String payload = '{"seq":1}',
+}) async {
+  await db.activitiesDao.upsertActivity(
+    ActivitiesCompanion.insert(
+      id: id,
+      groupId: groupId,
+      type: type,
+      actorId: actorId,
+      expenseId: Value(expenseId),
+      payload: payload,
+      createdAt: testNow,
+    ),
+  );
+}

@@ -79,8 +79,9 @@ void main() {
             accessToken: accessToken,
           ));
         }),
-        if (bootstrapRunner != null)
-          bootstrapRunnerProvider.overrideWithValue(bootstrapRunner),
+        bootstrapRunnerProvider.overrideWithValue(
+          bootstrapRunner ?? () async {},
+        ),
       ],
     );
     addTearDown(container.dispose);

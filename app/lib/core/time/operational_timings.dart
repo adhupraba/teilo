@@ -31,6 +31,9 @@ abstract final class OperationalTimings {
     Duration(seconds: 60),
   ];
 
+  /// Foreground fallback poll interval while the SSE stream is disconnected.
+  static const Duration syncFallbackInterval = Duration(seconds: 30);
+
   /// Short timeout for best-effort device unregister during sign-out.
   static const Duration deviceUnregisterTimeout = Duration(seconds: 5);
 

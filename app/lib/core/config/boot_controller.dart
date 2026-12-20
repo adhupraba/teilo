@@ -8,6 +8,7 @@ import 'package:teilo/core/config/cached_config.dart';
 import 'package:teilo/core/config/config_repository.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
+import 'package:teilo/core/sync/sync_controller.dart';
 
 /// Default hosted Teilo API base URL.
 const String defaultApiBaseUrl = String.fromEnvironment(
@@ -27,9 +28,10 @@ final apiBaseUrlProvider = Provider<String>((ref) => defaultApiBaseUrl);
 
 /// Provides the post-restore bootstrap runner.
 ///
-/// The default is a no-op until Task 12 wires
-/// `SyncController.ensureBootstrapped`.
-final bootstrapRunnerProvider = Provider<BootstrapRunner>((ref) => () async {});
+/// The default delegates to `SyncController.ensureBootstrapped`.
+final bootstrapRunnerProvider = Provider<BootstrapRunner>((ref) {
+  return () => ref.read(syncControllerProvider.notifier).ensureBootstrapped();
+});
 
 /// Boot state consumed by the router and boot screen.
 sealed class BootState {

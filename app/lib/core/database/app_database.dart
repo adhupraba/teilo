@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:teilo/core/api/models/sync.dart';
 import 'package:teilo/core/database/daos/activities_dao.dart';
 import 'package:teilo/core/database/daos/comments_dao.dart';
 import 'package:teilo/core/database/daos/config_dao.dart';
@@ -23,6 +24,7 @@ import 'package:teilo/core/database/tables/local_meta.dart';
 import 'package:teilo/core/database/tables/outbox.dart';
 import 'package:teilo/core/database/tables/profiles.dart';
 import 'package:teilo/core/database/tables/settlements.dart';
+import 'package:teilo/core/sync/sync_applier.dart';
 
 export 'package:teilo/core/database/schema.dart';
 
@@ -85,12 +87,41 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Runs [action] in one transaction against this database.
-  ///
-  /// Task 12 replaces this entry point with typed `SyncChange`, `Bootstrap`
-  /// and snapshot application once the API DTOs exist; the DAO primitives it
-  /// needs are already available.
   Future<T> writeSyncEntities<T>(Future<T> Function(AppDatabase db) action) {
     return transaction(() => action(this));
+  }
+
+  /// Atomically replaces all synced entity tables and the outbox with the
+  /// typed [response] from `/v1/sync/bootstrap`.
+  ///
+  /// Preserves device metadata and `cached_config`, then stores [userId],
+  /// the server cursor and `bootstrap_done=true`.
+  Future<void> writeBootstrapEntities(
+    BootstrapResponse response, {
+    required String userId,
+  }) {
+    return writeSyncEntities(
+      (db) => applyBootstrapRows(db, response, userId: userId),
+    );
+  }
+
+  /// Atomically merges the typed group [snapshot] without advancing the
+  /// global sync cursor.
+  ///
+  /// Returns whether any pending local entity was skipped.
+  Future<bool> writeSnapshotEntities(
+    SnapshotResponse snapshot, {
+    required String userId,
+  }) async {
+    var skippedPending = false;
+    await writeSyncEntities((db) async {
+      skippedPending = await applySnapshotEntities(
+        db,
+        snapshot,
+        userId: userId,
+      );
+    });
+    return skippedPending;
   }
 
   /// Deletes all user-scoped rows and outbox entries for sign-out or server

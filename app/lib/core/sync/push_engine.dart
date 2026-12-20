@@ -41,8 +41,17 @@ class PushEngine {
 
   Future<void>? _drainInFlight;
   bool _drainRequested = false;
+  api.ApiFailure? _lastTransientFailure;
 
   DateTime _now() => _clock.now().toUtc();
+
+  /// Returns and clears the latest transient push failure observed by a
+  /// drain, if any. Used by the sync controller to surface status.
+  api.ApiFailure? consumeLastTransientFailure() {
+    final failure = _lastTransientFailure;
+    _lastTransientFailure = null;
+    return failure;
+  }
 
   /// Clears stale `inFlight` flags after a restart while preserving attempt
   /// snapshots and pending fields.
@@ -66,14 +75,14 @@ class PushEngine {
   /// Concurrent calls share one active single-flight run; a call arriving
   /// while a run is active requests one follow-up pass before the shared
   /// future completes, preventing out-of-order or duplicate sends.
-  Future<void> drain() {
+  Future<void> drain({bool includeResync = true}) {
     final active = _drainInFlight;
     if (active != null) {
       _drainRequested = true;
       return active;
     }
     late final Future<void> future;
-    future = _drainLoop().whenComplete(() {
+    future = _drainLoop(includeResync).whenComplete(() {
       if (identical(_drainInFlight, future)) {
         _drainInFlight = null;
       }
@@ -82,15 +91,17 @@ class PushEngine {
     return future;
   }
 
-  Future<void> _drainLoop() async {
+  Future<void> _drainLoop(bool includeResync) async {
     do {
       _drainRequested = false;
-      await _drainOnce();
+      await _drainOnce(includeResync: includeResync);
     } while (_drainRequested);
   }
 
-  Future<void> _drainOnce() async {
-    await drainResyncGroups();
+  Future<void> _drainOnce({required bool includeResync}) async {
+    if (includeResync) {
+      await drainResyncGroups();
+    }
     while (true) {
       final now = _now();
       final nextDue = await _db.outboxDao.nextDue(now);
@@ -167,6 +178,7 @@ class PushEngine {
     switch (decision.disposition) {
       case PushFailureDisposition.retry:
       case PushFailureDisposition.rateLimited:
+        _lastTransientFailure = failure;
         await _db.outboxDao.recordAttemptFailure(
           row.scopeKey,
           attempts: decision.attempts,
@@ -224,7 +236,9 @@ class PushEngine {
         }
         try {
           await _refresher.refresh(groupId);
-          await removeResyncGroupId(_db, groupId);
+          if (!await hasPendingOutboxForGroup(_db, groupId)) {
+            await removeResyncGroupId(_db, groupId);
+          }
         } on Object {
           await addResyncGroupId(_db, groupId);
         }

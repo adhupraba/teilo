@@ -49,9 +49,17 @@ Future<void> removeResyncGroupId(AppDatabase db, String groupId) async {
   await db.localMetaDao.set(LocalMetaKeys.resyncGroupIds, jsonEncode(ids));
 }
 
+/// Whether any pending outbox row belongs to [groupId].
+Future<bool> hasPendingOutboxForGroup(AppDatabase db, String groupId) async {
+  final query = db.select(db.outbox)
+    ..where((row) => row.groupId.equals(groupId));
+  return (await query.get()).isNotEmpty;
+}
+
 /// Refreshes every queued group id, removing each id that succeeds.
 ///
-/// Failed ids stay queued for the next sync run.
+/// Failed ids and ids with pending outbox rows stay queued for the next sync
+/// run.
 Future<void> drainResyncGroupIds({
   required AppDatabase db,
   required GroupSnapshotRefresher refresher,
@@ -60,7 +68,9 @@ Future<void> drainResyncGroupIds({
   for (final groupId in ids) {
     try {
       await refresher.refresh(groupId);
-      await removeResyncGroupId(db, groupId);
+      if (!await hasPendingOutboxForGroup(db, groupId)) {
+        await removeResyncGroupId(db, groupId);
+      }
     } on Object {
       continue;
     }
