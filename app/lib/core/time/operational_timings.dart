@@ -22,6 +22,15 @@ abstract final class OperationalTimings {
     Duration(seconds: 30),
   ];
 
+  /// Outbox retry backoff schedule for transient mutation failures.
+  static const List<Duration> outboxRetryBackoff = <Duration>[
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
+
   /// Short timeout for best-effort device unregister during sign-out.
   static const Duration deviceUnregisterTimeout = Duration(seconds: 5);
 
