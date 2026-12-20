@@ -8,8 +8,27 @@ CI = ROOT / ".github" / "workflows" / "ci.yml"
 DEPENDABOT = ROOT / ".github" / "dependabot.yml"
 RULESET = ROOT / ".github" / "rulesets" / "main.json"
 STRATEGY = ROOT / "docs" / "testing" / "strategy.md"
+ARCHITECTURE = ROOT / "docs" / "architecture.md"
+PROGRESS = ROOT / "docs" / "progress.md"
+MAKEFILE = ROOT / "Makefile"
 
 EXPECTED_GATES = {"gate/api", "gate/repo", "gate/server", "gate/app"}
+EXPECTED_WORKFLOW_JOBS = EXPECTED_GATES | {"gate/app-ios"}
+
+
+def recipe_lines(text, target):
+    """Return the tab-indented recipe lines for a Makefile target."""
+    lines = text.splitlines()
+    prefix = f"{target}:"
+    for index, line in enumerate(lines):
+        if line.startswith(prefix):
+            body = []
+            for recipe_line in lines[index + 1:]:
+                if not recipe_line.startswith("\t"):
+                    break
+                body.append(recipe_line.strip())
+            return body
+    return None
 
 
 def parse_jobs(text):
@@ -96,7 +115,7 @@ class GithubConfigTest(unittest.TestCase):
         cls.jobs = parse_jobs(cls.ci_text)
 
     def test_workflow_defines_required_job_names(self):
-        self.assertEqual(set(self.jobs), EXPECTED_GATES)
+        self.assertEqual(set(self.jobs), EXPECTED_WORKFLOW_JOBS)
         for gate, block in self.jobs.items():
             self.assertIn("runs-on:", block, gate)
             self.assertRegex(
@@ -252,8 +271,9 @@ class GithubConfigTest(unittest.TestCase):
         self.assertNotIn('echo "server not yet added"', block)
         self.assertNotIn("not yet added", block)
 
-    def test_gate_app_job_uses_fvmrc_and_skip_path(self):
+    def test_gate_app_job_uses_fvmrc_and_runs_real_gates(self):
         block = self.jobs["gate/app"]
+        self.assertIn("runs-on: ubuntu-latest", block)
         self.assertIn("jq -r .flutter .fvmrc", block)
         self.assertRegex(
             block, r"uses:\s*subosito/flutter-action@[0-9a-f]{40}"
@@ -262,9 +282,172 @@ class GithubConfigTest(unittest.TestCase):
             "flutter-version: ${{ steps.flutter-version.outputs.version }}",
             block,
         )
-        self.assertIn("app/pubspec.yaml", block)
-        self.assertIn("make app-analyze app-test", block)
-        self.assertIn('echo "app not yet added"', block)
+        self.assertIn("make app-get", block)
+        self.assertIn(
+            "make app-format app-analyze app-generate app-drift-check "
+            "app-test app-goldens app-licence-check app-build-android",
+            block,
+        )
+        for forbidden in (
+            "if [ -f app/pubspec.yaml ]",
+            "app/pubspec.yaml",
+            "app not yet added",
+            "not yet added",
+            "@latest",
+            "@main",
+        ):
+            self.assertNotIn(forbidden, block)
+
+    def test_gate_app_ios_job_builds_ios_on_macos(self):
+        block = self.jobs["gate/app-ios"]
+        self.assertIn("runs-on: macos-latest", block)
+        self.assertIn("jq -r .flutter .fvmrc", block)
+        self.assertRegex(
+            block, r"uses:\s*subosito/flutter-action@[0-9a-f]{40}"
+        )
+        self.assertIn(
+            "flutter-version: ${{ steps.flutter-version.outputs.version }}",
+            block,
+        )
+        self.assertIn("make app-build-ios", block)
+        for forbidden in ("not yet added", "@latest", "@main"):
+            self.assertNotIn(forbidden, block)
+
+    def test_workflow_has_no_app_skip_paths_or_unpinned_actions(self):
+        self.assertNotIn("app not yet added", self.ci_text)
+        self.assertNotIn("not yet added", self.ci_text)
+        self.assertNotIn("if [ -f app/pubspec.yaml ]", self.ci_text)
+        self.assertNotRegex(self.ci_text, r"@(?:latest|main)\b")
+
+    def test_makefile_app_targets_run_real_commands(self):
+        text = MAKEFILE.read_text(encoding="utf-8")
+        targets = [
+            "app-get",
+            "app-format",
+            "app-analyze",
+            "app-generate",
+            "app-test",
+            "app-goldens",
+            "app-build-android",
+            "app-build-ios",
+            "app-drift-check",
+            "app-licence-check",
+        ]
+        phony_tokens = []
+        lines = text.splitlines()
+        for index, line in enumerate(lines):
+            if not line.startswith(".PHONY:"):
+                continue
+            phony_tokens.extend(
+                line[len(".PHONY:"):].replace("\\", " ").split()
+            )
+            for continuation in lines[index + 1:]:
+                if not continuation.startswith("\t"):
+                    break
+                phony_tokens.extend(
+                    continuation.replace("\\", " ").split()
+                )
+        help_recipe = "\n".join(recipe_lines(text, "help") or [])
+        for target in targets:
+            self.assertIn(target, phony_tokens, f"missing .PHONY {target}")
+            self.assertIsNotNone(recipe_lines(text, target), f"missing {target}")
+            self.assertIn(f"make {target}", help_recipe, f"help must list {target}")
+
+        expectations = {
+            "app-get": ["pub get"],
+            "app-format": ["dart format --set-exit-if-changed ."],
+            "app-analyze": ["analyze --fatal-infos"],
+            "app-generate": [
+                "build_runner build --delete-conflicting-outputs",
+                "gen-l10n",
+            ],
+            "app-test": ["test --coverage", "tools/check_app_coverage.py"],
+            "app-goldens": [
+                "components_golden_test.dart",
+                "motion_test.dart",
+            ],
+            "app-build-android": [
+                "build apk --debug",
+                "build apk --release",
+            ],
+            "app-build-ios": ["build ios --no-codesign"],
+            "app-drift-check": ["git diff --exit-code"],
+            "app-licence-check": ["tools/check_app_licences.py", "--check"],
+        }
+        for target, needles in expectations.items():
+            recipe = "\n".join(recipe_lines(text, target))
+            for needle in needles:
+                self.assertIn(
+                    needle,
+                    recipe,
+                    f"{target} recipe must include {needle}",
+                )
+        self.assertRegex(text, r"(?m)^app-drift-check:\s*app-generate\s*$")
+        goldens = "\n".join(recipe_lines(text, "app-goldens"))
+        self.assertNotIn("--update-goldens", goldens)
+        self.assertIn("$(FLUTTER) test", goldens)
+        check_header = recipe_lines(text, "check")
+        self.assertIsNotNone(check_header)
+        check_line = re.search(r"(?m)^check:(.*)$", text).group(1)
+        for target in (
+            "tool-test",
+            "api-lint",
+            "sync-fixtures-check",
+            "docs-check",
+            "pii-check",
+        ):
+            if check_line.strip():
+                self.assertIn(target, check_line)
+            else:
+                self.assertIn(target, "\n".join(check_header))
+        self.assertNotIn("app-test", check_line)
+
+    def test_strategy_documents_app_gate_commands_and_licence_tooling(self):
+        text = STRATEGY.read_text(encoding="utf-8")
+        for needle in (
+            "app-get",
+            "app-format",
+            "app-analyze",
+            "app-generate",
+            "app-drift-check",
+            "app-test",
+            "app-goldens",
+            "app-licence-check",
+            "app-build-android",
+            "app-build-ios",
+            "check_app_coverage.py",
+            "check_app_licences.py",
+            "app-licence-allowlist.txt",
+            "app-licence-spdx.json",
+            "app-licence-exclusions.json",
+            "app-coverage-zero-code.json",
+            "MPL-2.0",
+            "third_party_notices.json",
+            "macOS",
+            "100 %",
+            "85 %",
+            "OFL-1.1",
+            "gate/app-ios",
+        ):
+            self.assertIn(needle, text, f"testing strategy must mention {needle}")
+        self.assertNotIn("keeps its skip path", text)
+
+    def test_architecture_and_progress_document_app_foundation(self):
+        architecture = ARCHITECTURE.read_text(encoding="utf-8")
+        for needle in (
+            "check_app_coverage.py",
+            "check_app_licences.py",
+            "app-coverage-zero-code.json",
+            "app-licence-exclusions.json",
+            "MPL-2.0",
+            "third_party_notices.json",
+            "gate/app",
+            "app-drift-check",
+        ):
+            self.assertIn(needle, architecture, f"architecture must mention {needle}")
+        progress = PROGRESS.read_text(encoding="utf-8")
+        self.assertIn("Phase 3", progress)
+        self.assertIn("app foundation", progress.lower())
 
     def test_dependabot_updates_required_ecosystems_weekly(self):
         updates = parse_dependabot_updates(

@@ -1,9 +1,9 @@
 # Architecture
 
 Architecture overview seeded from the approved [design spec](superpowers/specs/2026-12-19-teilo-design.md)
-(§6, §7) and implemented by the Phase 2 server core. The full DDL lives in
-`server/migrations/` and the OpenAPI contract in `api/openapi.yaml`; both are authoritative and
-drift-checked (`make server-drift`).
+(§6, §7) and implemented by the Phase 2 server core and the Phase 3 Flutter app foundation. The
+full server DDL lives in `server/migrations/` and the OpenAPI contract in `api/openapi.yaml`; both
+are authoritative and drift-checked (`make server-drift`).
 
 ## Repository layout
 
@@ -14,12 +14,12 @@ teilo/
 ├── api/
 │   ├── openapi.yaml    contract (OpenAPI 3.1)
 │   └── fixtures/       currencies.json, ledger split vectors (shared by Dart and Go tests)
-├── app/                Flutter app (lib/ design/ core/ features/; test/; integration_test/; android/; ios/; assets/)
+├── app/                Flutter app (lib/ design/ core/ features/; test/; integration_test/; android/; ios/; assets/ incl. third_party_notices.json)
 ├── server/             Go module (cmd/teilo/, internal/…, migrations/, sql/ (sqlc), sqlc.yaml, Dockerfile)
 ├── deploy/             docker-compose.yml (api + postgres:19 + migrate), .env.example
 ├── docs/               knowledge base (see docs/README.md)
-├── tools/              scripts: currency fixture generator, licence/coverage/print checks, commit lint, docs/PII checks
-├── Makefile            dev tasks: server-generate/drift/lint/test/cover/security/licences/build, app-*, e2e
+├── tools/              scripts: currency fixture generator, licence/coverage/print checks for server and app, commit lint, docs/PII checks
+├── Makefile            dev tasks: server-generate/drift/lint/test/cover/security/licences/build, app-get/format/analyze/generate/test/goldens/drift-check/licence-check/build-android/build-ios, e2e
 └── .editorconfig  .gitattributes  .gitignore
 ```
 
@@ -44,11 +44,21 @@ Go module path is `github.com/adhupraba/teilo/server` (tracked in the
   plus `outbox`, `local_meta` and `cached_config`.
 - **Sync client:** `SyncController` pushes then pulls in a single flight, exposes
   `idle | syncing | offline | retrying(reason)` and pending count, applies pull batches in one
-  Drift transaction. Triggers: local mutation, connectivity regained, app resume, FCM data
-  message, SSE cursor event, 30 s foreground fallback only while SSE is disconnected, manual.
+  Drift transaction. Outbox pushing is strictly head-of-line in global `localSeq` order: a
+  transient or rate-limited head blocks later rows until it succeeds or is rejected; applying a
+  success response and advancing/deleting its outbox row happens in one Drift transaction so a
+  concurrent coalesced edit is never overwritten. Terminal snapshot failures
+  (`not_member`/`not_found`/`forbidden`) clear `resync_group_ids` and reconcile local group state
+  (remove absent/rejected local creates or mark the caller left) instead of retrying forever.
+  Triggers: local mutation, connectivity regained, app resume, FCM data message, SSE cursor
+  event, 30 s foreground fallback only while SSE is disconnected, manual.
 - **Identity:** `AuthGateway` with `SupabaseAuthGateway` (supabase_flutter 2.18.5,
   `flutter_secure_storage` adapter) and `FakeAuthGateway` for tests. Boot: server URL →
   `GET /v1/config` → initialise Supabase (`auth.url` + `auth.publishable_key`) → restore session.
+  Server and auth URLs require `https`, except loopback `http` development hosts (`localhost`,
+  `127.0.0.1`, `::1`). The Android main manifest declares the `INTERNET` permission for release
+  builds; debug builds only allow cleartext HTTP to loopback hosts via a debug-only network
+  security config.
 - **API client:** Dio 5.11.1 with interceptors (bearer token, `Idempotency-Key` per mutation,
   redacted debug logging); typed DTOs (freezed + json_serializable); sealed `ApiFailure`.
 - **Money and ledger:** `Money` (int minor units + `Currency` from pinned fixture), ledger
@@ -56,6 +66,31 @@ Go module path is `github.com/adhupraba/teilo/server` (tracked in the
   The split allocator also exists in Go and both consume the same fixture vectors.
 - **Localisation, accessibility, motion, charts:** ARB/gen_l10n; WCAG AA, 200 % text scale,
   48 dp targets, reduced motion; `CustomPainter` charts from design tokens.
+- **Quality gates and build checks:** a token-literal test rejects colour/duration/curve/geometry
+  literals outside `lib/design/tokens/` and `lib/design/motion/`; generated Drift/freezed/riverpod,
+  JSON and localization files are committed and checked by `make app-drift-check` (`dart run
+  build_runner build --delete-conflicting-outputs`, `flutter gen-l10n`, `git diff --exit-code`).
+  `tools/check_app_coverage.py` enforces 100 % line coverage on non-generated files under
+  `lib/core/money/` and `lib/core/ledger/` plus `lib/core/sync/sync_policy.dart`, and ≥ 85 %
+  overall `lib/` line coverage over the disk-walk universe of non-generated `lib/**/*.dart`
+  sources represented in LCOV (missing executable source fails; reviewed zero-executable barrels,
+  interfaces and constant tables are listed in `tools/app-coverage-zero-code.json`; generated
+  `*.g.dart`, `*.freezed.dart`, `lib/l10n/generated/**` excluded). Golden tests render real
+  bundled fonts at normal, reduced-motion, 200 % text-scale and phase variants for both platforms.
+  `tools/check_app_licences.py` reads each resolved runtime package's `LICENSE`/`LICENSE.*` via
+  `pubspec.lock` + the resolved package graph (dev-only packages excluded), checks bundled font
+  OFL files and the Lucide ISC licence, enforces `tools/app-licence-allowlist.txt` (MIT,
+  Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, OFL-1.1), uses `tools/app-licence-spdx.json` for
+  Flutter SDK packages whose metadata is not package-local, and verifies the deterministic
+  bundled `app/assets/third_party_notices.json` consumed by About. It never skips packages from
+  pubspec `platforms:` metadata: the only approved platform-only exclusions are explicit reviewed
+  Linux-only `nm` and `dbus` entries (MPL-2.0, not linked into Android/iOS) in
+  `tools/app-licence-exclusions.json`, reported in output, excluded from mobile notices, with
+  dependencies still checked; any unlisted non-allowlisted package fails. `make app-format
+  app-analyze app-generate app-drift-check app-test app-goldens app-licence-check
+  app-build-android` run in Linux CI `gate/app`; `make app-build-ios`
+  (`flutter build ios --no-codesign`) runs in the macOS `gate/app-ios` CI job; `make app-get`
+  installs dependencies.
 
 ## Go server (`server/`) — modular monolith
 

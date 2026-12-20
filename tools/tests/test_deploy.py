@@ -323,9 +323,6 @@ class DeployTest(unittest.TestCase):
     def test_placeholder_targets_fail_clearly(self):
         for target in (
             "server-dev",
-            "app-run",
-            "app-test",
-            "app-analyze",
             "e2e",
         ):
             recipe = "\n".join(recipe_lines(MAKEFILE.read_text(encoding="utf-8"), target))

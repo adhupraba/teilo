@@ -17,6 +17,7 @@ EMAIL_RE = re.compile(
     r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
 )
 ALLOWLIST_DOMAINS = ("example.com", "example.org", "example.net")
+ASSET_SCALE_RE = re.compile(r"@[1-4]x\.(?:png|jpe?g|webp|gif)$", re.IGNORECASE)
 
 
 def is_skipped(display_path):
@@ -58,6 +59,8 @@ def scan_file(display_path, fs_path):
         for _ in HOME_PATH_RE.finditer(line):
             issues.append(f"{display_path}:{line_no}: home path")
         for match in EMAIL_RE.finditer(line):
+            if ASSET_SCALE_RE.search(match.group(0)):
+                continue
             if not is_allowed_email(match.group(0), display_path):
                 issues.append(f"{display_path}:{line_no}: email address")
     return issues

@@ -7,11 +7,12 @@ available.
 
 ## Status
 
-**Phase 2 — server core complete.** Phases 0 and 1 are complete, and the Go/PostgreSQL server
-core is implemented on `phase-2-server-core` (migrations and sqlc, auth, profiles/devices,
-groups/invites/members, expenses/settlements/comments/activity, sync/SSE, notification outbox and
-FCM, rate limits, metrics, container/compose, tests and CI gates). The Flutter app is added in
-Phase 3; see [`docs/roadmap.md`](docs/roadmap.md) and [`docs/progress.md`](docs/progress.md).
+**Phase 3 — app foundation complete.** Phases 0 and 1 are complete; the Go/PostgreSQL server core
+is implemented on `phase-2-server-core`, and the Flutter app foundation is implemented on
+`phase-3-app-foundation` (Kern Glass design tokens, components and goldens, Drift database and
+migrations, money/ledger domain, API client, auth/boot, sync/outbox engine, router shell, test
+harnesses, and app CI gates). Phase 4 builds the app feature screens; see
+[`docs/roadmap.md`](docs/roadmap.md) and [`docs/progress.md`](docs/progress.md).
 
 ## Features
 

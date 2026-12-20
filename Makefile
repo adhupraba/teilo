@@ -7,8 +7,9 @@ TEILO_TEST_POSTGRES_IMAGE ?= postgres:19
 
 .PHONY: help check api-lint api-generate tool-test docs-check pii-check sync-fixtures \
 	sync-fixtures-check server-dev server-generate server-test server-lint server-cover \
-	server-security server-licences server-build server-drift app-run app-test \
-	app-analyze e2e
+	server-security server-licences server-build server-drift app-run app-get \
+	app-format app-analyze app-generate app-test app-goldens app-build-android \
+	app-build-ios app-drift-check app-licence-check e2e
 
 help:
 	@echo "Teilo development tasks:"
@@ -29,9 +30,17 @@ help:
 	@echo "  make server-security    Run govulncheck and gosec"
 	@echo "  make server-licences    Check dependency licences against the allowlist"
 	@echo "  make server-build       Build all Go server packages"
-	@echo "  make app-run            Run the Flutter app (available in Phase 3)"
-	@echo "  make app-test           Run Flutter app tests (available in Phase 3)"
-	@echo "  make app-analyze        Analyze Flutter app code (available in Phase 3)"
+	@echo "  make app-run            Run the Flutter app"
+	@echo "  make app-get            Fetch Flutter app dependencies"
+	@echo "  make app-format         Check Flutter app formatting"
+	@echo "  make app-analyze        Analyze Flutter app code"
+	@echo "  make app-generate       Regenerate build_runner output and localizations"
+	@echo "  make app-test           Run Flutter app tests with coverage gates"
+	@echo "  make app-goldens        Verify committed Flutter golden tests"
+	@echo "  make app-build-android  Build Android debug and release APKs"
+	@echo "  make app-build-ios      Build iOS without codesigning (macOS only)"
+	@echo "  make app-drift-check    Regenerate app code and fail on drift"
+	@echo "  make app-licence-check  Check app licences and notices are current"
 	@echo "  make e2e                Run end-to-end tests (available in Phase 5)"
 
 tool-test:
@@ -94,13 +103,40 @@ server-build:
 	cd server && $(GO) build ./...
 
 app-run:
-	@echo "error: app-run is not available yet; app/ implementation arrives in Phase 3" >&2; exit 1
+	cd app && $(FLUTTER) run
 
-app-test:
-	@echo "error: app-test is not available yet; app/ implementation arrives in Phase 3" >&2; exit 1
+app-get:
+	cd app && $(FLUTTER) pub get
+
+app-format:
+	cd app && dart format --set-exit-if-changed .
 
 app-analyze:
-	@echo "error: app-analyze is not available yet; app/ implementation arrives in Phase 3" >&2; exit 1
+	cd app && $(FLUTTER) analyze --fatal-infos
+
+app-generate:
+	cd app && dart run build_runner build --delete-conflicting-outputs
+	cd app && $(FLUTTER) gen-l10n
+
+app-test:
+	cd app && $(FLUTTER) test --coverage
+	$(PYTHON) tools/check_app_coverage.py --app-root app --lcov app/coverage/lcov.info
+
+app-goldens:
+	cd app && $(FLUTTER) test test/design/components/components_golden_test.dart test/design/motion_test.dart
+
+app-build-android:
+	cd app && $(FLUTTER) build apk --debug
+	cd app && $(FLUTTER) build apk --release
+
+app-build-ios:
+	cd app && $(FLUTTER) build ios --no-codesign
+
+app-drift-check: app-generate
+	git diff --exit-code -- app/lib app/drift_schemas app/test/core/database/generated_migrations
+
+app-licence-check:
+	$(PYTHON) tools/check_app_licences.py --check --app-root app
 
 e2e:
 	@echo "error: e2e is not available yet; end-to-end tests arrive in Phase 5" >&2; exit 1

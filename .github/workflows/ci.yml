@@ -113,7 +113,7 @@ jobs:
   app:
     name: gate/app
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Read Flutter version from .fvmrc
@@ -123,10 +123,23 @@ jobs:
         with:
           flutter-version: ${{ steps.flutter-version.outputs.version }}
           cache: true
-      - name: Analyze and test Flutter app
-        run: |
-          if [ -f app/pubspec.yaml ]; then
-            make app-analyze app-test
-          else
-            echo "app not yet added"
-          fi
+      - name: Fetch Flutter app dependencies
+        run: make app-get
+      - name: Run Flutter app gates
+        run: make app-format app-analyze app-generate app-drift-check app-test app-goldens app-licence-check app-build-android
+
+  app-ios:
+    name: gate/app-ios
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read Flutter version from .fvmrc
+        id: flutter-version
+        run: echo "version=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ steps.flutter-version.outputs.version }}
+          cache: true
+      - name: Build iOS without codesigning
+        run: make app-build-ios

@@ -1,0 +1,10 @@
+{
+  "nm": {
+    "licence": "MPL-2.0",
+    "reason": "Linux-only NetworkManager implementation pulled by connectivity_plus 7.3.2; never linked into Android/iOS binaries"
+  },
+  "dbus": {
+    "licence": "MPL-2.0",
+    "reason": "Linux-only D-Bus dependency of nm (via connectivity_plus 7.3.2); never linked into Android/iOS binaries"
+  }
+}

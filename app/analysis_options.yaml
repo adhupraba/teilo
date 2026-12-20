@@ -1,0 +1,18 @@
+include: package:very_good_analysis/analysis_options.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - lib/l10n/generated/**
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - test/core/database/generated_migrations/**
+
+plugins:
+  riverpod_lint: 3.2.0
+
+linter:
+  rules:
+    public_member_api_docs: true

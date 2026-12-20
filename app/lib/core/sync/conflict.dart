@@ -1,0 +1,363 @@
+/// Typed notice events and conflict-resolution vocabulary.
+///
+/// Core sync code never produces user-facing English copy; it emits these
+/// typed values and the UI formats them through ARB.
+library;
+
+import 'package:flutter/foundation.dart' show immutable;
+
+/// Typed notice event rendered by the UI.
+///
+/// Events carry only identifiers and machine metadata. Actor display names are
+/// resolved locally by the UI from the profiles table when needed.
+sealed class NoticeEvent {
+  /// Base constructor for typed notice events.
+  const new();
+
+  /// A local edit was rejected by a server version conflict (409).
+  const factory conflict({
+    required String entityType,
+    String? actorUserId,
+    int? currentVersion,
+    bool? currentDeleted,
+    String? groupId,
+    String? entityId,
+  }) = ConflictNotice;
+
+  /// A local edit failed server validation (400/413/422).
+  const factory validationRejected({
+    required String entityType,
+    String? groupId,
+    String? entityId,
+  }) = ValidationRejectedNotice;
+
+  /// The caller lacks permission for a local edit (403).
+  const factory forbidden({
+    required String entityType,
+    String? groupId,
+    String? entityId,
+  }) = ForbiddenNotice;
+
+  /// A local create collided with an existing server entity (409).
+  const factory alreadyExists({
+    required String entityType,
+    String? groupId,
+    String? entityId,
+  }) = AlreadyExistsNotice;
+
+  /// A non-membership not-found rejection (404 not_found).
+  const factory notFound({
+    required String entityType,
+    String? groupId,
+    String? entityId,
+    String? code,
+  }) = NotFoundNotice;
+
+  /// The caller is no longer an active member of [groupId].
+  const factory leftGroup({
+    required String groupId,
+    String? entityType,
+    String? entityId,
+  }) = LeftGroupNotice;
+
+  /// Local state was replaced from the server after a cursor reset.
+  const factory refreshFromServer() = RefreshFromServerNotice;
+}
+
+/// Version-conflict notice carrying actor and version metadata only.
+@immutable
+final class ConflictNotice extends NoticeEvent {
+  /// Creates a conflict notice.
+  const new({
+    required this.entityType,
+    this.actorUserId,
+    this.currentVersion,
+    this.currentDeleted,
+    this.groupId,
+    this.entityId,
+  });
+
+  /// Entity type affected by the rejected edit.
+  final String entityType;
+
+  /// Pseudonymous actor id from the conflict problem, when provided.
+  final String? actorUserId;
+
+  /// Current server version from the conflict, when provided.
+  final int? currentVersion;
+
+  /// Whether the entity is currently soft deleted, when provided.
+  final bool? currentDeleted;
+
+  /// Owning group id, when the entity is group scoped.
+  final String? groupId;
+
+  /// Affected entity id.
+  final String? entityId;
+
+  @override
+  bool operator ==(Object other) {
+    return other is ConflictNotice &&
+        other.entityType == entityType &&
+        other.actorUserId == actorUserId &&
+        other.currentVersion == currentVersion &&
+        other.currentDeleted == currentDeleted &&
+        other.groupId == groupId &&
+        other.entityId == entityId;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    entityType,
+    actorUserId,
+    currentVersion,
+    currentDeleted,
+    groupId,
+    entityId,
+  );
+}
+
+/// Server validation rejection notice.
+@immutable
+final class ValidationRejectedNotice extends NoticeEvent {
+  /// Creates a validation-rejected notice.
+  const new({required this.entityType, this.groupId, this.entityId});
+
+  /// Entity type affected by the rejected edit.
+  final String entityType;
+
+  /// Owning group id, when the entity is group scoped.
+  final String? groupId;
+
+  /// Affected entity id.
+  final String? entityId;
+
+  @override
+  bool operator ==(Object other) {
+    return other is ValidationRejectedNotice &&
+        other.entityType == entityType &&
+        other.groupId == groupId &&
+        other.entityId == entityId;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, entityType, groupId, entityId);
+}
+
+/// Permission-denied notice.
+@immutable
+final class ForbiddenNotice extends NoticeEvent {
+  /// Creates a forbidden notice.
+  const new({required this.entityType, this.groupId, this.entityId});
+
+  /// Entity type of the rejected edit.
+  final String entityType;
+
+  /// Owning group id, when the entity is group scoped.
+  final String? groupId;
+
+  /// Affected entity id.
+  final String? entityId;
+
+  @override
+  bool operator ==(Object other) {
+    return other is ForbiddenNotice &&
+        other.entityType == entityType &&
+        other.groupId == groupId &&
+        other.entityId == entityId;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, entityType, groupId, entityId);
+}
+
+/// Already-exists notice.
+@immutable
+final class AlreadyExistsNotice extends NoticeEvent {
+  /// Creates an already-exists notice.
+  const new({required this.entityType, this.groupId, this.entityId});
+
+  /// Entity type of the rejected create.
+  final String entityType;
+
+  /// Owning group id, when the entity is group scoped.
+  final String? groupId;
+
+  /// Affected entity id.
+  final String? entityId;
+
+  @override
+  bool operator ==(Object other) {
+    return other is AlreadyExistsNotice &&
+        other.entityType == entityType &&
+        other.groupId == groupId &&
+        other.entityId == entityId;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, entityType, groupId, entityId);
+}
+
+/// Non-membership not-found rejection notice.
+@immutable
+final class NotFoundNotice extends NoticeEvent {
+  /// Creates a non-membership not-found notice.
+  const new({required this.entityType, this.groupId, this.entityId, this.code});
+
+  /// Entity type of the rejected edit.
+  final String entityType;
+
+  /// Owning group id, when the entity is group scoped.
+  final String? groupId;
+
+  /// Affected entity id.
+  final String? entityId;
+
+  /// Stable server problem code, when provided.
+  final String? code;
+
+  @override
+  bool operator ==(Object other) {
+    return other is NotFoundNotice &&
+        other.entityType == entityType &&
+        other.groupId == groupId &&
+        other.entityId == entityId &&
+        other.code == code;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(runtimeType, entityType, groupId, entityId, code);
+}
+
+/// Membership rejection notice for a group the caller has left.
+@immutable
+final class LeftGroupNotice extends NoticeEvent {
+  /// Creates a left-group notice.
+  const new({required this.groupId, this.entityType, this.entityId});
+
+  /// Group the caller is no longer an active member of.
+  final String groupId;
+
+  /// Entity type of the rejected edit, when one caused the notice.
+  final String? entityType;
+
+  /// Entity id of the rejected edit, when one caused the notice.
+  final String? entityId;
+
+  @override
+  bool operator ==(Object other) {
+    return other is LeftGroupNotice &&
+        other.groupId == groupId &&
+        other.entityType == entityType &&
+        other.entityId == entityId;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, groupId, entityType, entityId);
+}
+
+/// State was refreshed from the server after a cursor reset.
+@immutable
+final class RefreshFromServerNotice extends NoticeEvent {
+  /// Creates a refresh-from-server notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is RefreshFromServerNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// Queued typed notices with at most one visible [current] event.
+class NoticeState {
+  /// Creates a notice state.
+  const new({this.current, this.queue = const <NoticeEvent>[]});
+
+  /// Currently displayed notice, if any.
+  final NoticeEvent? current;
+
+  /// Notices waiting behind [current], oldest first.
+  final List<NoticeEvent> queue;
+
+  /// Whether there is no current or queued notice.
+  bool get isEmpty => current == null && queue.isEmpty;
+
+  /// Adds [event] as current when empty, otherwise appends it to the queue.
+  NoticeState enqueue(NoticeEvent event) {
+    final active = current;
+    if (active == null) {
+      return NoticeState(current: event, queue: queue);
+    }
+    return NoticeState(current: active, queue: <NoticeEvent>[...queue, event]);
+  }
+
+  /// Dismisses [current] and promotes the next queued notice, if any.
+  NoticeState dismiss() {
+    if (queue.isEmpty) {
+      return const NoticeState();
+    }
+    return NoticeState(current: queue.first, queue: queue.sublist(1));
+  }
+}
+
+/// High-level kind of a rejected outbox mutation.
+enum RejectionKind {
+  /// Version conflict (409 conflict_version).
+  conflict,
+
+  /// Semantic validation rejection (400/413/422).
+  validationRejected,
+
+  /// Permission denied (403).
+  forbidden,
+
+  /// Create collision (409 already_exists).
+  alreadyExists,
+
+  /// Non-membership not-found rejection (404 not_found).
+  notFound,
+
+  /// Membership no longer valid (404 not_member).
+  membership,
+}
+
+/// How the engine must restore server state after dropping rejected rows.
+enum RestoreTarget {
+  /// No server-state restore is required.
+  none,
+
+  /// Refresh the affected group snapshot.
+  groupSnapshot,
+
+  /// Refresh the caller's profile via getMe.
+  profile,
+
+  /// Mark the caller left in the group locally.
+  markGroupLeft,
+}
+
+/// Pure rejection decision returned by `onRejection`.
+class RejectionDecision {
+  /// Creates a rejection decision.
+  const new({
+    required this.kind,
+    required this.notice,
+    required this.restore,
+    required this.dropGroupRows,
+  });
+
+  /// Rejection classification.
+  final RejectionKind kind;
+
+  /// Typed notice to emit.
+  final NoticeEvent notice;
+
+  /// Server-state restoration strategy.
+  final RestoreTarget restore;
+
+  /// Whether every pending outbox row for the row's group must be dropped.
+  final bool dropGroupRows;
+}

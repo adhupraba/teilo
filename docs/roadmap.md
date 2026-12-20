@@ -5,7 +5,8 @@ Sizes are indicative; detailed plans live in `docs/superpowers/plans/`.
 
 **Design source status:** Kern Glass, groups-first — written and approved by the owner
 (2026-12-19). Phases 0 and 1 are complete, Phase 2 (server core) is complete on
-`phase-2-server-core`, and Phase 3 (app foundation) is next.
+`phase-2-server-core`, and Phase 3 (app foundation) is complete on
+`phase-3-app-foundation`; Phase 4 (app features) is next.
 
 | Phase | Goal and scope |
 |---|---|

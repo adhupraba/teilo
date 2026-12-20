@@ -1,0 +1,179 @@
+{
+  "@@locale": "en",
+  "appTitle": "Teilo",
+  "@appTitle": {
+    "description": "Application name shown in the OS task switcher and on the boot surface."
+  },
+  "bootOpening": "Opening ledger",
+  "@bootOpening": {
+    "description": "Progress label on the boot screen while local data opens."
+  },
+  "done": "Done",
+  "@done": {
+    "description": "Generic confirm/dismiss label for sheets and keypads."
+  },
+  "ok": "OK",
+  "@ok": {
+    "description": "Generic acknowledgement button on a notice toast."
+  },
+  "dismiss": "Dismiss",
+  "@dismiss": {
+    "description": "Semantic label for the scrim button that dismisses a modal sheet."
+  },
+  "clearSearch": "Clear search",
+  "@clearSearch": {
+    "description": "Semantic label for the clear button inside a search bar."
+  },
+  "keypadCentsHint": "Typed in cents · always exact",
+  "@keypadCentsHint": {
+    "description": "Amount keypad header hint for currencies with minor units."
+  },
+  "keypadWholeHint": "Typed in yen · no decimals",
+  "@keypadWholeHint": {
+    "description": "Amount keypad header hint for zero-decimal currencies."
+  },
+  "keypadDelete": "Delete",
+  "@keypadDelete": {
+    "description": "Semantic label for the amount keypad delete key."
+  },
+  "stepperDecrease": "Decrease",
+  "@stepperDecrease": {
+    "description": "Default semantic label for the decrement button on a stepper."
+  },
+  "stepperIncrease": "Increase",
+  "@stepperIncrease": {
+    "description": "Default semantic label for the increment button on a stepper."
+  },
+  "tabGroups": "Groups",
+  "@tabGroups": {
+    "description": "Navigation tab label and root screen title for the Groups tab."
+  },
+  "tabFriends": "Friends",
+  "@tabFriends": {
+    "description": "Navigation tab label and root screen title for the Friends tab."
+  },
+  "tabActivity": "Activity",
+  "@tabActivity": {
+    "description": "Navigation tab label and root screen title for the Activity tab."
+  },
+  "tabAccount": "Account",
+  "@tabAccount": {
+    "description": "Navigation tab label and root screen title for the Account tab."
+  },
+  "welcomeTagline": "Split expenses with friends, offline-first, in each group’s own currency.",
+  "@welcomeTagline": {
+    "description": "Supporting lede on the Welcome screen."
+  },
+  "welcomeBack": "Welcome back",
+  "@welcomeBack": {
+    "description": "Mono kicker on the Sign in screen."
+  },
+  "signIn": "Sign in",
+  "@signIn": {
+    "description": "Primary sign-in action and Sign in screen title."
+  },
+  "createAccount": "Create an account",
+  "@createAccount": {
+    "description": "Secondary action on Welcome and Sign in leading to Sign up."
+  },
+  "signUpTitle": "Create account",
+  "@signUpTitle": {
+    "description": "Heading on the Sign up screen."
+  },
+  "checkEmailTitle": "Check your email",
+  "@checkEmailTitle": {
+    "description": "Heading on the Check email screen."
+  },
+  "forgotPasswordTitle": "Forgot password",
+  "@forgotPasswordTitle": {
+    "description": "Heading on the Forgot password screen."
+  },
+  "resetPasswordTitle": "Reset password",
+  "@resetPasswordTitle": {
+    "description": "Heading on the Reset password screen."
+  },
+  "serverAddressTitle": "Server address",
+  "@serverAddressTitle": {
+    "description": "Heading on the Server address screen."
+  },
+  "serverUnreachable": "Can't reach the server",
+  "@serverUnreachable": {
+    "description": "Error strip title shown on Welcome when boot cannot reach the server."
+  },
+  "serverUnreachableBody": "Check your connection or enter the server address again.",
+  "@serverUnreachableBody": {
+    "description": "Supporting copy under the server unreachable error strip."
+  },
+  "retry": "Retry",
+  "@retry": {
+    "description": "Retry button label for failed network or boot operations."
+  },
+  "placeholderComingSoon": "Coming soon",
+  "@placeholderComingSoon": {
+    "description": "Temporary placeholder body copy for routes implemented in a later phase."
+  },
+  "groupDetailTitle": "Group detail",
+  "@groupDetailTitle": {
+    "description": "Placeholder title for the Group detail route."
+  },
+  "expenseDetailTitle": "Expense detail",
+  "@expenseDetailTitle": {
+    "description": "Placeholder title for the Expense detail route."
+  },
+  "settleUpTitle": "Settle up",
+  "@settleUpTitle": {
+    "description": "Placeholder title for the Settle up route."
+  },
+  "groupStatsTitle": "Group stats",
+  "@groupStatsTitle": {
+    "description": "Placeholder title for the Group stats route."
+  },
+  "groupSettingsTitle": "Group settings",
+  "@groupSettingsTitle": {
+    "description": "Placeholder title for the Group settings route."
+  },
+  "membersInvitesTitle": "Members & invites",
+  "@membersInvitesTitle": {
+    "description": "Placeholder title for the Members and invites route."
+  },
+  "friendDetailTitle": "Friend detail",
+  "@friendDetailTitle": {
+    "description": "Placeholder title for the Friend detail route."
+  },
+  "profileTitle": "Profile",
+  "@profileTitle": {
+    "description": "Placeholder title for the Profile route."
+  },
+  "notificationsTitle": "Notifications",
+  "@notificationsTitle": {
+    "description": "Placeholder title for the Notification settings route."
+  },
+  "leftGroupsTitle": "Left groups",
+  "@leftGroupsTitle": {
+    "description": "Placeholder title for the Left groups route."
+  },
+  "aboutTitle": "About",
+  "@aboutTitle": {
+    "description": "Placeholder title for the About route."
+  },
+  "joinInvitedTitle": "You're invited",
+  "@joinInvitedTitle": {
+    "description": "Placeholder title for the Join group preview route."
+  },
+  "inviteExpiredTitle": "This invite has expired",
+  "@inviteExpiredTitle": {
+    "description": "Generic heading on the invite error route."
+  },
+  "authCallbackTitle": "Confirming your email",
+  "@authCallbackTitle": {
+    "description": "Placeholder title for the auth callback route."
+  },
+  "pageNotFoundTitle": "Page not found",
+  "@pageNotFoundTitle": {
+    "description": "Fallback heading shown when a route cannot be resolved."
+  },
+  "pageNotFoundBody": "That link doesn't lead anywhere in Teilo.",
+  "@pageNotFoundBody": {
+    "description": "Fallback supporting copy for an unresolved route."
+  }
+}

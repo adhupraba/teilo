@@ -1,0 +1,16 @@
+{
+  "lib/core/api/api.dart": "Export-only barrel library for the typed API client; no executable statements.",
+  "lib/core/api/interceptors/interceptors.dart": "Export-only barrel library for Dio interceptors; no executable statements.",
+  "lib/core/api/models/models.dart": "Export-only barrel library for generated API DTOs; no executable statements.",
+  "lib/core/api/token_provider.dart": "Abstract interface declaration only; implemented by auth gateways, no executable bodies.",
+  "lib/core/database/tables/tables.dart": "Export-only barrel library for Drift table definitions; no executable statements.",
+  "lib/core/time/clock.dart": "Abstract interface declaration only for the shared clock; no executable bodies.",
+  "lib/core/time/clock_timer.dart": "Abstract interface declarations only for timer handles/scheduling; no executable bodies.",
+  "lib/core/time/time.dart": "Export-only barrel library for time interfaces and implementations; no executable statements.",
+  "lib/design/components/components.dart": "Export-only barrel library for shared Kern Glass components; no executable statements.",
+  "lib/design/tokens/metrics.dart": "Static const component alpha/metrics token tables only; no executable statements.",
+  "lib/design/tokens/radii.dart": "Static const corner-radius token tables only; no executable statements.",
+  "lib/design/tokens/sizes.dart": "Static const layout/control/device size token tables only; no executable statements.",
+  "lib/design/tokens/spacing.dart": "Static const spacing token tables only; no executable statements.",
+  "lib/design/tokens/tokens.dart": "Export-only barrel library for design tokens; no executable statements."
+}
