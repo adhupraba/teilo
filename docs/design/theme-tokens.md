@@ -136,6 +136,7 @@ Money figures always use tabular numerals (`font-variant-numeric: tabular-nums`;
 | `display.authLogo` | Archivo 110% / 900 | 66 px / 0.90 | −0.055 em | paper (`em` signal) | Welcome wordmark |
 | `display.heroAmount` | Archivo 108–112% / 800 | 62–66 px / 0.90–0.95 | −0.04 to −0.05 em | ink on paper/signal hero; colour by direction | Balance hero, auth/insights hero |
 | `display.amountBig` | Archivo 106% / 800 | 58 px / 1.05 | −0.05 em | ink | Add expense amount |
+| `display.expenseDetailAmount` | Archivo 106% / 800 | 62 px / 0.90 | −0.05 em | ink | Expense detail hero amount |
 | `display.amount` | Archivo 108% / 800 | 48 px / 0.95 | −0.04 em | colour | Group "Your balance" |
 | `display.title` | Archivo 86% / 800 | 42 px / 0.92–0.95 | −0.035 em | paper | Tab/greeting? (see next), pushed screen titles |
 | `display.groupTitle` | Archivo 84% / 800 | 34 px / 0.95 | −0.03 em | paper | Group name header |

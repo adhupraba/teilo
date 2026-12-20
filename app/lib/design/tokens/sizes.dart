@@ -258,6 +258,21 @@ abstract final class TeiloSizes {
   /// Currency picker key height.
   static const double currencyKeyHeight = 58;
 
+  /// Expense detail hero decorative ring extent.
+  static const double expenseHeroRingSize = 170;
+
+  /// Expense detail hero decorative ring right offset.
+  static const double expenseHeroRingOffsetRight = -50;
+
+  /// Expense detail hero decorative ring top offset.
+  static const double expenseHeroRingOffsetTop = -60;
+
+  /// Expense detail hero category dot extent.
+  static const double expenseHeroDotSize = 6;
+
+  /// Compact comment composer and inline edit field height.
+  static const double commentInputHeight = 44;
+
   /// Icon picker option height.
   static const double iconOptionHeight = 48;
 

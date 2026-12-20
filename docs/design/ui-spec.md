@@ -733,21 +733,42 @@ are from `theme-tokens.md`.
 - **Split block:** card with header `Split equally` (or Split by percent/shares/Exact amounts) +
   `3 participants`; split bar; participant rows: avatar, name + small extra (`paid €45.00`,
   `· 33.33%`, `· 1×`, `· 2×`), right amount; total row dashed border: mono `Total` + amount in
-  signal. Multi-payer participants show `paid` amounts per payer.
+  signal. Participants who paid show `paid {amount}`; percent rows show their basis-point share
+  as `· 33.33%`, shares and equal rows show `· {n}×` (`1×` equal), and exact rows show only the
+  paid extra when present. Multi-payer participants show their own `paid` amount; the split
+  header and payer tag reflect all payers. Participant order follows the group member list, then
+  any legacy split ids sorted.
 - **Note block:** card mono `Note` + 14 px note text (if present).
-- **Comments block:** card header `Comments` + count `01`; comment rows: avatar + bubble (bg
-  radius 5/16/16/16; name 12 px bold + mono when; body 13 px); composer input `Add a comment…`
-  + signal key **Post** (active groups only; hidden for left with note "Comments are read-only
-  after leaving the group."). Posting appends locally immediately, pending marker via sync,
-  recorded in activity.
-- **History block:** card mono `History`; timeline line: mono created timestamp + "You added
-  this expense" / actor name + " · edit syncing" when pending. History includes edits/deletes
-  from activity (who changed what). Delete expense text button (rose) opens confirm sheet
-  (kind deleteExpense); confirm soft-deletes locally, returns to group Expenses with notice
-  "Expense deleted."; left groups hide edit/delete.
-- **States:** content, pending sync (`Saved · syncing`), left read-only, comment empty (Post
-  disabled/no-op), error if deep-linked expense missing locally (fallback: fetch group snapshot
-  or show "Expense not found in this group" with Back), edit conflict handled on save by notice.
+- **Comments block:** card header `Comments` + count `01` (zero-padded two digits); comment rows:
+  avatar + bubble (bg radius 5/16/16/16; name 12 px bold + mono when; body 13 px). Own comments
+  show inline `Edit` and `Delete` text actions; other authors' comments never show edit/delete.
+  **Edit** swaps the bubble body for a prefilled inline field with `Save` and `Cancel`,
+  version-gated by the comment's `server_version`; **Delete** soft-deletes the own comment
+  immediately (version-gated, no confirm) and removes it from the list. Pending comments show a
+  signal dot + `Syncing` marker in the bubble header until the outbox drains; conflict rejection
+  follows the global server-wins notice flow (§3.3). Composer input `Add a comment…` + signal key
+  **Post** (active groups only; disabled/no-op when trimmed input is empty, limit 2000 code
+  points; hidden for left with note "Comments are read-only after leaving the group."). Posting
+  appends locally immediately and is recorded in activity once synced.
+- **History block:** card mono `History`; created line: mono local timestamp (activity
+  `expense_added` time when cached, otherwise the local expense timestamp) + `You added this
+  expense` / `{name} added this expense` + ` · edit syncing` while the expense has a pending
+  outbox entry. Activity-derived timeline rows below show mono timestamp + event sentence:
+  `{name} edited this expense`, `{name} deleted this expense`, `{name} commented: “{body}”`
+  (newest first; `expense_added` is represented by the created line, and unknown activity types
+  fall back to `{name} changed this expense`). Older per-expense activity is fetched on demand
+  from `GET /v1/activity?expense_id={id}&before={cursor}` and cached in Drift; at the list end an
+  inline loading footer shows `Loading older activity…`, and a failed page shows
+  `Couldn't load older activity.` + **Retry** (no auto-retry loop). Delete expense text button
+  (rose) below the timeline opens confirm sheet (kind deleteExpense); confirm soft-deletes
+  locally, returns to group Expenses with notice "Expense deleted."; left groups hide
+  edit/delete.
+- **States:** content, pending sync (`Saved · syncing`), left read-only (lock key instead of
+  Edit, hidden Delete, comments input replaced with read-only note, hero sync label
+  `Read-only`), comment empty (Post disabled/no-op), edit/delete own comments and pending
+  markers, older history loading/error/retry and cached rows, error if deep-linked expense
+  missing locally (fallback: fetch group snapshot via the group detail provider, then show
+  "Expense not found in this group" with Back), edit/comment conflict handled by notice.
 - **Shared edit/delete pattern:** the Payments tab's **Edit payment** sheet (§5.11) mirrors this
   detail/edit/delete flow for settlements: prefilled from/to/amount/date/note fields, a
   version-gated **Save changes** action and a **Delete payment** action that opens the same compact
@@ -889,9 +910,12 @@ are from `theme-tokens.md`.
   no-events line `Nothing in this group yet`.
 - **Feed retention:** bootstrap seeds latest 500 globally; `change_log` appends later events;
   older history fetched on demand `GET /v1/activity` and cached locally; scrolling paginates
-  older events. Left groups are excluded.
+  older events using the shared `ActivityPager` contract owned by Expense detail (§5.14), with
+  the same inline list-end footer copy (`Loading older activity…` / `Couldn't load older
+  activity.` + **Retry**). Left groups are excluded.
 - **States:** content, filter applied, blank, no events in filter, syncing pending label on
-  payments, offline local; pull-to-refresh/sync doesn't block.
+  payments, offline local; pull-to-refresh/sync doesn't block; older-page loading/error retry
+  footer.
 - **Motion:** tab transition; chips slide; rows enter stagger; tap deep-link push (Groups
   branch).
 - **Deep links:** row → `/groups/{groupId}/expenses/{expenseId}` or group/payments.
@@ -1285,7 +1309,8 @@ implementation):
 | Empty payments | `No payments yet` / `When someone pays back, record it from Balances → Settle up. Teilo records payments; it never moves money.` |
 | Settle | `Payment plan`, `Simplified`, `Direct`, `{n} payments · saves {n}`, `{n} payment · already minimal`, `{n} direct IOUs · paid as they stand`, `Who stands where`, `Record all {n} payments`, `Nothing to record`, `All square · nothing left to settle`, `Record a payment`, `Edit payment`, `Save changes`, `Delete payment`, `Recorded` |
 | Add expense | `New expense`, `Edit expense`, `Edit`, `Amount`, `{currency} · exact cents`, `{currency} · whole yen`, `For`, `What was it for?`, `Enter what this was for.`, `Use 200 characters or fewer.`, `Paid by`, `Multiple payers`, `Paid by more than one person`, `Category`, `Date`, `Split`, `{count} people`, `Equally`, `Percent`, `Shares`, `Exact`, `Adds up to {amount} · exact to the cent`, `Adds up to {amount} · exact to the yen`, `Adds up to {amount} · {count} payers`, `{value} left to assign`, `{value} over 100%`, `{amount} left to assign`, `{amount} over the total`, `{amount} left to assign to payers`, `{amount} over the total in payers`, `Give someone at least one share`, `Pick at least one person`, `Enter an amount`, `Amount is too large`, `Check the split values`, `Save expense`, `Save changes`, `Saving…`, `Saved`, `Saved on this device instantly · syncs in the background`, `Less from {name}`, `More from {name}`, `Less for {name}`, `More for {name}` |
-| Expense detail | `Expense · {group}`, `Edit`, `Paid by {names}`, `Synced`, `Saved · syncing`, `{n} participants`, `Note`, `Comments`, `Add a comment…`, `Post`, `History`, `Delete expense` |
+| Expense detail | `Expense · {group}`, `Edit`, `Paid by {names}`, `Synced`, `Saved · syncing`, `Read-only`, `Split equally`, `Split by percent`, `Split by shares`, `Exact amounts`, `{n} participants`, `paid {amount}`, `· {value}%`, `· {count}×`, `· 1×`, `Total`, `Note`, `Comments`, `Add a comment…`, `Add a comment`, `Post`, `Edit`, `Delete`, `Save`, `Cancel`, `Comments are read-only after leaving the group.`, `History`, `{name} added this expense`, `{name} added this expense · edit syncing`, `{name} edited this expense`, `{name} deleted this expense`, `{name} commented: “{body}”`, `{name} changed this expense`, `Expense deleted.`, `Expense not found in this group`, `Delete expense` |
+| Activity pagination (shared with Task 10) | `Loading older activity…`, `Couldn't load older activity.`, `Retry` |
 | Friends | `People you share groups with`, `Search friends`, `Your friends · {n}`, `Per currency`, `Settled`, `Nobody matches “{query}”`, `No friends yet` / `Friends are everyone you share an active group with. Create a group and invite someone to get started.` |
 | Friend detail | `Pairwise balances`, `Owes you`, `You owe`, `No open balance` / `You are all square with {name} across every shared currency.`, `Shared groups` |
 | Activity | `All groups`, `All`, `No activity yet` / `Expenses, payments, comments and group changes appear here as they happen, across all your groups.`, `Nothing in this group yet` |
@@ -1320,12 +1345,12 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
 | Group detail | boot only; unknown snapshot inline loading card (not blocking) | empty expenses (invite CTA) / empty payments / search no-hits | local data; pending markers; no blocking | pill/pending markers + hero sweep on sync; rows Syncing | snapshot error retry card; conflict notice on rejected edit | tabs content |
 | Group stats | local instant | no spending yet empty | local | balance tween/bar update | n/a | charts |
 | Add/Edit expense | no loading | validation/disabled CTA | saves locally pending; sync later | saved check → pending row; edit sync label | inline validation; conflict notice after save | form + keypad |
-| Expense detail | local instant; missing deep-link fallback | missing fallback | local; pending marker | `Saved · syncing` | not found / conflict notice | detail + comments/history |
+| Expense detail | local instant; missing deep-link fallback; older-history loading footer | missing fallback | local; pending marker | `Saved · syncing`; pending comments | not found / conflict notice / older-history retry footer | detail + comments/history |
 | Settle up | local instant | all-square state | local writes pending | lane/CTA updates; row pending after record | conflict notice if group changed | plan/who stands |
 | Record one/custom payment | local instant | n/a | saves pending | sheet busy → row pending | invalid amount/from=to inline | form/success |
 | Friends | boot only | No friends yet / no-match | local | n/a | n/a | list / friend detail |
 | Friend detail | local instant | No open balance | local | n/a | n/a | balances + groups |
-| Activity | boot seeds 500; older history inline loading at list end | No activity yet / filter empty | local cached; pending labels | payment Syncing sub | activity fetch error retry footer [Call] | feed |
+| Activity | boot seeds 500; older history inline loading at list end | No activity yet / filter empty | local cached; pending labels | payment Syncing sub | activity fetch error retry footer | feed |
 | Account | boot only | n/a | Offline row; server error notice | Syncing/N pending row | retrying row; conflict notice | rows |
 | Profile edit | local instant | validation empty name | saves pending | sync pending via pill/notice | inline validation | form |
 | Notification settings | local instant | no groups to mute line | local mutation pending | toggle pending if sync needed | permission denied hint | toggles |

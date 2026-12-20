@@ -20,7 +20,7 @@ import 'package:teilo/design/motion/flash.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/expenses/data/expenses_repository.dart';
 import 'package:teilo/features/expenses/domain/expense_draft.dart';
-import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
+import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart';
 
 import '../../app/router_test_helpers.dart';
 import '../../support/golden.dart';
@@ -1167,7 +1167,7 @@ void main() {
         );
         harness.router.go('/groups/g-eur/expenses/e-multi');
         await tester.pumpAndSettle();
-        expect(find.byType(ExpenseDetailPlaceholderScreen), findsOneWidget);
+        expect(find.byType(ExpenseDetailScreen), findsOneWidget);
         expect(
           TeiloRoutes.expenseEdit('g-eur', 'e-multi'),
           '/groups/g-eur/expenses/e-multi/edit',
@@ -1217,7 +1217,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(harness.path, '/groups/g-eur/expenses/e-multi');
-        expect(find.byType(ExpenseDetailPlaceholderScreen), findsOneWidget);
+        expect(find.byType(ExpenseDetailScreen), findsOneWidget);
         final updated = (await db.expensesDao.getExpense('e-multi'))!;
         expect(updated.description, 'Sunset drinks updated');
         expect(updated.amountMinor, 1001);
@@ -1277,7 +1277,7 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(harness.path, '/groups/g-eur/expenses/e-dinner');
-      expect(find.byType(ExpenseDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(ExpenseDetailScreen), findsOneWidget);
       final unchanged = (await db.expensesDao.getExpense('e-dinner'))!;
       expect(unchanged.description, 'Dinner at Time Out Market');
     });

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show StreamProviderFamily;
 import 'package:intl/intl.dart';
+import 'package:teilo/core/api/models/models.dart'
+    show CreateCommentRequest, UpdateCommentRequest;
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/ledger/balance_calculator.dart';
@@ -14,6 +16,7 @@ import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/time/clock.dart';
 import 'package:teilo/features/expenses/domain/expense_draft.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
+import 'package:uuid/uuid.dart';
 
 /// One expense row in a group, with payer/split maps and viewer effect.
 @immutable
@@ -49,6 +52,19 @@ class GroupExpenseRowData {
 
   /// Raw split input values keyed by participant user id.
   final Map<String, int?> splitInputValues;
+}
+
+/// One comment row on an expense with its pending outbox state.
+@immutable
+class ExpenseCommentRowData {
+  /// Creates a comment row read model.
+  const new({required this.comment, required this.pending});
+
+  /// Persisted comment row.
+  final Comment comment;
+
+  /// Whether an outbox entry is pending for this comment.
+  final bool pending;
 }
 
 /// One or more expense rows sharing a local calendar date.
@@ -109,6 +125,40 @@ groupExpensesProvider = StreamProvider.autoDispose
       return ref.watch(expensesRepositoryProvider).watchExpenseRows(groupId);
     });
 
+/// Whether Group detail should show the `Expense deleted.` notice toast.
+final NotifierProvider<ExpenseDeletedNoticeController, bool>
+expenseDeletedNoticeProvider =
+    NotifierProvider<ExpenseDeletedNoticeController, bool>(
+      ExpenseDeletedNoticeController.new,
+    );
+
+/// Stores a one-shot expense-deleted notice surfaced on Expenses after pop.
+class ExpenseDeletedNoticeController extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Requests the notice toast on the returned Expenses tab.
+  void show() {
+    state = true;
+  }
+
+  /// Dismisses the notice toast.
+  void dismiss() {
+    if (state) {
+      state = false;
+    }
+  }
+}
+
+/// Watches comment rows for an expense id with pending outbox markers.
+final StreamProviderFamily<List<ExpenseCommentRowData>, String>
+expenseCommentsProvider = StreamProvider.autoDispose
+    .family<List<ExpenseCommentRowData>, String>((ref, expenseId) {
+      return ref
+          .watch(expensesRepositoryProvider)
+          .watchExpenseComments(expenseId);
+    });
+
 /// Group expense reads plus local-first create, update and delete mutations.
 class ExpensesRepository {
   /// Creates a repository over the database, writer, user and clock.
@@ -146,6 +196,56 @@ class ExpensesRepository {
   /// Soft-deletes [id] locally and queues a version-gated delete.
   Future<void> delete(String id, int baseVersion) {
     return writer.deleteExpense(id, baseVersion);
+  }
+
+  /// Creates an own comment locally and queues a create.
+  Future<String> createComment(String expenseId, String body) async {
+    final normalized = _normalizeCommentBody(body);
+    final id = const Uuid().v7();
+    await writer.createComment(
+      expenseId,
+      CreateCommentRequest(id: id, body: normalized),
+    );
+    return id;
+  }
+
+  /// Updates an own comment body locally with a version-gated update.
+  Future<void> updateComment(String id, String body, int baseVersion) async {
+    final normalized = _normalizeCommentBody(body);
+    await writer.updateComment(
+      id,
+      UpdateCommentRequest(body: normalized, baseVersion: baseVersion),
+    );
+  }
+
+  /// Soft-deletes an own comment locally and queues a version-gated delete.
+  Future<void> deleteComment(String id, int baseVersion) {
+    return writer.deleteComment(id, baseVersion);
+  }
+
+  /// Watches comments of [expenseId] with pending outbox markers.
+  Stream<List<ExpenseCommentRowData>> watchExpenseComments(String expenseId) {
+    return _combineLatest<List<ExpenseCommentRowData>>(
+      <Stream<Object?>>[
+        db.commentsDao.watchExpenseComments(expenseId),
+        db.outboxDao.watchAll(),
+      ],
+      (values) {
+        final comments = values[0]! as List<Comment>;
+        final outbox = values[1]! as List<OutboxData>;
+        final pendingIds = <String>{
+          for (final row in outbox)
+            if (row.entityType == 'comment') row.entityId,
+        };
+        return List<ExpenseCommentRowData>.unmodifiable(<ExpenseCommentRowData>[
+          for (final comment in comments)
+            ExpenseCommentRowData(
+              comment: comment,
+              pending: pendingIds.contains(comment.id),
+            ),
+        ]);
+      },
+    );
   }
 
   /// Watches non-deleted expenses of [groupId].
@@ -270,6 +370,14 @@ class ExpensesRepository {
     });
     return List<GroupExpenseRowData>.unmodifiable(rows);
   }
+}
+
+String _normalizeCommentBody(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || trimmed.runes.length > 2000) {
+    throw StateError('Invalid comment body');
+  }
+  return trimmed;
 }
 
 /// Filters [rows] by a case-insensitive description match.

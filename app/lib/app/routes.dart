@@ -19,7 +19,7 @@ import 'package:teilo/features/auth/presentation/sign_up_screen.dart';
 import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/add_expense_sheet.dart'
     show ExpenseEditRoute;
-import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
+import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
@@ -292,7 +292,7 @@ List<RouteBase> buildTeiloRoutes() {
                       path: 'expenses/:expenseId',
                       pageBuilder: (context, state) => _teiloRoutePage(
                         state,
-                        ExpenseDetailPlaceholderScreen(
+                        ExpenseDetailScreen(
                           groupId: state.pathParameters['groupId']!,
                           expenseId: state.pathParameters['expenseId']!,
                         ),

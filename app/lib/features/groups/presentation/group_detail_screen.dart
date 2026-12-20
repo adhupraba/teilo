@@ -11,6 +11,8 @@ import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
+import 'package:teilo/features/expenses/data/expenses_repository.dart'
+    show expenseDeletedNoticeProvider;
 import 'package:teilo/features/expenses/presentation/add_expense_sheet.dart';
 import 'package:teilo/features/groups/data/group_detail_repository.dart';
 import 'package:teilo/features/groups/presentation/expenses_tab.dart';
@@ -104,6 +106,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(groupDetailProvider(widget.groupId));
     final sync = ref.watch(syncControllerProvider);
+    final showDeletedNotice = ref.watch(expenseDeletedNoticeProvider);
     final data = state.data;
     final padding = MediaQuery.paddingOf(context);
     final isIos = Theme.of(context).platform == TargetPlatform.iOS;
@@ -235,6 +238,15 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                 isIos: isIos,
                 onTap: () => unawaited(_openAddExpense(data)),
               ),
+            ),
+          if (showDeletedNotice)
+            Positioned(
+              left: TeiloSpacing.x6,
+              right: TeiloSpacing.x6,
+              bottom: padding.bottom + TeiloSpacing.x12,
+              child: TeiloNoticeToast(l10n.expenseDeletedNotice, () {
+                ref.read(expenseDeletedNoticeProvider.notifier).dismiss();
+              }, key: const Key('expense-deleted-notice')),
             ),
         ],
       ),

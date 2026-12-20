@@ -129,11 +129,13 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
     if (rows == null) {
       return const SizedBox.shrink();
     }
-    _syncSeen(rows, flashIds);
+    final routeCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    final activeFlash = routeCurrent ? flashIds : const <String>{};
+    _syncSeen(rows, activeFlash);
     if (_newIds.isNotEmpty) {
       _schedulePrune();
     }
-    if (flashIds.isNotEmpty) {
+    if (activeFlash.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) {
           return;

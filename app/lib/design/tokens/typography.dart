@@ -192,6 +192,48 @@ abstract final class TeiloTypography {
     color: TeiloColors.ink,
   );
 
+  /// Expense detail hero amount (`display.expenseDetailAmount`).
+  static const TextStyle expenseDetailAmount = TextStyle(
+    fontFamily: fontFamilyDisplay,
+    fontSize: 62,
+    height: 0.9,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.05 * 62,
+    color: TeiloColors.ink,
+    fontFeatures: tabularFigures,
+    fontVariations: <FontVariation>[FontVariation('wdth', 106)],
+  );
+
+  /// Comment author name in an Expense detail bubble.
+  static const TextStyle expenseCommentName = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 12,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.01 * 12,
+    color: TeiloColors.paper,
+  );
+
+  /// Comment body text in an Expense detail bubble.
+  static const TextStyle expenseCommentBody = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 13,
+    height: 1.45,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.01 * 13,
+    color: TeiloColors.paper,
+  );
+
+  /// Expense detail note body copy.
+  static const TextStyle expenseNoteBody = TextStyle(
+    fontFamily: fontFamilyUi,
+    fontSize: 14,
+    height: 1.5,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.01 * 14,
+    color: TeiloColors.paper,
+  );
+
   /// Primary body copy (`body`).
   static const TextStyle body = TextStyle(
     fontFamily: fontFamilyUi,

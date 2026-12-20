@@ -3,6 +3,9 @@ abstract final class TeiloRadii {
   /// Tiny tags such as `YOU` (`radius.xs`).
   static const double xs = 6;
 
+  /// Start corner of comment bubbles.
+  static const double commentBubble = 5;
+
   /// Small icon tiles, chips and selected tab inner (`radius.sm`).
   static const double sm = 8;
 

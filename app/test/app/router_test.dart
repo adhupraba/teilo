@@ -16,7 +16,7 @@ import 'package:teilo/features/auth/presentation/server_address_screen.dart';
 import 'package:teilo/features/auth/presentation/sign_in_screen.dart';
 import 'package:teilo/features/auth/presentation/sign_up_screen.dart';
 import 'package:teilo/features/auth/presentation/welcome_screen.dart';
-import 'package:teilo/features/expenses/presentation/expense_detail_placeholder.dart';
+import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
@@ -308,13 +308,8 @@ void main() {
 
       harness.router.go('/groups/g1/expenses/e1');
       await tester.pumpAndSettle();
-      expect(find.byType(ExpenseDetailPlaceholderScreen), findsOneWidget);
-      expect(find.byKey(const Key('expense-detail-group-id')), findsOneWidget);
-      expect(
-        find.byKey(const Key('expense-detail-expense-id')),
-        findsOneWidget,
-      );
-      expect(find.text('e1'), findsOneWidget);
+      expect(find.byType(ExpenseDetailScreen), findsOneWidget);
+      expect(find.byKey(const Key('expense-detail-screen')), findsOneWidget);
 
       harness.router.go('/groups/g1/settle');
       await tester.pumpAndSettle();
@@ -429,7 +424,7 @@ void main() {
 
       harness.router.go('/groups/g1/expenses/e1');
       await tester.pumpAndSettle();
-      expect(find.byType(ExpenseDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(ExpenseDetailScreen), findsOneWidget);
 
       harness.router.pop();
       await tester.pumpAndSettle();
