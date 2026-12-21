@@ -65,12 +65,13 @@ class InAppBanner extends ConsumerStatefulWidget {
   ConsumerState<InAppBanner> createState() => _InAppBannerState();
 }
 
-class _InAppBannerState extends ConsumerState<InAppBanner> {
+class _InAppBannerState extends ConsumerState<InAppBanner>
+    with SingleTickerProviderStateMixin {
   // Cancelled in dispose() before the widget is unmounted.
   // ignore: cancel_subscriptions
   StreamSubscription<ForegroundPushEvent>? _subscription;
+  late final AnimationController _exitController;
   Timer? _holdTimer;
-  Timer? _exitTimer;
   ForegroundPushEvent? _event;
   String? _actorName;
   int? _actorColor;
@@ -82,6 +83,7 @@ class _InAppBannerState extends ConsumerState<InAppBanner> {
   @override
   void initState() {
     super.initState();
+    _exitController = AnimationController(vsync: this, value: 0);
     _subscription = ref
         .read(foregroundPushStreamProvider)
         .listen(_onEvent, onError: (Object _) {});
@@ -95,13 +97,18 @@ class _InAppBannerState extends ConsumerState<InAppBanner> {
       unawaited(subscription.cancel());
     }
     _holdTimer?.cancel();
-    _exitTimer?.cancel();
+    _exitController.dispose();
     super.dispose();
   }
 
   void _onEvent(ForegroundPushEvent event) {
+    if (!mounted) {
+      return;
+    }
     _holdTimer?.cancel();
-    _exitTimer?.cancel();
+    _exitController
+      ..stop()
+      ..value = 0;
     _generation++;
     setState(() {
       _event = event;
@@ -142,54 +149,53 @@ class _InAppBannerState extends ConsumerState<InAppBanner> {
 
   void _dismiss({bool immediate = false}) {
     final event = _event;
-    if (event == null) {
+    if (event == null || !mounted) {
       return;
     }
     _holdTimer?.cancel();
     _holdTimer = null;
-    _exitTimer?.cancel();
-    _exitTimer = null;
     final generation = ++_generation;
-    final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (immediate || reduced) {
-      if (mounted) {
-        setState(() {
-          _event = null;
-          _exiting = false;
-          _dragging = false;
-          _dragDy = 0;
-        });
-      }
-      return;
-    }
-    final duration = TeiloMotion.resolve(context).bannerOut;
-    setState(() {
-      _exiting = true;
-    });
-    if (duration.inMicroseconds <= 0) {
-      if (mounted && generation == _generation) {
-        setState(() {
-          _event = null;
-          _exiting = false;
-        });
-      }
-      return;
-    }
-    _exitTimer = Timer(duration, () {
-      _exitTimer = null;
-      if (!mounted || generation != _generation) {
-        return;
-      }
+    final motion = TeiloMotion.resolve(context);
+    if (immediate ||
+        motion.reducedMotion ||
+        motion.bannerOut.inMicroseconds <= 0) {
+      _exitController
+        ..stop()
+        ..value = 0;
       setState(() {
         _event = null;
         _exiting = false;
         _dragging = false;
         _dragDy = 0;
       });
+      return;
+    }
+    _exitController
+      ..stop()
+      ..duration = motion.bannerOut;
+    setState(() {
+      _exiting = true;
     });
+    unawaited(
+      _exitController.forward(from: 0).then((_) {
+        if (!mounted || generation != _generation) {
+          return;
+        }
+        _exitController.value = 0;
+        setState(() {
+          _event = null;
+          _exiting = false;
+          _dragging = false;
+          _dragDy = 0;
+        });
+      }),
+    );
   }
 
   Future<String> _resolveLocation(ForegroundPushEvent event) async {
+    if (!mounted) {
+      return TeiloRoutes.groups;
+    }
     final groupId = event.groupId;
     if (groupId.isEmpty) {
       return TeiloRoutes.groups;
@@ -197,16 +203,22 @@ class _InAppBannerState extends ConsumerState<InAppBanner> {
     try {
       final db = ref.read(appDatabaseProvider);
       final group = await db.groupsDao.getGroup(groupId);
-      if (group == null) {
+      if (group == null || !mounted) {
         return TeiloRoutes.groups;
       }
       final auth = ref.read(authControllerProvider);
-      final userId = auth is AuthSignedIn ? auth.userId : '';
-      if (userId.isNotEmpty) {
-        final member = await db.groupMembersDao.getMember(groupId, userId);
-        if (member != null && member.leftAt != null) {
-          return TeiloRoutes.accountLeftGroup(groupId);
-        }
+      if (auth is! AuthSignedIn) {
+        return TeiloRoutes.groups;
+      }
+      final member = await db.groupMembersDao.getMember(groupId, auth.userId);
+      if (!mounted) {
+        return TeiloRoutes.groups;
+      }
+      if (member == null) {
+        return TeiloRoutes.groups;
+      }
+      if (member.leftAt != null) {
+        return TeiloRoutes.accountLeftGroup(groupId);
       }
       final expenseId = event.expenseId;
       if (expenseId != null && expenseId.isNotEmpty) {
@@ -232,6 +244,9 @@ class _InAppBannerState extends ConsumerState<InAppBanner> {
       await ref.read(syncControllerProvider.notifier).syncNow();
     } on Object {
       // Deep-linking still proceeds with local data after a sync failure.
+    }
+    if (!mounted) {
+      return;
     }
     final location = await _resolveLocation(event);
     if (!mounted) {
@@ -303,16 +318,21 @@ class _InAppBannerState extends ConsumerState<InAppBanner> {
     if (motion.reducedMotion) {
       animated = interactive;
     } else {
-      animated = AnimatedSlide(
-        offset: _exiting
-            ? const Offset(0, TeiloComponentMetrics.bannerExitSlideOffset)
-            : Offset.zero,
-        duration: motion.bannerOut,
-        curve: motion.easeStandard,
-        child: AnimatedOpacity(
-          opacity: _exiting ? TeiloAlphas.none : TeiloAlphas.full,
-          duration: motion.bannerOut,
-          curve: motion.easeStandard,
+      final exit = _exitController.drive(
+        CurveTween(curve: motion.easeStandard),
+      );
+      animated = SlideTransition(
+        key: const Key('in-app-banner-exit'),
+        position: exit.drive(
+          Tween<Offset>(
+            begin: Offset.zero,
+            end: const Offset(0, TeiloComponentMetrics.bannerExitSlideOffset),
+          ),
+        ),
+        child: ScaleTransition(
+          scale: exit.drive(
+            Tween<double>(begin: 1, end: TeiloComponentMetrics.bannerExitScale),
+          ),
           child: interactive,
         ),
       );

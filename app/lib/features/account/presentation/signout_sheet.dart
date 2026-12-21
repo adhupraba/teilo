@@ -30,6 +30,7 @@ class SignoutSheet extends ConsumerStatefulWidget {
 class _SignoutSheetState extends ConsumerState<SignoutSheet> {
   bool _syncing = false;
   bool _signingOut = false;
+  String? _inlineError;
 
   void _close() {
     if (_signingOut) {
@@ -50,19 +51,29 @@ class _SignoutSheetState extends ConsumerState<SignoutSheet> {
     if (_syncing || _signingOut) {
       return;
     }
+    final l10n = AppLocalizations.of(context)!;
     setState(() {
       _syncing = true;
+      _inlineError = null;
     });
     try {
       await ref.read(syncControllerProvider.notifier).syncNow();
       final status = ref.read(syncControllerProvider).status;
-      if (status is SyncRetrying) {
-        ref
-            .read(noticeControllerProvider.notifier)
-            .enqueue(const NoticeEvent.syncFailed());
+      if (status is SyncRetrying || status is SyncOffline) {
+        if (mounted) {
+          setState(() {
+            _inlineError = l10n.syncFailedNotice;
+          });
+          ref
+              .read(noticeControllerProvider.notifier)
+              .enqueue(const NoticeEvent.syncFailed());
+        }
       }
     } on Object {
       if (mounted) {
+        setState(() {
+          _inlineError = l10n.syncFailedNotice;
+        });
         ref
             .read(noticeControllerProvider.notifier)
             .enqueue(const NoticeEvent.syncFailed());
@@ -80,18 +91,19 @@ class _SignoutSheetState extends ConsumerState<SignoutSheet> {
     if (_signingOut) {
       return;
     }
+    final l10n = AppLocalizations.of(context)!;
     final router = GoRouter.maybeOf(context);
     final navigator = Navigator.maybeOf(context);
     setState(() {
       _signingOut = true;
       _syncing = false;
+      _inlineError = null;
     });
     try {
       await ref.read(authRepositoryProvider).signOut(discardPending: discard);
+      final notices = ref.read(noticeControllerProvider.notifier)..clear();
       if (discard) {
-        ref
-            .read(noticeControllerProvider.notifier)
-            .enqueue(const NoticeEvent.signedOutDiscarded());
+        notices.enqueue(const NoticeEvent.signedOutDiscarded());
       }
       if (navigator != null && navigator.canPop()) {
         navigator.pop();
@@ -104,10 +116,11 @@ class _SignoutSheetState extends ConsumerState<SignoutSheet> {
       if (mounted) {
         setState(() {
           _signingOut = false;
+          _inlineError = l10n.signOutFailedNotice;
         });
         ref
             .read(noticeControllerProvider.notifier)
-            .enqueue(const NoticeEvent.syncFailed());
+            .enqueue(const NoticeEvent.signOutFailed());
       }
     }
   }
@@ -145,6 +158,16 @@ class _SignoutSheetState extends ConsumerState<SignoutSheet> {
             key: const Key('signout-body'),
             style: TeiloTypography.bodyLede,
           ),
+          if (_inlineError != null) ...<Widget>[
+            const SizedBox(height: TeiloSpacing.x5),
+            Text(
+              _inlineError!,
+              key: const Key('signout-inline-error'),
+              style: TeiloTypography.bodySmall.copyWith(
+                color: TeiloColors.rose,
+              ),
+            ),
+          ],
           const SizedBox(height: TeiloSpacing.x9),
           TeiloCta(
             l10n.signoutSyncNow(pendingCount),
@@ -195,6 +218,16 @@ class _SignoutSheetState extends ConsumerState<SignoutSheet> {
             key: const Key('signout-body'),
             style: TeiloTypography.bodyLede,
           ),
+          if (_inlineError != null) ...<Widget>[
+            const SizedBox(height: TeiloSpacing.x5),
+            Text(
+              _inlineError!,
+              key: const Key('signout-inline-error'),
+              style: TeiloTypography.bodySmall.copyWith(
+                color: TeiloColors.rose,
+              ),
+            ),
+          ],
           const SizedBox(height: TeiloSpacing.x9),
           TeiloCta(
             l10n.accountSignOut,

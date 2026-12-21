@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/components/teilo_tile.dart';
 import 'package:teilo/design/tokens/tokens.dart';
@@ -119,12 +121,16 @@ class _TeiloNoticeToastState extends State<TeiloNoticeToast>
     );
 
     if (_reduced) {
-      return Semantics(container: true, liveRegion: true, child: card);
+      return Semantics(
+        container: true,
+        role: SemanticsRole.status,
+        child: card,
+      );
     }
 
     return Semantics(
       container: true,
-      liveRegion: true,
+      role: SemanticsRole.status,
       child: FadeTransition(
         opacity: _animation,
         child: SlideTransition(

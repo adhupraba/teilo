@@ -32,8 +32,8 @@ final overlayBottomInsetProvider =
 
 /// Number of modal popup routes (sheets/dialogs) currently presented.
 ///
-/// Root notices stay visible above routes, but ignore pointers while a sheet
-/// or dialog is open so the sheet's own controls stay reachable.
+/// Root notices are suppressed and their hold timer paused while a sheet or
+/// dialog is open, then resume when the modal route closes.
 class ModalRouteDepthController extends Notifier<int> {
   @override
   int build() => 0;
@@ -65,7 +65,9 @@ double teiloOverlayBottomClearance({
 }) {
   final navClearance = isIos
       ? TeiloSizes.navIosBottom + TeiloSizes.navIosHeight + TeiloSpacing.x2
-      : TeiloSizes.navAndroidBottom + TeiloSizes.navAndroidHeight;
+      : TeiloSizes.navAndroidBottom +
+            TeiloSizes.navAndroidHeight +
+            TeiloSpacing.x2;
   final fabClearance = isIos
       ? TeiloSizes.fabIosBottom + TeiloSizes.fabIos + TeiloSpacing.x2
       : TeiloSizes.fabAndroidBottom + TeiloSizes.fabAndroid + TeiloSpacing.x2;
@@ -101,28 +103,5 @@ class TeiloOverlayLayer extends StatelessWidget {
     return Positioned.fill(
       child: Stack(clipBehavior: Clip.none, children: children),
     );
-  }
-}
-
-/// Shared framed host for a root notice with bottom inset handling.
-///
-/// The layer never intercepts pointers outside its finite toast card.
-class TeiloOverlayHost extends StatelessWidget {
-  /// Creates an overlay host around [child] with [overlay].
-  const new({super.key, required this.child, this.overlay});
-
-  /// Normal page content below the overlay.
-  final Widget child;
-
-  /// Optional positioned overlay child.
-  final Widget? overlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final positioned = overlay;
-    if (positioned == null) {
-      return child;
-    }
-    return Stack(fit: StackFit.expand, children: <Widget>[child, positioned]);
   }
 }

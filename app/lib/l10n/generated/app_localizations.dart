@@ -3999,6 +3999,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t sync. Your changes are safe on this device.'**
   String get syncFailedNotice;
 
+  /// Notice shown when signing out or wiping local data fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sign out. Your session and data are still on this device.'**
+  String get signOutFailedNotice;
+
+  /// Subtitle on the Account Sign out row while sign-out is in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out…'**
+  String get accountSigningOut;
+
   /// Mono kicker on the Sign out sheet when unsynced changes exist.
   ///
   /// In en, this message translates to:

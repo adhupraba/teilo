@@ -2490,6 +2490,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t sync. Your changes are safe on this device.';
 
   @override
+  String get signOutFailedNotice =>
+      'Couldn\'t sign out. Your session and data are still on this device.';
+
+  @override
+  String get accountSigningOut => 'Signing out…';
+
+  @override
   String get signoutKickerPending => 'Unsynced changes';
 
   @override

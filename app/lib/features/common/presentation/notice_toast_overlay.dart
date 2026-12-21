@@ -18,7 +18,9 @@ import 'package:teilo/l10n/generated/app_localizations.dart';
 /// auth and signed-out routes as well as inside the tab shell. The shell
 /// supplies its bottom clearance through [overlayBottomInsetProvider] so the
 /// toast sits above the nav/FAB; the overlay never blocks the stage outside
-/// the toast itself.
+/// the toast itself. While a modal sheet or dialog is presented the toast is
+/// suppressed and its auto-dismiss timer is paused, then resumes on close so
+/// it can never intercept or obscure modal controls.
 class NoticeToastOverlay extends ConsumerStatefulWidget {
   /// Creates a notice toast overlay, optionally wrapping [child].
   const new({super.key, this.child, this.bottomInset});
@@ -34,53 +36,134 @@ class NoticeToastOverlay extends ConsumerStatefulWidget {
 }
 
 class _NoticeToastOverlayState extends ConsumerState<NoticeToastOverlay> {
-  Timer? _dismissTimer;
+  Timer? _holdTimer;
+  Timer? _exitTimer;
   NoticeEvent? _lastCurrent;
+  NoticeEvent? _exitEvent;
   NoticeEvent? _namesEvent;
   Future<NoticeNames>? _namesFuture;
+  bool _exiting = false;
+  bool _modalOpen = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _handleState(ref.read(noticeControllerProvider));
+      if (!mounted) {
+        return;
       }
+      _modalOpen = ref.read(modalRouteDepthProvider) > 0;
+      _handleState(ref.read(noticeControllerProvider));
     });
   }
 
   @override
   void dispose() {
-    _dismissTimer?.cancel();
+    _holdTimer?.cancel();
+    _exitTimer?.cancel();
     super.dispose();
+  }
+
+  void _cancelTimers() {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _exitTimer?.cancel();
+    _exitTimer = null;
   }
 
   void _handleState(NoticeState state) {
     final current = state.current;
     if (current == null) {
-      _dismissTimer?.cancel();
-      _dismissTimer = null;
+      _cancelTimers();
       _lastCurrent = null;
+      _exitEvent = null;
+      _exiting = false;
       return;
     }
-    if (current != _lastCurrent || _dismissTimer == null) {
-      _scheduleDismiss(current);
+    if (current != _lastCurrent) {
+      _cancelTimers();
+      _lastCurrent = current;
+      _exitEvent = null;
+      _exiting = false;
+      if (!_modalOpen) {
+        _scheduleHold(current);
+      }
+      return;
+    }
+    if (!_modalOpen && !_exiting && _holdTimer == null && _exitTimer == null) {
+      _scheduleHold(current);
     }
   }
 
-  void _scheduleDismiss(NoticeEvent event) {
-    _dismissTimer?.cancel();
-    _lastCurrent = event;
-    _dismissTimer = Timer(OperationalTimings.noticeToastHold, () {
-      _dismissTimer = null;
+  void _handleModalChanged(bool open) {
+    if (_modalOpen == open) {
+      return;
+    }
+    _modalOpen = open;
+    if (open) {
+      _cancelTimers();
+      _exitEvent = null;
+      _exiting = false;
+      return;
+    }
+    final current = ref.read(noticeControllerProvider).current;
+    if (current != null) {
+      _lastCurrent = current;
+      _exitEvent = null;
+      _exiting = false;
+      _scheduleHold(current);
+    }
+  }
+
+  void _scheduleHold(NoticeEvent event) {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    if (_modalOpen) {
+      return;
+    }
+    _holdTimer = Timer(OperationalTimings.noticeToastHold, () {
+      _holdTimer = null;
+      if (mounted) {
+        _beginExit(event);
+      }
+    });
+  }
+
+  void _beginExit(NoticeEvent event) {
+    if (!mounted || _modalOpen || _exiting) {
+      return;
+    }
+    final current = ref.read(noticeControllerProvider).current;
+    if (current != event) {
+      return;
+    }
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    final motion = TeiloMotion.resolve(context);
+    final duration = motion.bannerOut;
+    if (motion.reducedMotion || duration.inMicroseconds <= 0) {
+      ref.read(noticeControllerProvider.notifier).dismiss();
+      return;
+    }
+    setState(() {
+      _exiting = true;
+      _exitEvent = event;
+    });
+    _exitTimer?.cancel();
+    _exitTimer = Timer(duration, () {
+      _exitTimer = null;
       if (!mounted) {
         return;
       }
-      final current = ref.read(noticeControllerProvider).current;
-      if (current == event) {
+      final active = ref.read(noticeControllerProvider).current;
+      if (active == event && !_modalOpen) {
         ref.read(noticeControllerProvider.notifier).dismiss();
       }
     });
+  }
+
+  void _requestDismiss(NoticeEvent event) {
+    _beginExit(event);
   }
 
   Future<NoticeNames> _loadNames(
@@ -112,44 +195,72 @@ class _NoticeToastOverlayState extends ConsumerState<NoticeToastOverlay> {
     ref.listen<NoticeState>(noticeControllerProvider, (previous, next) {
       _handleState(next);
     });
+    ref.listen<bool>(
+      modalRouteDepthProvider.select((depth) => depth > 0),
+      (previous, next) => _handleModalChanged(next),
+    );
     final l10n = AppLocalizations.of(context)!;
     final current = ref.watch(noticeControllerProvider).current;
     final modalOpen = ref.watch(modalRouteDepthProvider) > 0;
     final child = widget.child ?? const SizedBox.expand();
     final padding = MediaQuery.paddingOf(context);
     final shellInset = ref.watch(overlayBottomInsetProvider);
+    final motion = TeiloMotion.resolve(context);
     final bottom =
         widget.bottomInset ??
         padding.bottom + (shellInset > 0 ? shellInset : TeiloSpacing.x20);
     final left = math.max(TeiloSpacing.x6, padding.left);
     final right = math.max(TeiloSpacing.x6, padding.right);
+    final visible = current != null && !modalOpen;
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
         child,
-        if (current != null)
+        if (visible)
           Positioned(
             left: left,
             right: right,
             bottom: bottom,
-            child: IgnorePointer(
-              ignoring: modalOpen,
-              child: FutureBuilder<NoticeNames>(
-                key: ValueKey<NoticeEvent>(current),
-                future: _namesFor(current, l10n),
-                builder: (context, snapshot) {
-                  final text = noticeCopyForEvent(
-                    l10n,
-                    current,
-                    names: snapshot.data ?? const NoticeNames(),
-                  );
-                  return TeiloNoticeToast(
-                    text,
-                    () => ref.read(noticeControllerProvider.notifier).dismiss(),
-                    key: const Key('notice-toast'),
-                  );
-                },
-              ),
+            child: Builder(
+              builder: (context) {
+                final event = current;
+                final exiting = _exiting && _exitEvent == event;
+                final toast = FutureBuilder<NoticeNames>(
+                  key: ValueKey<NoticeEvent>(event),
+                  future: _namesFor(event, l10n),
+                  builder: (context, snapshot) {
+                    final text = noticeCopyForEvent(
+                      l10n,
+                      event,
+                      names: snapshot.data ?? const NoticeNames(),
+                    );
+                    return TeiloNoticeToast(
+                      text,
+                      () => _requestDismiss(event),
+                      key: const Key('notice-toast'),
+                    );
+                  },
+                );
+                if (motion.reducedMotion) {
+                  return toast;
+                }
+                return AnimatedSlide(
+                  offset: exiting
+                      ? const Offset(
+                          0,
+                          -TeiloComponentMetrics.noticeSlideOffset,
+                        )
+                      : Offset.zero,
+                  duration: motion.bannerOut,
+                  curve: motion.easeStandard,
+                  child: AnimatedScale(
+                    scale: exiting ? TeiloComponentMetrics.noticeScaleFrom : 1,
+                    duration: motion.bannerOut,
+                    curve: motion.easeStandard,
+                    child: toast,
+                  ),
+                );
+              },
             ),
           ),
       ],

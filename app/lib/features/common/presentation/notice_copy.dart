@@ -236,6 +236,7 @@ String noticeCopyForEvent(
     AccountDeleteFailedNotice(:final offline) =>
       offline ? l10n.accountDeleteError : l10n.accountDeleteServerError,
     SyncFailedNotice() => l10n.syncFailedNotice,
+    SignOutFailedNotice() => l10n.signOutFailedNotice,
     SignedOutDiscardedNotice() => l10n.signedOutDiscardedNotice,
   };
 }

@@ -960,10 +960,11 @@ are from `theme-tokens.md`.
   - **Left groups** — `Read-only history` → Left groups
   - **About** — `Version, licences, source` → About
   - account actions tile: **Sign out** — `Unsynced changes are checked first` (opens Sign out
-    sheet only if pending > 0; otherwise signs out after draining, see §5.32); **Delete account**
-    (rose) — `Anonymises you · group history stays correct` → confirm sheet.
+    sheet only if pending > 0; otherwise signs out after draining with a disabled row and
+    `Signing out…` while in flight, see §5.32); **Delete account** (rose) — `Anonymises you ·
+    group history stays correct` → confirm sheet.
   - footer `Teilo 0.1 · MIT` · `No telemetry`.
-- **States:** idle, syncing, pending, offline, retrying; all local content.
+- **States:** idle, syncing, pending, offline, retrying, signing out; all local content.
 - **Motion:** tab transition; content stagger, sync status text/dot transition 300 ms.
 
 ### 5.22 Profile edit
@@ -1227,7 +1228,10 @@ are from `theme-tokens.md`.
   with notice "Signed out. Unsynced changes were discarded." **Sign out** clean wipes local DB
   and lands Welcome. Cancel closes.
 - **States:** pending, clean, syncing, offline retry (stays pending; discard remains available),
-  error notice.
+  error notice. A failed sign-out/wipe keeps the session and data, shows inline
+  `Couldn't sign out. Your session and data are still on this device.` in the sheet, and
+  enqueues the same typed notice for after the sheet closes; a failed manual Sync now shows
+  `Couldn't sync. Your changes are safe on this device.` and keeps discard available.
 - **Motion:** hsheet; label updates; notice toast.
 
 ### 5.33 Confirm sheet
@@ -1316,10 +1320,12 @@ dismiss.
   `You left this group.` (no rejected edit) or `You left this group; your edit was not applied.`
   (a pending edit was dropped); cursor-reset refresh renders `This device was refreshed from the
   server to stay in sync.`; other typed events use the existing §5.2–§5.34 copy, and a manual
-  sync failure renders `Couldn't sync. Your changes are safe on this device.`. Notices are
-  hosted once at the app root so auth/signed-out routes render them too; while a compact sheet or
-  dialog is open the toast stays visible but does not receive pointers so sheet actions remain
-  reachable.
+  sync failure renders `Couldn't sync. Your changes are safe on this device.`; a failed
+  sign-out/wipe renders `Couldn't sign out. Your session and data are still on this device.`.
+  Notices are hosted once at the app root so auth/signed-out routes render them too; while a
+  compact sheet or dialog is open the root toast is suppressed and its auto-dismiss hold pauses,
+  resuming after the modal route closes so notices surface on the underlying screen (failure
+  feedback inside a sheet is shown inline).
 - **Unknown group snapshot:** if a sync/change row references a group missing locally, client
   fetches `GET /v1/groups/{id}/snapshot` and merges; while fetching show an inline loading card
   in that group screen only (not a global spinner), error with Retry. Direct Group settings and
@@ -1394,8 +1400,8 @@ implementation):
 | Profile | `How you appear to groups`, `Display name`, `Avatar colour`, `Deterministic if untouched`, `Email · read-only`, `Email is managed by your sign-in provider. Changing it happens in Supabase Auth, not in Teilo.`, `Save profile` |
 | Left groups | `Read-only history`, `Left groups`, lede, `No left groups` / `When you leave a group it appears here, read-only.`, `Read-only`, `Left`, read-only notes |
 | Auth | `Teilo · expense splitting`, `Split expenses with friends, offline-first, in each group’s own currency. Money that is always right.`, `Sign in`, `Create an account`, `Welcome back`, `Your groups are on this device`, `Email`, `Password`, `Forgot password?`, `or continue with`, `Continue with Google`, `Continue with Apple`, `New to Teilo?`, `Already have an account?`, `Check your email`, `Check your inbox`, `Send reset link`, `Reset password`, `Password updated`, `Server address`, `Before you change the server`, `Use this server`, `Change server`, `Open source · MIT`, `No telemetry` |
-| Confirm/sheets | `Please confirm`, `Please confirm` variants §5.33, `Sync status`, `Done`, `Status`, `Everything is up to date.`, `Pushing and draining the outbox, then pulling changes…`, `Could not reach the server. Retrying automatically.`, `Last synced`, `Not synced yet`, `just now`, `{n} min ago`, `{n} hours ago`, `Pending`, `{n} change(s) waiting`, `Waiting to sync`, `Outbox`, `{from} → {to}`, `Sync now`, `Couldn't sync. Your changes are safe on this device.`, `Sign out`, `Sign out?`, `Unsynced changes`, `Account`, `{n} unsynced change(s)`, `{n} change(s) · Sync now`, `Sign out and discard {n} changes`, `Cancel`, `Add to {group}`, `Nobody new to add`, `Shares a group with you`, `Add` |
-| Notices | `{item} was changed by {actor}; your edit was not applied.`, `This item`, `You left this group.`, `You left this group; your edit was not applied.`, `This device was refreshed from the server to stay in sync.`, `Signed out. Unsynced changes were discarded.`, `now` |
+| Confirm/sheets | `Please confirm`, `Please confirm` variants §5.33, `Sync status`, `Done`, `Status`, `Everything is up to date.`, `Pushing and draining the outbox, then pulling changes…`, `Could not reach the server. Retrying automatically.`, `Last synced`, `Not synced yet`, `just now`, `{n} min ago`, `{n} hours ago`, `Pending`, `{n} change(s) waiting`, `Waiting to sync`, `Outbox`, `{from} → {to}`, `Sync now`, `Couldn't sync. Your changes are safe on this device.`, `Signing out…`, `Sign out`, `Sign out?`, `Unsynced changes`, `Account`, `{n} unsynced change(s)`, `{n} change(s) · Sync now`, `Sign out and discard {n} changes`, `Cancel`, `Add to {group}`, `Nobody new to add`, `Shares a group with you`, `Add` |
+| Notices | `{item} was changed by {actor}; your edit was not applied.`, `This item`, `You left this group.`, `You left this group; your edit was not applied.`, `This device was refreshed from the server to stay in sync.`, `Signed out. Unsynced changes were discarded.`, `Couldn't sign out. Your session and data are still on this device.`, `now` |
 | Empty/error | `No expenses yet`, `No payments yet`, `No friends yet`, `No groups yet`, `No activity yet`, `No left groups`, `No active invite links`, `No open balance`, `Nobody matches “…”`, `No currency matches “…”`, `Expense not found in this group`, `Can’t reach the server` |
 
 ---

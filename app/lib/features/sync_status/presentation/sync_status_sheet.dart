@@ -170,33 +170,37 @@ List<PendingOutboxItem> resolvePendingOutboxItems({
   return items;
 }
 
-/// Watches the pending outbox enriched with local labels for the sheet.
-final StreamProvider<List<PendingOutboxItem>> pendingOutboxItemsProvider =
-    StreamProvider<List<PendingOutboxItem>>((ref) {
+/// Loads pending outbox rows enriched with local labels for the sheet.
+///
+/// The sheet invalidates this provider when the sync controller's pending
+/// count changes, so it only queries local tables while the sheet is open and
+/// does not hold a persistent database watch. English is the only supported
+/// locale (`ui-spec.md` §3.8), so ARB formatting uses the English catalogue.
+final FutureProvider<List<PendingOutboxItem>> pendingOutboxItemsProvider =
+    FutureProvider.autoDispose<List<PendingOutboxItem>>((ref) async {
       final db = ref.watch(appDatabaseProvider);
       final l10n = lookupAppLocalizations(const Locale('en'));
-      return db.outboxDao.watchAll().asyncMap((outbox) async {
-        if (outbox.isEmpty) {
-          return const <PendingOutboxItem>[];
-        }
-        final expenses = await db.select(db.expenses).get();
-        final settlements = await db.select(db.settlements).get();
-        final groups = await db.select(db.groups).get();
-        final profiles = await db.select(db.profiles).get();
-        final comments = await db.select(db.comments).get();
-        if (!ref.mounted) {
-          return const <PendingOutboxItem>[];
-        }
-        return resolvePendingOutboxItems(
-          l10n: l10n,
-          outbox: outbox,
-          expenses: expenses,
-          settlements: settlements,
-          groups: groups,
-          profiles: profiles,
-          comments: comments,
-        );
-      });
+      final outbox = await db.outboxDao.getAll();
+      if (outbox.isEmpty || !ref.mounted) {
+        return const <PendingOutboxItem>[];
+      }
+      final expenses = await db.select(db.expenses).get();
+      final settlements = await db.select(db.settlements).get();
+      final groups = await db.select(db.groups).get();
+      final profiles = await db.select(db.profiles).get();
+      final comments = await db.select(db.comments).get();
+      if (!ref.mounted) {
+        return const <PendingOutboxItem>[];
+      }
+      return resolvePendingOutboxItems(
+        l10n: l10n,
+        outbox: outbox,
+        expenses: expenses,
+        settlements: settlements,
+        groups: groups,
+        profiles: profiles,
+        comments: comments,
+      );
     });
 
 /// Formats the last-synced row value, for example `Sat 19 Dec · just now`.
@@ -268,7 +272,7 @@ class _SyncStatusSheetState extends ConsumerState<SyncStatusSheet> {
     try {
       await ref.read(syncControllerProvider.notifier).syncNow();
       final status = ref.read(syncControllerProvider).status;
-      if (status is SyncRetrying) {
+      if (status is SyncRetrying || status is SyncOffline) {
         failed = true;
       }
     } on Object {
@@ -288,6 +292,14 @@ class _SyncStatusSheetState extends ConsumerState<SyncStatusSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    ref.listen<int>(
+      syncControllerProvider.select((state) => state.pendingCount),
+      (previous, next) {
+        if (previous != next) {
+          ref.invalidate(pendingOutboxItemsProvider);
+        }
+      },
+    );
     final sync = ref.watch(syncControllerProvider);
     final clock = ref.watch(syncClockProvider);
     final pending =
@@ -469,7 +481,7 @@ class _SyncStatusSheetState extends ConsumerState<SyncStatusSheet> {
                   ],
                 ),
               ),
-              if (sync.pendingCount > 0) ...<Widget>[
+              if (pending.isNotEmpty) ...<Widget>[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     TeiloSpacing.x1,
@@ -493,27 +505,26 @@ class _SyncStatusSheetState extends ConsumerState<SyncStatusSheet> {
                     ],
                   ),
                 ),
-                if (pending.isNotEmpty)
-                  TeiloTile(
-                    borderRadius: TeiloRadii.xl,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        for (
-                          var index = 0;
-                          index < pending.length;
-                          index++
-                        ) ...<Widget>[
-                          if (index > 0)
-                            Container(
-                              height: TeiloSpacing.x1 / TeiloSpacing.x2,
-                              color: TeiloColors.lineHairline,
-                            ),
-                          _PendingRow(item: pending[index]),
-                        ],
+                TeiloTile(
+                  borderRadius: TeiloRadii.xl,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      for (
+                        var index = 0;
+                        index < pending.length;
+                        index++
+                      ) ...<Widget>[
+                        if (index > 0)
+                          Container(
+                            height: TeiloSpacing.x1 / TeiloSpacing.x2,
+                            color: TeiloColors.lineHairline,
+                          ),
+                        _PendingRow(item: pending[index]),
                       ],
-                    ),
+                    ],
                   ),
+                ),
               ],
               const SizedBox(height: TeiloSpacing.x8),
               TeiloCta(

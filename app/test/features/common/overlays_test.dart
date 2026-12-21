@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:teilo/app/app.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
@@ -101,6 +103,7 @@ Future<_BannerHarness> _setupBannerHarness(
   WidgetTester tester, {
   String route = '/groups',
   Future<void> Function(AppDatabase db)? seed,
+  TargetPlatform platform = TargetPlatform.iOS,
   bool reducedMotion = false,
   double textScale = 1,
 }) async {
@@ -116,6 +119,7 @@ Future<_BannerHarness> _setupBannerHarness(
     tester,
     authState: const AuthState.signedIn('user-1'),
     bootState: const BootState.readyAuthenticated(testAuthUser),
+    platform: platform,
     database: db,
     syncController: sync,
     reducedMotion: reducedMotion,
@@ -161,11 +165,17 @@ void main() {
       );
       expect(
         teiloOverlayBottomClearance(isIos: false, hasNav: true, hasFab: false),
-        TeiloSizes.navAndroidBottom + TeiloSizes.navAndroidHeight,
+        TeiloSizes.navAndroidBottom +
+            TeiloSizes.navAndroidHeight +
+            TeiloSpacing.x2,
       );
       expect(
         teiloOverlayBottomClearance(isIos: true, hasNav: false, hasFab: true),
         TeiloSizes.fabIosBottom + TeiloSizes.fabIos + TeiloSpacing.x2,
+      );
+      expect(
+        teiloOverlayBottomClearance(isIos: false, hasNav: false, hasFab: true),
+        TeiloSizes.fabAndroidBottom + TeiloSizes.fabAndroid + TeiloSpacing.x2,
       );
       expect(
         teiloOverlayBottomClearance(isIos: true, hasNav: false, hasFab: false),
@@ -199,7 +209,7 @@ void main() {
       expect(find.text('Server changed. Sign in again.'), findsNothing);
       expect(
         tester.getSemantics(find.byType(TeiloNoticeToast)),
-        isSemantics(isLiveRegion: true),
+        isSemantics(role: SemanticsRole.status),
       );
 
       await tester.tap(find.text('OK'));
@@ -228,9 +238,69 @@ void main() {
       expect(find.text('Server changed. Sign in again.'), findsOneWidget);
 
       await tester.pump(OperationalTimings.noticeToastHold);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.byType(TeiloNoticeToast), findsNothing);
       expect(container.read(noticeControllerProvider).isEmpty, isTrue);
+    });
+
+    testWidgets('animates out with slide and scale before removal', (
+      tester,
+    ) async {
+      final container = await _pumpOverlay(tester);
+      container
+          .read(noticeControllerProvider.notifier)
+          .enqueue(const NoticeEvent.serverChanged());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('OK'));
+      await tester.pump();
+      expect(find.byType(TeiloNoticeToast), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(NoticeToastOverlay),
+          matching: find.byType(AnimatedSlide),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NoticeToastOverlay),
+          matching: find.byType(AnimatedScale),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TeiloNoticeToast), findsNothing);
+      expect(container.read(noticeControllerProvider).isEmpty, isTrue);
+    });
+
+    testWidgets('suppresses while modal is open, pauses timer and resumes', (
+      tester,
+    ) async {
+      final container = await _pumpOverlay(tester);
+      container
+          .read(noticeControllerProvider.notifier)
+          .enqueue(const NoticeEvent.serverChanged());
+      await tester.pump();
+      expect(find.byType(TeiloNoticeToast), findsOneWidget);
+
+      container.read(modalRouteDepthProvider.notifier).add(1);
+      await tester.pump();
+      expect(find.byType(TeiloNoticeToast), findsNothing);
+      await tester.pump(OperationalTimings.noticeToastHold * 2);
+      expect(find.byType(TeiloNoticeToast), findsNothing);
+      expect(
+        container.read(noticeControllerProvider).current,
+        const ServerChangedNotice(),
+      );
+
+      container.read(modalRouteDepthProvider.notifier).add(-1);
+      await tester.pump();
+      expect(find.byType(TeiloNoticeToast), findsOneWidget);
+      expect(find.text('Server changed. Sign in again.'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TeiloNoticeToast), findsNothing);
     });
 
     testWidgets('is non-blocking and leaves underlying controls tappable', (
@@ -362,6 +432,65 @@ void main() {
       expect(h.harness.path, '/groups/g1/payments');
     });
 
+    testWidgets('group-only event opens group detail', (tester) async {
+      final h = await _setupBannerHarness(
+        tester,
+        seed: (db) async {
+          await seedGroup(db, id: 'g1', name: 'Lisbon Weekend');
+          await seedMember(db, groupId: 'g1', userId: 'user-1', role: 'owner');
+        },
+      );
+      h.stream.add(_bannerEvent(type: 'member_joined'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('in-app-banner')));
+      await tester.pumpAndSettle();
+      expect(h.harness.path, '/groups/g1');
+    });
+
+    testWidgets('group without own membership falls back to Groups', (
+      tester,
+    ) async {
+      final h = await _setupBannerHarness(
+        tester,
+        seed: (db) async {
+          await seedGroup(db, id: 'g1', name: 'Lisbon Weekend');
+        },
+      );
+      h.stream.add(_bannerEvent());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('in-app-banner')));
+      await tester.pumpAndSettle();
+      expect(h.harness.path, '/groups');
+    });
+
+    testWidgets(
+      'exit uses slide and scale motion without opacity or saveLayer',
+      (tester) async {
+        final h = await _setupBannerHarness(tester);
+        h.stream.add(_bannerEvent());
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byKey(const Key('in-app-banner')),
+          const Offset(0, -120),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final slide = tester.widget<SlideTransition>(
+          find.byKey(const Key('in-app-banner-exit')),
+        );
+        expect(slide.position.value.dy, lessThan(0));
+        expect(
+          find.descendant(
+            of: find.byType(InAppBanner),
+            matching: find.byType(AnimatedOpacity),
+          ),
+          findsNothing,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('in-app-banner')), findsNothing);
+      },
+    );
+
     testWidgets('left group target opens left group detail safely', (
       tester,
     ) async {
@@ -420,6 +549,19 @@ void main() {
       expect(find.byKey(const Key('in-app-banner')), findsNothing);
     });
 
+    testWidgets('banner clears Android navigation', (tester) async {
+      final h = await _setupBannerHarness(
+        tester,
+        platform: TargetPlatform.android,
+      );
+      h.stream.add(_bannerEvent());
+      await tester.pumpAndSettle();
+      final banner = tester.getRect(find.byKey(const Key('in-app-banner')));
+      final bar = tester.getRect(find.byKey(const Key('teilo-android-bar')));
+      expect(banner.bottom, lessThan(bar.top));
+      expect(banner.top, greaterThanOrEqualTo(TeiloSizes.bannerTopAndroid));
+    });
+
     testWidgets('new event replaces current banner', (tester) async {
       final h = await _setupBannerHarness(tester);
       h.stream.add(_bannerEvent(body: 'First event'));
@@ -457,6 +599,78 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('in-app-banner')), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Overlay clearance and legacy host', () {
+    testWidgets('notice clears Android navigation', (tester) async {
+      final db = openTestDatabase();
+      addTearDown(db.close);
+      final harness = await pumpTeiloRouter(
+        tester,
+        authState: const AuthState.signedIn('user-1'),
+        bootState: const BootState.readyAuthenticated(testAuthUser),
+        platform: TargetPlatform.android,
+        database: db,
+      );
+      harness.container
+          .read(noticeControllerProvider.notifier)
+          .enqueue(const NoticeEvent.serverChanged());
+      await tester.pumpAndSettle();
+      final toast = tester.getRect(find.byType(TeiloNoticeToast));
+      final bar = tester.getRect(find.byKey(const Key('teilo-android-bar')));
+      expect(toast.bottom, lessThanOrEqualTo(bar.top));
+    });
+
+    testWidgets('notice clears the group detail FAB', (tester) async {
+      final db = openTestDatabase();
+      addTearDown(db.close);
+      await seedProfile(db, id: 'user-1', displayName: 'Alice');
+      await seedGroup(db, id: 'g1', name: 'Lisbon Weekend');
+      await seedMember(db, groupId: 'g1', userId: 'user-1', role: 'owner');
+      final harness = await pumpTeiloRouter(
+        tester,
+        authState: const AuthState.signedIn('user-1'),
+        bootState: const BootState.readyAuthenticated(testAuthUser),
+        database: db,
+      );
+      harness.router.go('/groups/g1');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('group-fab')), findsOneWidget);
+
+      harness.container
+          .read(noticeControllerProvider.notifier)
+          .enqueue(const NoticeEvent.serverChanged());
+      await tester.pumpAndSettle();
+      final toast = tester.getRect(find.byType(TeiloNoticeToast));
+      final fab = tester.getRect(find.byKey(const Key('group-fab')));
+      expect(toast.bottom, lessThanOrEqualTo(fab.top));
+    });
+
+    testWidgets('legacy TeiloApp home hosts the root notice overlay', (
+      tester,
+    ) async {
+      final container = ProviderContainer();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+      });
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TeiloApp(
+            autoBoot: false,
+            home: Scaffold(body: Text('Legacy home')),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Legacy home'), findsOneWidget);
+      container
+          .read(noticeControllerProvider.notifier)
+          .enqueue(const NoticeEvent.serverChanged());
+      await tester.pumpAndSettle();
+      expect(find.text('Server changed. Sign in again.'), findsOneWidget);
     });
   });
 

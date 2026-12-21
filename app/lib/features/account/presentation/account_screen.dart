@@ -113,16 +113,21 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (!mounted) {
         return;
       }
+      ref.read(noticeControllerProvider.notifier).clear();
       final router = GoRouter.maybeOf(context);
       if (router != null) {
         router.go(TeiloRoutes.welcome);
       }
     } on Object {
-      if (mounted) {
-        setState(() {
-          _signingOut = false;
-        });
+      if (!mounted) {
+        return;
       }
+      setState(() {
+        _signingOut = false;
+      });
+      ref
+          .read(noticeControllerProvider.notifier)
+          .enqueue(const NoticeEvent.signOutFailed());
     }
   }
 
@@ -343,8 +348,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         key: const Key('account-row-sign-out'),
                         showChevron: false,
                         title: l10n.accountSignOut,
-                        subtitle: l10n.accountSignOutSub,
-                        onTap: () => unawaited(_signOut()),
+                        subtitle: _signingOut
+                            ? l10n.accountSigningOut
+                            : l10n.accountSignOutSub,
+                        trailing: _signingOut
+                            ? const Icon(
+                                LucideIcons.loaderCircle,
+                                size: TeiloSizes.iconSmall,
+                                color: TeiloColors.signal,
+                              )
+                            : null,
+                        onTap: _signingOut ? null : () => unawaited(_signOut()),
                       ),
                       SettingsRow(
                         key: const Key('account-row-delete-account'),
