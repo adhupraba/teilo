@@ -267,7 +267,7 @@ void main() {
       expect(find.byType(JoinPreviewScreen), findsOneWidget);
     });
 
-    testWidgets('auth routes expose all placeholder screens', (tester) async {
+    testWidgets('auth routes expose all auth screens', (tester) async {
       final harness = await pumpTeiloRouter(
         tester,
         authState: const AuthState.signedOut(),
@@ -298,7 +298,7 @@ void main() {
       }
     });
 
-    testWidgets('route params and query tabs propagate to placeholders', (
+    testWidgets('route params and query tabs propagate to screens', (
       tester,
     ) async {
       final harness = await pumpTeiloRouter(

@@ -323,3 +323,64 @@ Future<ProviderContainer> pumpJoinPreviewScreen(
   }
   return container;
 }
+
+/// Pumps [JoinPreviewScreen] with a mutable token notifier so tests can
+/// exercise `didUpdateWidget` token changes without replacing the State.
+Future<({ProviderContainer container, ValueNotifier<String> token})>
+pumpSwitchableJoinPreviewScreen(
+  WidgetTester tester, {
+  required AppDatabase db,
+  required InviteFlowRepository repository,
+  RecordingSnapshotRefresher? snapshotRefresher,
+  String initialToken = secretInviteToken,
+  String signedInEmail = 'alice@example.com',
+  TargetPlatform platform = TargetPlatform.iOS,
+  bool reducedMotion = false,
+  double textScale = 1,
+  bool settle = true,
+}) async {
+  final token = ValueNotifier<String>(initialToken);
+  addTearDown(token.dispose);
+  final refresher = snapshotRefresher ?? RecordingSnapshotRefresher();
+  final container = ProviderContainer(
+    overrides: <Override>[
+      appDatabaseProvider.overrideWithValue(db),
+      inviteFlowRepositoryProvider.overrideWithValue(repository),
+      inviteSignedInEmailProvider.overrideWith((ref) async => signedInEmail),
+      syncUserIdProvider.overrideWith((ref) => 'user-1'),
+      groupSnapshotRefresherProvider.overrideWithValue(refresher),
+    ],
+  );
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.idle();
+    container.dispose();
+    await tester.idle();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.idle();
+  });
+  debugDefaultTargetPlatformOverride = platform;
+  addTearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+  });
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: TeiloTestHost(
+        platform: platform,
+        textScale: textScale,
+        reducedMotion: reducedMotion,
+        child: ValueListenableBuilder<String>(
+          valueListenable: token,
+          builder: (context, value, child) => JoinPreviewScreen(token: value),
+        ),
+      ),
+    ),
+  );
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+  return (container: container, token: token);
+}

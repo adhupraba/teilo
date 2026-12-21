@@ -161,6 +161,54 @@ void main() {
       },
     );
 
+    test(
+      'retries the same token with one idempotency key until completion',
+      () async {
+        final db = openInviteTestDb();
+        final api = FakeApi()
+          ..enqueueError('acceptInvite', const NetworkFailure())
+          ..enqueueError('acceptInvite', const TimeoutFailure())
+          ..enqueueResult('acceptInvite', fixtureAcceptResponse());
+        final repository = InviteFlowRepository(api: api, db: db);
+
+        await expectLater(
+          repository.accept(secretInviteToken),
+          throwsA(isA<InviteNetworkException>()),
+        );
+        await expectLater(
+          repository.accept(secretInviteToken),
+          throwsA(isA<InviteNetworkException>()),
+        );
+        final accepted = await repository.accept(secretInviteToken);
+
+        expect(accepted.groupId, 'g-porto');
+        expect(api.calls, hasLength(3));
+        expect(api.calls[0].idempotencyKey, api.calls[1].idempotencyKey);
+        expect(api.calls[1].idempotencyKey, api.calls[2].idempotencyKey);
+        expect(api.calls[0].idempotencyKey, isNotEmpty);
+      },
+    );
+
+    test('a different token starts a fresh idempotency key', () async {
+      final db = openInviteTestDb();
+      final api = FakeApi()
+        ..enqueueError('acceptInvite', const NetworkFailure())
+        ..enqueueError('acceptInvite', const NetworkFailure());
+      final repository = InviteFlowRepository(api: api, db: db);
+
+      await expectLater(
+        repository.accept('token-a'),
+        throwsA(isA<InviteNetworkException>()),
+      );
+      await expectLater(
+        repository.accept('token-b'),
+        throwsA(isA<InviteNetworkException>()),
+      );
+
+      expect(api.calls, hasLength(2));
+      expect(api.calls[0].idempotencyKey, isNot(api.calls[1].idempotencyKey));
+    });
+
     test('exceptions never stringify the invite token', () async {
       final db = openInviteTestDb();
       final api = FakeApi()
@@ -608,6 +656,151 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(refresher.calls, <String>['g-porto']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ignores a stale preview when the token changes in flight', (
+      tester,
+    ) async {
+      final db = openInviteTestDb();
+      final first = Completer<InvitePreview>();
+      final second = Completer<InvitePreview>();
+      final repository = FakeInviteFlowRepository(
+        onPreview: (token) => token == 'token-a' ? first.future : second.future,
+      );
+      final harness = await pumpSwitchableJoinPreviewScreen(
+        tester,
+        db: db,
+        repository: repository,
+        initialToken: 'token-a',
+        settle: false,
+      );
+      expect(repository.previewTokens, <String>['token-a']);
+
+      harness.token.value = 'token-b';
+      await tester.pump();
+      expect(repository.previewTokens, <String>['token-a', 'token-b']);
+
+      second.complete(fixtureInvitePreview(groupName: 'Porto Beta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Porto Beta'), findsOneWidget);
+
+      first.complete(fixtureInvitePreview(groupName: 'Porto Alpha'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Porto Beta'), findsOneWidget);
+      expect(find.text('Porto Alpha'), findsNothing);
+      expect(find.byType(InviteExpiredScreen), findsNothing);
+    });
+
+    testWidgets('ignores a stale preview error when the token changes', (
+      tester,
+    ) async {
+      final db = openInviteTestDb();
+      final first = Completer<InvitePreview>();
+      final repository = FakeInviteFlowRepository(
+        onPreview: (token) async {
+          if (token == 'token-a') {
+            return await first.future;
+          }
+          return fixtureInvitePreview(groupName: 'Porto Beta');
+        },
+      );
+      final harness = await pumpSwitchableJoinPreviewScreen(
+        tester,
+        db: db,
+        repository: repository,
+        initialToken: 'token-a',
+        settle: false,
+      );
+
+      harness.token.value = 'token-b';
+      await tester.pumpAndSettle();
+      expect(find.text('Porto Beta'), findsOneWidget);
+
+      first.completeError(const InviteExpiredException());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Porto Beta'), findsOneWidget);
+      expect(find.byType(InviteExpiredScreen), findsNothing);
+    });
+
+    testWidgets('ignores stale accept completion after a token change', (
+      tester,
+    ) async {
+      final db = openInviteTestDb();
+      final acceptGate = Completer<InviteAcceptResponse>();
+      final repository = FakeInviteFlowRepository(
+        onPreview: (token) async => fixtureInvitePreview(
+          groupId: token == 'token-a' ? 'g-alpha' : 'g-beta',
+          groupName: token == 'token-a' ? 'Porto Alpha' : 'Porto Beta',
+        ),
+        onAccept: (_) => acceptGate.future,
+      );
+      final refresher = RecordingSnapshotRefresher();
+      final harness = await pumpSwitchableJoinPreviewScreen(
+        tester,
+        db: db,
+        repository: repository,
+        snapshotRefresher: refresher,
+        initialToken: 'token-a',
+      );
+      expect(find.text('Porto Alpha'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('join-cta')));
+      await tester.pump();
+      expect(repository.acceptTokens, <String>['token-a']);
+      expect(find.text('JOINING…'), findsOneWidget);
+
+      harness.token.value = 'token-b';
+      await tester.pumpAndSettle();
+      expect(find.text('Porto Beta'), findsOneWidget);
+      expect(find.text('JOIN PORTO BETA'), findsOneWidget);
+
+      acceptGate.complete(fixtureAcceptResponse(groupId: 'g-alpha'));
+      await tester.pumpAndSettle();
+
+      expect(refresher.calls, isEmpty);
+      expect(find.text('Porto Beta'), findsOneWidget);
+      expect(find.byType(InviteExpiredScreen), findsNothing);
+      expect(find.byKey(const Key('join-error-card')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ignores stale accept error and notice after a token change', (
+      tester,
+    ) async {
+      final db = openInviteTestDb();
+      final acceptGate = Completer<InviteAcceptResponse>();
+      final repository = FakeInviteFlowRepository(
+        onPreview: (token) async => fixtureInvitePreview(
+          groupId: token == 'token-a' ? 'g-alpha' : 'g-beta',
+          groupName: token == 'token-a' ? 'Porto Alpha' : 'Porto Beta',
+        ),
+        onAccept: (_) => acceptGate.future,
+      );
+      final container = await pumpSwitchableJoinPreviewScreen(
+        tester,
+        db: db,
+        repository: repository,
+        initialToken: 'token-a',
+      );
+      await tester.tap(find.byKey(const Key('join-cta')));
+      await tester.pump();
+
+      container.token.value = 'token-b';
+      await tester.pumpAndSettle();
+      expect(find.text('Porto Beta'), findsOneWidget);
+
+      acceptGate.completeError(const InviteMemberLimitException());
+      await tester.pumpAndSettle();
+
+      expect(
+        container.container.read(noticeControllerProvider).current,
+        isNull,
+      );
+      expect(find.text('Porto Beta'), findsOneWidget);
+      expect(find.byKey(const Key('join-error-card')), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

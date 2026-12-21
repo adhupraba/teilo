@@ -104,10 +104,12 @@ InviteFlowException mapInviteFailure(ApiFailure failure) {
 /// command followed by a snapshot refresh for unknown groups.
 class InviteFlowRepository {
   /// Creates a repository over the typed API client and local database.
-  const new({required this._api, required this._db});
+  new({required this._api, required this._db});
 
   final ApiClient _api;
   final AppDatabase _db;
+  String? _acceptKey;
+  String? _acceptToken;
 
   /// Fetches the authenticated preview for [token].
   ///
@@ -123,17 +125,43 @@ class InviteFlowRepository {
   }
 
   /// Accepts the invite [token] and caches the returned membership locally.
+  ///
+  /// Retries for the same token reuse the attempt's idempotency key so a
+  /// timeout after server commit can safely be retried; a different token or a
+  /// completed/terminal attempt starts a fresh key.
   Future<InviteAcceptResponse> accept(String token) async {
+    final key = _idempotencyKeyFor(token);
     try {
       final accepted = await _api.acceptInvite(
         token,
-        context: MutationContext(idempotencyKey: generateIdempotencyKey()),
+        context: MutationContext(idempotencyKey: key),
       );
       await _persistMembership(accepted.membership);
+      _clearAcceptKey();
       return accepted;
     } on ApiFailure catch (failure) {
-      throw mapInviteFailure(failure);
+      final mapped = mapInviteFailure(failure);
+      if (mapped is! InviteNetworkException) {
+        _clearAcceptKey();
+      }
+      throw mapped;
     }
+  }
+
+  String _idempotencyKeyFor(String token) {
+    final existing = _acceptKey;
+    if (existing == null || _acceptToken != token) {
+      _acceptToken = token;
+      final key = generateIdempotencyKey();
+      _acceptKey = key;
+      return key;
+    }
+    return existing;
+  }
+
+  void _clearAcceptKey() {
+    _acceptKey = null;
+    _acceptToken = null;
   }
 
   Future<void> _persistMembership(GroupMember membership) {

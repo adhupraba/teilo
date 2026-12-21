@@ -79,6 +79,8 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
   InvitePreview? _preview;
   String? _joinError;
   bool _joining = false;
+  int _loadGeneration = 0;
+  int _joinGeneration = 0;
 
   @override
   void initState() {
@@ -98,10 +100,21 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
     }
   }
 
+  bool _isCurrentLoad(int generation, String token) {
+    return mounted && generation == _loadGeneration && token == widget.token;
+  }
+
+  bool _isCurrentJoin(int generation, String token) {
+    return mounted && generation == _joinGeneration && token == widget.token;
+  }
+
   Future<void> _loadPreview() async {
     if (!mounted) {
       return;
     }
+    final generation = ++_loadGeneration;
+    _joinGeneration++;
+    final token = widget.token;
     setState(() {
       _phase = _JoinPhase.loading;
       _preview = null;
@@ -111,8 +124,8 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
     try {
       final preview = await ref
           .read(inviteFlowRepositoryProvider)
-          .preview(widget.token);
-      if (!mounted) {
+          .preview(token);
+      if (!_isCurrentLoad(generation, token)) {
         return;
       }
       setState(() {
@@ -120,7 +133,7 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
         _preview = preview;
       });
     } on InviteExpiredException {
-      if (!mounted) {
+      if (!_isCurrentLoad(generation, token)) {
         return;
       }
       setState(() {
@@ -129,7 +142,7 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
         _joinError = null;
       });
     } on InviteInvalidException {
-      if (!mounted) {
+      if (!_isCurrentLoad(generation, token)) {
         return;
       }
       setState(() {
@@ -138,7 +151,7 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
         _joinError = null;
       });
     } on Object {
-      if (!mounted) {
+      if (!_isCurrentLoad(generation, token)) {
         return;
       }
       setState(() {
@@ -154,6 +167,8 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
     if (_joining || preview == null || _phase != _JoinPhase.content) {
       return;
     }
+    final token = widget.token;
+    final generation = ++_joinGeneration;
     setState(() {
       _joining = true;
       _joinError = null;
@@ -161,9 +176,15 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
     try {
       final accepted = await ref
           .read(inviteFlowRepositoryProvider)
-          .accept(widget.token);
+          .accept(token);
+      if (!mounted || !_isCurrentJoin(generation, token)) {
+        return;
+      }
       final db = ref.read(appDatabaseProvider);
       final existing = await db.groupsDao.getGroup(accepted.groupId);
+      if (!mounted || !_isCurrentJoin(generation, token)) {
+        return;
+      }
       if (existing == null) {
         try {
           await ref
@@ -173,7 +194,7 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
           // The Group detail route retries the unknown-group snapshot itself.
         }
       }
-      if (!mounted) {
+      if (!mounted || !_isCurrentJoin(generation, token)) {
         return;
       }
       final router = GoRouter.maybeOf(context);
@@ -185,7 +206,7 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
         _joining = false;
       });
     } on InviteExpiredException {
-      if (!mounted) {
+      if (!mounted || !_isCurrentJoin(generation, token)) {
         return;
       }
       setState(() {
@@ -195,7 +216,7 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
         _joinError = null;
       });
     } on InviteInvalidException {
-      if (!mounted) {
+      if (!mounted || !_isCurrentJoin(generation, token)) {
         return;
       }
       setState(() {
@@ -205,7 +226,7 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
         _joinError = null;
       });
     } on InviteMemberLimitException {
-      if (!mounted) {
+      if (!mounted || !_isCurrentJoin(generation, token)) {
         return;
       }
       setState(() {
@@ -221,7 +242,7 @@ class _JoinPreviewScreenState extends ConsumerState<JoinPreviewScreen> {
             ),
           );
     } on Object {
-      if (!mounted) {
+      if (!mounted || !_isCurrentJoin(generation, token)) {
         return;
       }
       setState(() {

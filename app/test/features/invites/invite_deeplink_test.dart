@@ -9,7 +9,9 @@ import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/auth/auth_gateway.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/features/auth/presentation/check_email_screen.dart';
 import 'package:teilo/features/auth/presentation/sign_in_screen.dart';
+import 'package:teilo/features/auth/presentation/sign_up_screen.dart';
 import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
@@ -332,6 +334,113 @@ void main() {
       expect(find.textContaining(secretInviteToken), findsNothing);
       expect(logs.join('\n'), isNot(contains(secretInviteToken)));
     });
+
+    testWidgets(
+      'signed-out invite deep link resumes preview after immediate sign-up',
+      (tester) async {
+        final api = FakeApi();
+        final gateway = FakeAuthGateway();
+        final listener = TestAppLinkListener(
+          initial: Uri.parse('teilo://invite/$secretInviteToken'),
+        );
+        addTearDown(listener.dispose);
+        final logs = _captureDebugPrint();
+        final harness = await AuthHarness.start(
+          initialGateway: gateway,
+          appLinkListener: listener,
+          apiClientFactory: (baseUrl, tokenProvider, onSignOut) => api,
+          extraOverrides: <Override>[
+            currencyCatalogProvider.overrideWith((ref) async => catalog),
+          ],
+        );
+        api.enqueueResult('previewInvite', fixtureInvitePreview());
+        await harness.pumpApp(tester);
+        expect(harness.path, '/welcome');
+        expect(find.byType(WelcomeScreen), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('welcome-sign-up')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SignUpScreen), findsOneWidget);
+        expect(harness.path, '/sign-up');
+        expect(
+          harness.uri.queryParameters['redirect'],
+          '/invite/$secretInviteToken',
+        );
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'Alice');
+        await tester.enterText(fields.at(1), 'alice@example.com');
+        await tester.enterText(fields.at(2), 'password-1');
+        await tester.tap(find.byKey(const Key('sign-up-cta')));
+        await tester.pumpAndSettle();
+
+        expect(gateway.signUpDisplayNames, <String>['Alice']);
+        expect(gateway.signUpRedirects, <String?>[AuthRedirects.authCallback]);
+        expect(harness.path, '/invite/$secretInviteToken');
+        expect(find.byType(JoinPreviewScreen), findsOneWidget);
+        expect(find.text('Porto Spring'), findsOneWidget);
+        expect(find.textContaining(secretInviteToken), findsNothing);
+        expect(logs.join('\n'), isNot(contains(secretInviteToken)));
+      },
+    );
+
+    testWidgets(
+      'signed-out invite resumes preview through sign-up email confirmation',
+      (tester) async {
+        final api = FakeApi();
+        final gateway = FakeAuthGateway(
+          signUpResult: const SignUpResult(requiresEmailConfirmation: true),
+        );
+        final listener = TestAppLinkListener(
+          initial: Uri.parse('teilo://invite/$secretInviteToken'),
+        );
+        addTearDown(listener.dispose);
+        final logs = _captureDebugPrint();
+        final harness = await AuthHarness.start(
+          initialGateway: gateway,
+          appLinkListener: listener,
+          apiClientFactory: (baseUrl, tokenProvider, onSignOut) => api,
+          extraOverrides: <Override>[
+            currencyCatalogProvider.overrideWith((ref) async => catalog),
+          ],
+        );
+        api.enqueueResult('previewInvite', fixtureInvitePreview());
+        await harness.pumpApp(tester);
+        expect(harness.path, '/welcome');
+
+        await tester.tap(find.byKey(const Key('welcome-sign-up')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SignUpScreen), findsOneWidget);
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'Alice');
+        await tester.enterText(fields.at(1), 'alice@example.com');
+        await tester.enterText(fields.at(2), 'password-1');
+        await tester.tap(find.byKey(const Key('sign-up-cta')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CheckEmailScreen), findsOneWidget);
+        expect(harness.path, '/check-email');
+        expect(harness.uri.queryParameters['email'], 'alice@example.com');
+        expect(
+          harness.uri.queryParameters['redirect'],
+          '/invite/$secretInviteToken',
+        );
+        expect(find.textContaining(secretInviteToken), findsNothing);
+        expect(logs.join('\n'), isNot(contains(secretInviteToken)));
+
+        listener.emit(
+          Uri.parse('https://teilo.app/auth/callback?code=mail-code-1'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(gateway.exchangeCodes, <String>['mail-code-1']);
+        expect(harness.path, '/invite/$secretInviteToken');
+        expect(find.byType(JoinPreviewScreen), findsOneWidget);
+        expect(find.text('Porto Spring'), findsOneWidget);
+        expect(find.textContaining(secretInviteToken), findsNothing);
+        expect(logs.join('\n'), isNot(contains(secretInviteToken)));
+      },
+    );
 
     testWidgets(
       'accepted join fetches snapshot, opens group and stores no invite',
