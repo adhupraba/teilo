@@ -93,11 +93,23 @@ void main() {
     });
   });
 
+  test('DeviceAuthCredentials toString redacts the access token', () {
+    const credentials = DeviceAuthCredentials(
+      baseUrl: 'https://api.example.com',
+      accessToken: 'secret-access-token',
+    );
+    expect(credentials.toString(), isNot(contains('secret-access-token')));
+    expect(credentials.toString(), contains('https://api.example.com'));
+  });
+
   group('DeviceRegistration', () {
     late AppDatabase db;
     late FakePushService push;
     late FakeApi fakeApi;
     late List<String> logs;
+    late List<({String baseUrl, String installationId, String accessToken})>
+    unregisters;
+    String? accessToken = 'access-token-1';
     var signedIn = true;
 
     setUp(() {
@@ -107,6 +119,9 @@ void main() {
       addTearDown(push.dispose);
       fakeApi = FakeApi();
       logs = <String>[];
+      accessToken = 'access-token-1';
+      unregisters =
+          <({String baseUrl, String installationId, String accessToken})>[];
       signedIn = true;
     });
 
@@ -114,6 +129,8 @@ void main() {
       TargetPlatform platform = TargetPlatform.iOS,
       String? Function()? currentUserId,
       Future<api.ApiClient?> Function()? apiClient,
+      Future<DeviceAuthCredentials?> Function()? credentials,
+      DeviceUnregisterer? unregisterer,
     }) {
       return DeviceRegistration(
         db: db,
@@ -121,6 +138,27 @@ void main() {
         apiClient: () async => apiClient == null ? fakeApi : await apiClient(),
         isSignedIn: () => signedIn,
         currentUserId: currentUserId ?? () => 'user-1',
+        credentials:
+            credentials ??
+            () async => signedIn && accessToken != null
+                ? DeviceAuthCredentials(
+                    baseUrl: 'https://api.example.com',
+                    accessToken: accessToken!,
+                  )
+                : null,
+        unregisterer:
+            unregisterer ??
+            ({
+              required baseUrl,
+              required installationId,
+              required accessToken,
+            }) async {
+              unregisters.add((
+                baseUrl: baseUrl,
+                installationId: installationId,
+                accessToken: accessToken,
+              ));
+            },
         platform: () => platform,
         logSink: logs.add,
       );
@@ -396,15 +434,14 @@ void main() {
       'compensates a PUT that completes after sign-out with best-effort DELETE',
       () async {
         await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
-        final gated = _GatedPutApi()
-          ..enqueueResult('putDevice', _device())
-          ..enqueueResult('deleteDevice', null);
+        final gated = _GatedPutApi()..enqueueResult('putDevice', _device());
         final registration = build(apiClient: () async => gated);
         addTearDown(registration.dispose);
 
         final future = registration.ensureRegistered();
         await gated.started.future;
         signedIn = false;
+        accessToken = null;
         registration.reset();
         gated.release.complete();
 
@@ -412,10 +449,15 @@ void main() {
         await pumpEventQueue();
         expect(
           gated.calls.map((call) => '${call.method} ${call.path}').toList(),
-          <String>['PUT /v1/devices/install-1', 'DELETE /v1/devices/install-1'],
+          <String>['PUT /v1/devices/install-1'],
         );
+        expect(unregisters, hasLength(1));
+        expect(unregisters.single.baseUrl, 'https://api.example.com');
+        expect(unregisters.single.installationId, 'install-1');
+        expect(unregisters.single.accessToken, 'access-token-1');
         expect(registration.retryPending, isFalse);
         expect(logs.join('\n'), isNot(contains('fcm-token-1')));
+        expect(logs.join('\n'), isNot(contains('access-token-1')));
       },
     );
 
@@ -425,9 +467,9 @@ void main() {
         await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
         final gated = _GatedPutApi()
           ..enqueueResult('putDevice', _device())
-          ..enqueueResult('deleteDevice', null)
           ..enqueueResult('putDevice', _device(token: 'fcm-token-new'));
         push.token = 'fcm-token-old';
+        accessToken = 'access-token-old';
         final registration = build(apiClient: () async => gated);
         addTearDown(registration.dispose);
 
@@ -436,6 +478,7 @@ void main() {
         signedIn = false;
         registration.reset();
         signedIn = true;
+        accessToken = 'access-token-new';
         registration.reset();
         push.token = 'fcm-token-new';
         final newSession = registration.ensureRegistered();
@@ -459,7 +502,6 @@ void main() {
             .toList();
         expect(ops, <String>[
           'PUT /v1/devices/install-1',
-          'DELETE /v1/devices/install-1',
           'PUT /v1/devices/install-1',
         ]);
         final bodies = gated.calls
@@ -467,6 +509,12 @@ void main() {
             .map((call) => (call.body! as api.RegisterDeviceRequest).pushToken)
             .toList();
         expect(bodies, <String>['fcm-token-old', 'fcm-token-new']);
+        expect(unregisters, hasLength(1));
+        expect(unregisters.single.accessToken, 'access-token-old');
+        expect(
+          gated.calls.where((call) => call.operation == 'deleteDevice'),
+          isEmpty,
+        );
         await pumpEventQueue();
         expect(await registration.ensureRegistered(), isTrue);
       },

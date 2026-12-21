@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -65,6 +67,30 @@ class _RecordingLifecycleSyncController extends SyncController {
   @override
   Future<void> syncNow() async {
     calls.add('syncNow');
+  }
+}
+
+class _GatedPutApi extends FakeApi {
+  final Completer<void> putStarted = Completer<void>();
+  final Completer<void> putRelease = Completer<void>();
+
+  @override
+  Future<api.Device> putDevice(
+    String installationId,
+    api.RegisterDeviceRequest request, {
+    api.IdempotencyKey? idempotencyKey,
+    api.MutationContext? context,
+  }) async {
+    if (!putStarted.isCompleted) {
+      putStarted.complete();
+    }
+    await putRelease.future;
+    return await super.putDevice(
+      installationId,
+      request,
+      idempotencyKey: idempotencyKey,
+      context: context,
+    );
   }
 }
 
@@ -520,6 +546,90 @@ void main() {
         expect(unregisters.single.accessToken, 'access-token-1');
         expect(
           fakeApi.calls.where((call) => call.operation == 'deleteDevice'),
+          isEmpty,
+        );
+      },
+    );
+
+    testWidgets(
+      'late PUT after real sign-out compensates with captured bearer token',
+      (tester) async {
+        final push = FakePushService(token: 'fcm-token-1');
+        addTearDown(push.dispose);
+        final gatedApi = _GatedPutApi()..enqueueResult('putDevice', _device());
+        final unregisters =
+            <({String baseUrl, String installationId, String accessToken})>[];
+
+        final harness = await AuthHarness.start(
+          initialGateway: FakeAuthGateway(restoredSession: _session),
+          apiClientFactory: (baseUrl, tokenProvider, onSignOut) => gatedApi,
+          bootstrapRunner: () async {},
+          pushService: push,
+          deviceUnregisterer:
+              ({
+                required baseUrl,
+                required installationId,
+                required accessToken,
+              }) async {
+                unregisters.add((
+                  baseUrl: baseUrl,
+                  installationId: installationId,
+                  accessToken: accessToken,
+                ));
+              },
+        );
+        await tester.runAsync(() async {
+          await harness.db.localMetaDao.set(
+            LocalMetaKeys.installationId,
+            'install-1',
+          );
+          await harness.db.localMetaDao.set(
+            LocalMetaKeys.serverUrl,
+            'https://api.example.com',
+          );
+          await seedAccountProfile(harness.db);
+        });
+
+        await harness.pumpApp(tester, route: '/groups');
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          for (var i = 0; i < 200 && !gatedApi.putStarted.isCompleted; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+        });
+        expect(gatedApi.putStarted.isCompleted, isTrue);
+        expect(unregisters, isEmpty);
+
+        await tester.runAsync(() async {
+          await harness.container
+              .read(authControllerProvider.notifier)
+              .signOut(discardPending: true);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        await tester.pumpAndSettle();
+        expect(unregisters, hasLength(1));
+        expect(unregisters.single.accessToken, 'access-token-1');
+
+        await tester.runAsync(() async {
+          gatedApi.putRelease.complete();
+          for (var i = 0; i < 200 && unregisters.length < 2; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+        });
+        await tester.pumpAndSettle();
+
+        expect(unregisters, hasLength(2));
+        for (final unregister in unregisters) {
+          expect(unregister.baseUrl, 'https://api.example.com');
+          expect(unregister.installationId, 'install-1');
+          expect(unregister.accessToken, 'access-token-1');
+        }
+        expect(
+          gatedApi.calls.where((call) => call.operation == 'putDevice'),
+          hasLength(1),
+        );
+        expect(
+          gatedApi.calls.where((call) => call.operation == 'deleteDevice'),
           isEmpty,
         );
       },

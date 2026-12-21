@@ -40,6 +40,7 @@ void main() {
   Future<void> Function()? customSyncNow;
   var signedIn = true;
   var ready = true;
+  var currentUser = 'user-1';
 
   setUp(() async {
     db = openGroupsTestDb();
@@ -53,6 +54,7 @@ void main() {
     customSyncNow = null;
     signedIn = true;
     ready = true;
+    currentUser = 'user-1';
     await seedProfile(db, id: 'bob', displayName: 'Bob');
     await seedGroup(db, id: 'g1', name: 'Lisbon Weekend');
     await seedMember(db, groupId: 'g1', userId: 'user-1', role: 'owner');
@@ -94,7 +96,7 @@ void main() {
       navigate: navigations.add,
       enqueueNotice: notices.add,
       isSignedIn: () => signedIn,
-      currentUserId: () => signedIn ? 'user-1' : null,
+      currentUserId: () => signedIn ? currentUser : null,
       isReady: () => ready,
       logSink: logs.add,
     );
@@ -613,6 +615,77 @@ void main() {
         expect(notices.single, const NotificationTargetUnavailableNotice());
       },
     );
+
+    test(
+      'same-user auth refresh keeps pending tap awaiting readiness',
+      () async {
+        ready = false;
+        final router = await buildRouter();
+        router.handleAuthState(const AuthState.signedIn('user-1'));
+        final pending = router.handleTap(
+          const PushMessage(
+            data: <String, String>{'type': 'member_joined', 'group_id': 'g1'},
+          ),
+        );
+        await pumpEventQueue();
+        expect(navigations, isEmpty);
+
+        // Token refresh re-emits the same signed-in user with a fresh object.
+        router.handleAuthState(const AuthState.signedIn('user-1'));
+        await pumpEventQueue();
+        expect(navigations, isEmpty);
+
+        ready = true;
+        router.notifyAppStateChanged();
+        await pending;
+        await pumpEventQueue();
+        expect(navigations, <String>['/groups/g1']);
+        expect(synced, <String>['syncNow']);
+      },
+    );
+
+    test('same-user auth refresh during sync keeps tap navigable', () async {
+      final gate = Completer<void>();
+      customSyncNow = () async {
+        await gate.future;
+      };
+      final router = await buildRouter();
+      router.handleAuthState(const AuthState.signedIn('user-1'));
+      final pending = router.handleTap(
+        const PushMessage(
+          data: <String, String>{'type': 'member_joined', 'group_id': 'g1'},
+        ),
+      );
+      await _waitFor(() => synced.contains('syncNow'));
+
+      router.handleAuthState(const AuthState.signedIn('user-1'));
+      await pumpEventQueue();
+      gate.complete();
+      await pending;
+      await _waitFor(() => navigations.isNotEmpty);
+      expect(navigations, <String>['/groups/g1']);
+    });
+
+    test('auth switch to a different user cancels pending taps', () async {
+      ready = false;
+      final router = await buildRouter();
+      router.handleAuthState(const AuthState.signedIn('user-1'));
+      final pending = router.handleTap(
+        const PushMessage(
+          data: <String, String>{'type': 'member_joined', 'group_id': 'g1'},
+        ),
+      );
+      await pumpEventQueue();
+
+      currentUser = 'user-2';
+      router.handleAuthState(const AuthState.signedIn('user-2'));
+      await pending;
+      ready = true;
+      router.notifyAppStateChanged();
+      await pumpEventQueue();
+      expect(navigations, isEmpty);
+      expect(synced, isEmpty);
+    });
 
     test(
       'auth sign-out cancels pending taps and next session drops old tap',

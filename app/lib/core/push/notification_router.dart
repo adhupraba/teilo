@@ -88,6 +88,7 @@ class NotificationRouter {
   // ignore: cancel_subscriptions
   StreamSubscription<PushMessage>? _tappedSubscription;
   Future<void> _tapChain = Future<void>.value();
+  String? _activeUserId;
   int _sessionGeneration = 0;
   bool _started = false;
   bool _disposed = false;
@@ -136,14 +137,29 @@ class NotificationRouter {
   }
 
   /// Applies auth transitions to device registration and readiness.
+  ///
+  /// Same-user token refreshes re-emit [AuthSignedIn] with the same user id;
+  /// they keep the session generation and pending taps intact. Sign-out or a
+  /// different user id cancels pending taps and resets device registration.
   void handleAuthState(AuthState state) {
     if (_disposed) {
       return;
     }
-    _sessionGeneration++;
     if (state is AuthSignedIn) {
+      final sameUser = _activeUserId == state.userId;
+      if (!sameUser) {
+        final hadActiveUser = _activeUserId != null;
+        _sessionGeneration++;
+        _activeUserId = state.userId;
+        if (hadActiveUser) {
+          _deviceRegistration.reset();
+          _cancelPendingTaps();
+        }
+      }
       unawaited(_deviceRegistration.ensureRegistered());
     } else {
+      _sessionGeneration++;
+      _activeUserId = null;
       _deviceRegistration.reset();
       _cancelPendingTaps();
     }
@@ -457,6 +473,7 @@ class NotificationRouter {
     }
     _disposed = true;
     _sessionGeneration++;
+    _activeUserId = null;
     _cancelPendingTaps();
     final foreground = _foregroundSubscription;
     _foregroundSubscription = null;

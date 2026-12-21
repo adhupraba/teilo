@@ -11,6 +11,24 @@ import 'package:uuid/uuid.dart';
 
 const Uuid _uuid = Uuid();
 
+/// Captured server URL and access token for one-shot late-PUT compensation.
+@immutable
+class DeviceAuthCredentials {
+  /// Creates captured credentials for [baseUrl] and [accessToken].
+  const new({required this.baseUrl, required this.accessToken});
+
+  /// Normalized server base URL.
+  final String baseUrl;
+
+  /// Captured bearer access token; never logged or included in `toString`.
+  final String accessToken;
+
+  @override
+  String toString() {
+    return 'DeviceAuthCredentials(baseUrl: $baseUrl, accessToken: <redacted>)';
+  }
+}
+
 /// Maps a Flutter target platform to the server device platform enum.
 ///
 /// Returns `null` for unsupported platforms so no invalid device registration
@@ -39,15 +57,20 @@ class DeviceRegistration {
     required this._apiClient,
     required this._isSignedIn,
     this._currentUserId,
+    Future<DeviceAuthCredentials?> Function()? credentials,
+    this._unregisterer,
     TargetPlatform Function()? platform,
     this._logSink,
-  }) : _platform = platform ?? (() => defaultTargetPlatform);
+  }) : _readCredentials = credentials,
+       _platform = platform ?? (() => defaultTargetPlatform);
 
   final AppDatabase _db;
   final PushService _pushService;
   final Future<api.ApiClient?> Function() _apiClient;
   final bool Function() _isSignedIn;
   final String? Function()? _currentUserId;
+  final Future<DeviceAuthCredentials?> Function()? _readCredentials;
+  final DeviceUnregisterer? _unregisterer;
   final TargetPlatform Function() _platform;
   final void Function(String message)? _logSink;
 
@@ -214,6 +237,19 @@ class DeviceRegistration {
       if (!active()) {
         return false;
       }
+      DeviceAuthCredentials? credentials;
+      final credentialReader = _readCredentials;
+      if (credentialReader != null) {
+        try {
+          credentials = await credentialReader();
+        } on Object catch (error) {
+          _debugLog('credential capture failed (${error.runtimeType})');
+          credentials = null;
+        }
+        if (!active()) {
+          return false;
+        }
+      }
       try {
         await client.putDevice(
           installationId,
@@ -227,7 +263,7 @@ class DeviceRegistration {
         return false;
       }
       if (!active()) {
-        await _compensateLatePut(client, installationId);
+        await _compensateLatePut(credentials, installationId);
         return false;
       }
       _registeredToken = token;
@@ -245,11 +281,20 @@ class DeviceRegistration {
   }
 
   Future<void> _compensateLatePut(
-    api.ApiClient client,
+    DeviceAuthCredentials? credentials,
     String installationId,
   ) async {
+    final unregisterer = _unregisterer;
+    if (credentials == null || unregisterer == null) {
+      _debugLog('late put cleanup unavailable');
+      return;
+    }
     try {
-      await client.deleteDevice(installationId);
+      await unregisterer(
+        baseUrl: credentials.baseUrl,
+        installationId: installationId,
+        accessToken: credentials.accessToken,
+      );
     } on Object catch (error) {
       _debugLog('late put cleanup failed (${error.runtimeType})');
     }
@@ -345,6 +390,23 @@ final Provider<DeviceRegistration> deviceRegistrationProvider =
           final auth = ref.read(authControllerProvider);
           return auth is AuthSignedIn ? auth.userId : null;
         },
+        credentials: () async {
+          if (!ref.mounted) {
+            return null;
+          }
+          final controller = ref.read(authControllerProvider.notifier);
+          final baseUrl = controller.serverUrl();
+          final token = await controller.tokenProvider()?.accessToken();
+          if (!ref.mounted ||
+              baseUrl == null ||
+              baseUrl.isEmpty ||
+              token == null ||
+              token.isEmpty) {
+            return null;
+          }
+          return DeviceAuthCredentials(baseUrl: baseUrl, accessToken: token);
+        },
+        unregisterer: ref.watch(deviceUnregistererProvider),
       );
       ref.onDispose(() {
         unawaited(registration.dispose());
