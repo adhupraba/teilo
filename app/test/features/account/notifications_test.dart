@@ -540,5 +540,82 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    goldenTest(
+      'notifications_content_scale200',
+      (context) {
+        final stamp = DateTime.utc(2026, 12, 19, 8);
+        final profile = AccountProfileData(
+          profile: Profile(
+            id: 'user-1',
+            email: 'alice@example.com',
+            displayName: 'Alice Lindqvist',
+            avatarColor: 0,
+            locale: 'en',
+            notificationPrefs: '{}',
+            serverVersion: 1,
+            updatedAt: stamp,
+            deleted: false,
+          ),
+          prefs: allNotificationsOn,
+        );
+        final groups = <AccountNotificationGroup>[
+          AccountNotificationGroup(
+            group: Group(
+              id: 'g-eur',
+              name: 'Lisbon Weekend',
+              currency: 'EUR',
+              icon: 'plane',
+              color: 0,
+              simplifyDebts: true,
+              createdBy: 'user-1',
+              serverVersion: 1,
+              updatedAt: stamp,
+              deleted: false,
+            ),
+            muted: false,
+          ),
+          AccountNotificationGroup(
+            group: Group(
+              id: 'g-gbp',
+              name: 'Flat 12B',
+              currency: 'GBP',
+              icon: '',
+              color: 2,
+              simplifyDebts: true,
+              createdBy: 'user-1',
+              serverVersion: 1,
+              updatedAt: stamp,
+              deleted: false,
+            ),
+            muted: false,
+          ),
+        ];
+        return ProviderScope(
+          overrides: <Override>[
+            accountProfileProvider.overrideWithValue(
+              AsyncValue<AccountProfileData?>.data(profile),
+            ),
+            accountNotificationGroupsProvider.overrideWithValue(
+              AsyncValue<List<AccountNotificationGroup>>.data(groups),
+            ),
+            pushPermissionStatusProvider.overrideWith(
+              (ref) async => PushPermissionStatus.granted,
+            ),
+          ],
+          child: const NotificationSettingsScreen(),
+        );
+      },
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
   });
 }

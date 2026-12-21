@@ -993,6 +993,21 @@ void main() {
     );
 
     goldenTest(
+      'members_content_scale200',
+      (context) => membersHost(goldenData(invites: activeInvites)),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'members_empty',
       (context) => membersHost(
         goldenData(invites: const <InviteLink>[], withExpense: false),

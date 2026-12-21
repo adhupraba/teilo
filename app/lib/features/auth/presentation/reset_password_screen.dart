@@ -46,6 +46,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant ResetPasswordScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expired != widget.expired) {
+      _expired = widget.expired;
+    }
+  }
+
+  @override
   void dispose() {
     _newPasswordController
       ..removeListener(_clearErrors)

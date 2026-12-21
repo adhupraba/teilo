@@ -255,10 +255,6 @@
   "@inviteBackToGroups": {
     "description": "Action on the invite error screen returning to the Groups tab."
   },
-  "authCallbackTitle": "Confirming your email",
-  "@authCallbackTitle": {
-    "description": "Placeholder title for the auth callback route."
-  },
   "pageNotFoundTitle": "Page not found",
   "@pageNotFoundTitle": {
     "description": "Fallback heading shown when a route cannot be resolved."

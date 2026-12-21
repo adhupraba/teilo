@@ -979,6 +979,29 @@ void main() {
     );
 
     goldenTest(
+      'group_detail_expenses_scale200',
+      (context) => host(
+        data: dataFor(
+          groupId: 'g-eur',
+          name: 'Lisbon Weekend',
+          netMinor: 2070,
+          peopleWhoOweYou: 2,
+        ),
+        rows: fixtureRows(),
+      ),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'group_detail_empty',
       (context) => host(
         data: dataFor(

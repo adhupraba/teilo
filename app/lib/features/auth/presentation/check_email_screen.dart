@@ -37,6 +37,14 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
     _linkExpired = widget.linkExpired;
   }
 
+  @override
+  void didUpdateWidget(covariant CheckEmailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.linkExpired != widget.linkExpired) {
+      _linkExpired = widget.linkExpired;
+    }
+  }
+
   Future<void> _resend() async {
     if (_resending) {
       return;

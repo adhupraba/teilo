@@ -960,6 +960,22 @@ void main() {
     );
 
     goldenTest(
+      'group_stats_content_scale200',
+      (context) =>
+          goldenStatsHost(catalog: catalog, data: goldenStatsData(catalog)),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'group_stats_empty',
       (context) => goldenStatsHost(
         catalog: catalog,

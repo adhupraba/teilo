@@ -1540,6 +1540,18 @@ void main() {
     );
 
     goldenTest(
+      'friends_content_scale200',
+      (context) => _goldenFriendsHost(_goldenFriendsData(catalog)),
+      platforms: platforms,
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'friends_empty',
       (context) =>
           _goldenFriendsHost(const FriendsData(friends: <FriendRowData>[])),
@@ -1573,6 +1585,18 @@ void main() {
       'friend_detail_content',
       (context) => _goldenFriendDetailHost(_goldenFriendDetail(catalog)),
       platforms: platforms,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
+      'friend_detail_content_scale200',
+      (context) => _goldenFriendDetailHost(_goldenFriendDetail(catalog)),
+      platforms: platforms,
+      textScale: 2,
       reducedMotion: true,
       phases: const <double>[0],
       phaseAction: (tester, phase) async {

@@ -162,6 +162,34 @@ ExpenseDraft titledDraft({
   ).withTitle(title).withAmountMinor(amountMinor).withCategory(category);
 }
 
+/// Builds a prefilled multi-payer edit draft for golden tests.
+ExpenseDraft editDraft() {
+  final stamp = DateTime.utc(2026, 12, 18, 20);
+  final expense = Expense(
+    id: 'e-edit',
+    groupId: 'g-eur',
+    description: 'Sunset drinks at Park Bar',
+    amountMinor: 1001,
+    currency: 'EUR',
+    category: 'food_drink',
+    expenseDate: '2026-12-18',
+    notes: 'Rooftop',
+    splitMode: 'shares',
+    createdBy: 'user-1',
+    serverVersion: 2,
+    updatedAt: stamp,
+    deleted: false,
+  );
+  return ExpenseDraft.fromExpense(
+    expense: expense,
+    payers: const <String, int>{'user-1': 401, 'bob': 350, 'meera': 250},
+    splits: const <String, int>{'user-1': 501, 'bob': 250, 'meera': 250},
+    splitInputValues: const <String, int?>{'user-1': 2, 'bob': 1, 'meera': 1},
+    memberIds: editorMemberIds,
+    currentUserId: 'user-1',
+  );
+}
+
 /// Pumps [AddExpenseSheet] directly inside the test host with real providers.
 Future<ProviderContainer> pumpExpenseSheet(
   WidgetTester tester, {

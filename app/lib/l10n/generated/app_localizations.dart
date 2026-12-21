@@ -451,12 +451,6 @@ abstract class AppLocalizations {
   /// **'Back to Groups'**
   String get inviteBackToGroups;
 
-  /// Placeholder title for the auth callback route.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirming your email'**
-  String get authCallbackTitle;
-
   /// Fallback heading shown when a route cannot be resolved.
   ///
   /// In en, this message translates to:

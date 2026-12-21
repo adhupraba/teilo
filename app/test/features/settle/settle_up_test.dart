@@ -681,6 +681,26 @@ void main() {
     );
 
     goldenTest(
+      'settle_simplified_scale200',
+      (context) => goldenSettleHost(
+        catalog: catalog,
+        detail: goldenLisbonDetail(catalog),
+        balances: goldenLisbonBalances(catalog),
+        child: const SettleUpScreen(groupId: 'g-eur'),
+      ),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'settle_direct',
       (context) => goldenSettleHost(
         catalog: catalog,
