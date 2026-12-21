@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/router.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/design/tokens/tokens.dart';
+import 'package:teilo/features/common/presentation/notice_toast_overlay.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Builds Teilo's dark-only Kern Glass [ThemeData] from design tokens.
@@ -103,6 +104,8 @@ class _TeiloAppState extends ConsumerState<TeiloApp> {
         darkTheme: theme,
         localizationsDelegates: delegates,
         supportedLocales: widget.supportedLocales,
+        builder: (context, child) =>
+            NoticeToastOverlay(child: child ?? const SizedBox.shrink()),
         home: legacyHome,
       );
     }
@@ -142,6 +145,8 @@ class _TeiloAppState extends ConsumerState<TeiloApp> {
       darkTheme: theme,
       localizationsDelegates: delegates,
       supportedLocales: supportedLocales,
+      builder: (context, child) =>
+          NoticeToastOverlay(child: child ?? const SizedBox.shrink()),
       routerConfig: appRouter,
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show NavigatorObserver, PopupRoute, Route;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:teilo/app/auth_guard.dart';
@@ -10,9 +11,56 @@ import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/features/auth/data/auth_repository.dart';
 import 'package:teilo/features/common/presentation/not_found_placeholder.dart';
+import 'package:teilo/features/common/presentation/overlays.dart';
 
 class _RouterRefreshListenable extends ChangeNotifier {
   void refresh() => notifyListeners();
+}
+
+class _TeiloModalObserver extends NavigatorObserver {
+  new(this._onDelta);
+
+  final void Function(int delta) _onDelta;
+  final Set<Route<dynamic>> _tracked = <Route<dynamic>>{};
+
+  bool _isModal(Route<dynamic> route) => route is PopupRoute;
+
+  void _track(Route<dynamic> route) {
+    if (_isModal(route) && _tracked.add(route)) {
+      _onDelta(1);
+    }
+  }
+
+  void _untrack(Route<dynamic> route) {
+    if (_tracked.remove(route)) {
+      _onDelta(-1);
+    }
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _track(route);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _untrack(route);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _untrack(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute != null) {
+      _untrack(oldRoute);
+    }
+    if (newRoute != null) {
+      _track(newRoute);
+    }
+  }
 }
 
 /// Creates the application router with auth/boot redirects and deep-link hooks.
@@ -120,9 +168,14 @@ GoRouter createTeiloRouter({required Ref ref}) {
     queued.forEach(queueLink);
   }
 
+  final modalObserver = _TeiloModalObserver((delta) {
+    ref.read(modalRouteDepthProvider.notifier).add(delta);
+  });
+
   router = GoRouter(
     initialLocation: '/boot',
     refreshListenable: refresh,
+    observers: <NavigatorObserver>[modalObserver],
     routes: buildTeiloRoutes(),
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);

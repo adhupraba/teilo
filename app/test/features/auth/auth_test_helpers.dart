@@ -74,6 +74,7 @@ class AuthHarness {
     BootstrapRunner? bootstrapRunner,
     AppLinkListener? appLinkListener,
     ApiClientFactory? apiClientFactory,
+    DeviceUnregisterer? deviceUnregisterer,
   }) async {
     final db = openTestDatabase();
     final adapter = TestApiAdapter();
@@ -117,11 +118,12 @@ class AuthHarness {
               },
         ),
         deviceUnregistererProvider.overrideWithValue(
-          ({
-            required baseUrl,
-            required installationId,
-            required accessToken,
-          }) async {},
+          deviceUnregisterer ??
+              ({
+                required baseUrl,
+                required installationId,
+                required accessToken,
+              }) async {},
         ),
         bootstrapRunnerProvider.overrideWithValue(
           bootstrapRunner ?? () async {},

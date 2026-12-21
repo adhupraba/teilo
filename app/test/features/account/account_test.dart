@@ -682,7 +682,7 @@ void main() {
         db: db,
         catalog: catalog,
         reducedMotion: true,
-        extra: <Override>[noticeOverlayHostedProvider.overrideWithValue(true)],
+        overlayHosted: true,
       );
 
       container
@@ -730,7 +730,9 @@ void main() {
       expect(switcher.duration, const Duration(milliseconds: 300));
     });
 
-    testWidgets('sign out placeholder is non-destructive', (tester) async {
+    testWidgets('sign out row opens pending sheet without discarding', (
+      tester,
+    ) async {
       final fakeApi = FakeApi();
       final harness = await AuthHarness.start(
         initialGateway: FakeAuthGateway(restoredSession: _session),
@@ -738,6 +740,9 @@ void main() {
         extraOverrides: <Override>[
           accountServerHostProvider.overrideWith(
             (ref) async => 'api.teilo.app',
+          ),
+          syncControllerProvider.overrideWith(
+            () => MutableSyncController(const SyncState(pendingCount: 1)),
           ),
         ],
       );
@@ -759,7 +764,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(signOutRow);
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('signout-sheet')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('signout-cancel')));
+      await tester.pumpAndSettle();
 
+      expect(find.byKey(const Key('signout-sheet')), findsNothing);
       expect(harness.path, '/account');
       expect(
         harness.container.read(authControllerProvider),

@@ -3890,6 +3890,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Teilo is an open-source expense splitter. One currency per group, integer minor units, local-first sync. Your data stays on this device until it syncs to your server.'**
   String get aboutNote;
+
+  /// Title of the Sync status compact sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync status'**
+  String get syncStatusTitle;
+
+  /// Mono label beside the sync status pill in the Sync status sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get syncSheetStatusLabel;
+
+  /// Sync status sheet sentence when synced and idle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is up to date.'**
+  String get syncSheetIdleBody;
+
+  /// Sync status sheet sentence while syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pushing and draining the outbox, then pulling changes…'**
+  String get syncSheetSyncingBody;
+
+  /// Sync status sheet sentence while retrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. Retrying automatically.'**
+  String get syncSheetRetryingBody;
+
+  /// Label of the last synced row in the Sync status sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced'**
+  String get syncSheetLastSynced;
+
+  /// Label of the pending count row in the Sync status sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get syncSheetPending;
+
+  /// Pending row subtitle in the Sync status sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change waiting} other{{count} changes waiting}}'**
+  String syncSheetPendingSummary(int count);
+
+  /// Section heading above pending outbox rows in the Sync status sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to sync'**
+  String get syncSheetWaitingToSync;
+
+  /// Trailing section label above pending outbox rows in the Sync status sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbox'**
+  String get syncSheetOutbox;
+
+  /// Manual sync action label on the Sync status sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// Note at the bottom of the Sync status sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync runs in the background when connected; with SSE connected no polling runs. Manual sync is always safe to retry — every mutation carries an idempotency key.'**
+  String get syncSheetNote;
+
+  /// Last synced value when the device has not completed a sync yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get syncSheetNeverSynced;
+
+  /// Relative last-synced label for less than a minute ago.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get syncRelativeJustNow;
+
+  /// Relative last-synced label in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 min ago} other{{count} min ago}}'**
+  String syncRelativeMinutes(int count);
+
+  /// Relative last-synced label in hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour ago} other{{count} hours ago}}'**
+  String syncRelativeHours(int count);
+
+  /// Pending outbox item label for a settlement payment.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} → {to}'**
+  String syncOutboxSettlementItem(String from, String to);
+
+  /// Non-blocking notice shown when a manual sync fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sync. Your changes are safe on this device.'**
+  String get syncFailedNotice;
+
+  /// Mono kicker on the Sign out sheet when unsynced changes exist.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsynced changes'**
+  String get signoutKickerPending;
+
+  /// Mono kicker on the Sign out sheet when everything is synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get signoutKickerClean;
+
+  /// Title on the Sign out sheet with unsynced changes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unsynced change} other{{count} unsynced changes}}'**
+  String signoutPendingTitle(int count);
+
+  /// Body copy on the Sign out sheet with unsynced changes.
+  ///
+  /// In en, this message translates to:
+  /// **'These changes have not reached the server yet. Sync now, or sign out and discard them from this device.'**
+  String get signoutPendingBody;
+
+  /// Primary action on the Sign out sheet when changes are pending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change · Sync now} other{{count} changes · Sync now}}'**
+  String signoutSyncNow(int count);
+
+  /// Destructive action on the Sign out sheet that discards pending changes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Sign out and discard 1 change} other{Sign out and discard {count} changes}}'**
+  String signoutDiscard(int count);
+
+  /// Title on the Sign out sheet when everything is synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out?'**
+  String get signoutCleanTitle;
+
+  /// Body copy on the Sign out sheet when everything is synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are synced. Signing out clears this device’s local database.'**
+  String get signoutCleanBody;
+
+  /// Timestamp label on a foreground in-app notification banner.
+  ///
+  /// In en, this message translates to:
+  /// **'now'**
+  String get bannerTimeNow;
+
+  /// Server-wins conflict notice naming the item and actor.
+  ///
+  /// In en, this message translates to:
+  /// **'{item} was changed by {actor}; your edit was not applied.'**
+  String noticeConflict(String item, String actor);
+
+  /// Fallback item name when a conflict notice cannot resolve the entity locally.
+  ///
+  /// In en, this message translates to:
+  /// **'This item'**
+  String get noticeFallbackItem;
+
+  /// Notice when the caller is no longer an active member of a group.
+  ///
+  /// In en, this message translates to:
+  /// **'You left this group.'**
+  String get noticeLeftGroup;
+
+  /// Notice when a pending edit is rejected after leaving the group.
+  ///
+  /// In en, this message translates to:
+  /// **'You left this group; your edit was not applied.'**
+  String get noticeLeftGroupRejected;
+
+  /// Notice shown after a cursor reset refreshes local state from the server.
+  ///
+  /// In en, this message translates to:
+  /// **'This device was refreshed from the server to stay in sync.'**
+  String get noticeRefreshedFromServer;
+
+  /// Notice shown after signing out and discarding unsynced changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Unsynced changes were discarded.'**
+  String get signedOutDiscardedNotice;
 }
 
 class _AppLocalizationsDelegate

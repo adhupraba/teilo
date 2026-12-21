@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
+import 'package:teilo/features/common/presentation/inapp_banner.dart';
+import 'package:teilo/features/common/presentation/overlays.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Persistent tab shell with platform navigation chrome.
@@ -11,7 +14,7 @@ import 'package:teilo/l10n/generated/app_localizations.dart';
 /// Android only on the four branch roots. Pushed routes inside a branch hide
 /// the bar. Root scroll notifications condense (iOS) or hide (Android) the bar
 /// and the visual state resets whenever the active branch changes.
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   /// Creates the shell around [navigationShell].
   const new({super.key, required this.navigationShell});
 
@@ -19,10 +22,10 @@ class AppShell extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> {
   static const Set<String> _rootPaths = <String>{
     '/groups',
     '/friends',
@@ -32,6 +35,26 @@ class _AppShellState extends State<AppShell> {
 
   bool _iosCondensed = false;
   bool _androidHidden = false;
+  double? _reportedClearance;
+
+  @override
+  void deactivate() {
+    final controller = ref.read(overlayBottomInsetProvider.notifier);
+    _reportedClearance = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        controller.clear();
+      } on Object {
+        // The provider container may already be disposed during teardown.
+      }
+    });
+    super.deactivate();
+  }
+
+  bool _isGroupDetail(String path) {
+    final segments = Uri.parse(path).pathSegments;
+    return segments.length == 2 && segments.first == 'groups';
+  }
 
   @override
   void didUpdateWidget(covariant AppShell oldWidget) {
@@ -98,6 +121,21 @@ class _AppShellState extends State<AppShell> {
     final location =
         widget.navigationShell.shellRouteContext.routerState.uri.path;
     final showNav = _rootPaths.contains(location);
+    final hasFab = !showNav && _isGroupDetail(location);
+    final clearance = teiloOverlayBottomClearance(
+      isIos: isIos,
+      hasNav: showNav,
+      hasFab: hasFab,
+    );
+    if (_reportedClearance != clearance) {
+      _reportedClearance = clearance;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        ref.read(overlayBottomInsetProvider.notifier).set(clearance);
+      });
+    }
     final tabs = <TeiloNavTab>[
       TeiloNavTab(icon: LucideIcons.layoutGrid, label: l10n.tabGroups),
       TeiloNavTab(icon: LucideIcons.users, label: l10n.tabFriends),
@@ -133,6 +171,7 @@ class _AppShellState extends State<AppShell> {
             child: widget.navigationShell,
           ),
           if (showNav) Positioned.fill(child: navigation),
+          const TeiloOverlayLayer(children: <Widget>[InAppBanner()]),
         ],
       ),
     );

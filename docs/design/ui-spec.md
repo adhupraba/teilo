@@ -208,6 +208,8 @@ membership no longer valid):
   toast appears at the bottom above the nav/FAB: `role=status`, signal dot, text naming the
   actor where known, `OK` button to dismiss.
 - Example: **"Dinner at Time Out Market was changed by Bob; your edit was not applied."**
+  Actor names come from local profiles, falling back to `Someone`; when the item cannot be
+  resolved locally the copy uses `This item`.
 - The rejected payload is discarded; the notice is the only trace. No auto-merge, no dialog, no
   blocking, no "keep mine" action.
 - Deleting something already deleted succeeds quietly.
@@ -1194,15 +1196,17 @@ are from `theme-tokens.md`.
   mono `Status` + pill (same variants as home: Synced / Syncing / Offline / Retrying / N
   pending) and sentence (`Everything is up to date.` / `Pushing and draining the outbox, then
   pulling changes…` / `Offline — changes are saved on this device` / `Could not reach the
-  server. Retrying automatically.`); info list tile: **Last synced** `Sat 19 Dec · just now`,
-  **Pending** `N changes waiting` with right count; when pending > 0 section `Waiting to sync` /
+  server. Retrying automatically.`); info list tile: **Last synced** `Sat 19 Dec · just now`
+  (unset shows `Not synced yet`; older values use `N min ago` / `N hours ago`), **Pending**
+  `N changes waiting` with right count; when pending > 0 section `Waiting to sync` /
   `Outbox` list rows: code tile `UP`, item label (expense title / "Alice → Bob"), meta group
-  name + `· Edit` / `· Payment`; CTA **Sync now**; note "Sync runs in the background when
-  connected; with SSE connected no polling runs. Manual sync is always safe to retry — every
-  mutation carries an idempotency key."
+  name + `· Edit` (non-settlement mutations) / `· Payment` (settlements); CTA **Sync now**;
+  note "Sync runs in the background when connected; with SSE connected no polling runs. Manual
+  sync is always safe to retry — every mutation carries an idempotency key."
 - **Behaviour:** live updates while sync runs; Done closes; Sync now triggers manual sync (while
   offline shows retrying then returns); pending list reflects outbox coalescing; no cancel sync.
-- **States:** idle, syncing, pending (rows), offline, retrying, error notice toast on failure.
+- **States:** idle, syncing, pending (rows), offline, retrying, error notice toast on failure
+  ("Couldn't sync. Your changes are safe on this device.").
 - **Motion:** hsheet up/down; pill dot pulse; rows update.
 
 ### 5.32 Sign out sheet
@@ -1308,7 +1312,14 @@ dismiss.
   Server rejections preserve the stable `problemCode` on typed `ValidationRejectedNotice` /
   `ConflictNotice` events so the shared ARB notice formatter can select this copy; local Leave
   group / Delete group confirmations enqueue typed `GroupLeftNotice` / `GroupDeletedNotice`
-  events (`You left {group}.` / `Deleted {group}.`).
+  events (`You left {group}.` / `Deleted {group}.`). Membership rejections render either
+  `You left this group.` (no rejected edit) or `You left this group; your edit was not applied.`
+  (a pending edit was dropped); cursor-reset refresh renders `This device was refreshed from the
+  server to stay in sync.`; other typed events use the existing §5.2–§5.34 copy, and a manual
+  sync failure renders `Couldn't sync. Your changes are safe on this device.`. Notices are
+  hosted once at the app root so auth/signed-out routes render them too; while a compact sheet or
+  dialog is open the toast stays visible but does not receive pointers so sheet actions remain
+  reachable.
 - **Unknown group snapshot:** if a sync/change row references a group missing locally, client
   fetches `GET /v1/groups/{id}/snapshot` and merges; while fetching show an inline loading card
   in that group screen only (not a global spinner), error with Retry. Direct Group settings and
@@ -1383,7 +1394,8 @@ implementation):
 | Profile | `How you appear to groups`, `Display name`, `Avatar colour`, `Deterministic if untouched`, `Email · read-only`, `Email is managed by your sign-in provider. Changing it happens in Supabase Auth, not in Teilo.`, `Save profile` |
 | Left groups | `Read-only history`, `Left groups`, lede, `No left groups` / `When you leave a group it appears here, read-only.`, `Read-only`, `Left`, read-only notes |
 | Auth | `Teilo · expense splitting`, `Split expenses with friends, offline-first, in each group’s own currency. Money that is always right.`, `Sign in`, `Create an account`, `Welcome back`, `Your groups are on this device`, `Email`, `Password`, `Forgot password?`, `or continue with`, `Continue with Google`, `Continue with Apple`, `New to Teilo?`, `Already have an account?`, `Check your email`, `Check your inbox`, `Send reset link`, `Reset password`, `Password updated`, `Server address`, `Before you change the server`, `Use this server`, `Change server`, `Open source · MIT`, `No telemetry` |
-| Confirm/sheets | `Please confirm`, `Please confirm` variants §5.33, `Sync status`, `Done`, `Last synced`, `Pending`, `Waiting to sync`, `Outbox`, `Sync now`, `Sign out`, `Unsynced changes`, `{n} unsynced change(s)`, `Sign out and discard {n} changes`, `Cancel`, `Add to {group}`, `Nobody new to add`, `Shares a group with you`, `Add` |
+| Confirm/sheets | `Please confirm`, `Please confirm` variants §5.33, `Sync status`, `Done`, `Status`, `Everything is up to date.`, `Pushing and draining the outbox, then pulling changes…`, `Could not reach the server. Retrying automatically.`, `Last synced`, `Not synced yet`, `just now`, `{n} min ago`, `{n} hours ago`, `Pending`, `{n} change(s) waiting`, `Waiting to sync`, `Outbox`, `{from} → {to}`, `Sync now`, `Couldn't sync. Your changes are safe on this device.`, `Sign out`, `Sign out?`, `Unsynced changes`, `Account`, `{n} unsynced change(s)`, `{n} change(s) · Sync now`, `Sign out and discard {n} changes`, `Cancel`, `Add to {group}`, `Nobody new to add`, `Shares a group with you`, `Add` |
+| Notices | `{item} was changed by {actor}; your edit was not applied.`, `This item`, `You left this group.`, `You left this group; your edit was not applied.`, `This device was refreshed from the server to stay in sync.`, `Signed out. Unsynced changes were discarded.`, `now` |
 | Empty/error | `No expenses yet`, `No payments yet`, `No friends yet`, `No groups yet`, `No activity yet`, `No left groups`, `No active invite links`, `No open balance`, `Nobody matches “…”`, `No currency matches “…”`, `Expense not found in this group`, `Can’t reach the server` |
 
 ---

@@ -2404,4 +2404,164 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutNote =>
       'Teilo is an open-source expense splitter. One currency per group, integer minor units, local-first sync. Your data stays on this device until it syncs to your server.';
+
+  @override
+  String get syncStatusTitle => 'Sync status';
+
+  @override
+  String get syncSheetStatusLabel => 'Status';
+
+  @override
+  String get syncSheetIdleBody => 'Everything is up to date.';
+
+  @override
+  String get syncSheetSyncingBody =>
+      'Pushing and draining the outbox, then pulling changes…';
+
+  @override
+  String get syncSheetRetryingBody =>
+      'Could not reach the server. Retrying automatically.';
+
+  @override
+  String get syncSheetLastSynced => 'Last synced';
+
+  @override
+  String get syncSheetPending => 'Pending';
+
+  @override
+  String syncSheetPendingSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes waiting',
+      one: '1 change waiting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncSheetWaitingToSync => 'Waiting to sync';
+
+  @override
+  String get syncSheetOutbox => 'Outbox';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncSheetNote =>
+      'Sync runs in the background when connected; with SSE connected no polling runs. Manual sync is always safe to retry — every mutation carries an idempotency key.';
+
+  @override
+  String get syncSheetNeverSynced => 'Not synced yet';
+
+  @override
+  String get syncRelativeJustNow => 'just now';
+
+  @override
+  String syncRelativeMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count min ago',
+      one: '1 min ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncRelativeHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours ago',
+      one: '1 hour ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncOutboxSettlementItem(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String get syncFailedNotice =>
+      'Couldn\'t sync. Your changes are safe on this device.';
+
+  @override
+  String get signoutKickerPending => 'Unsynced changes';
+
+  @override
+  String get signoutKickerClean => 'Account';
+
+  @override
+  String signoutPendingTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unsynced changes',
+      one: '1 unsynced change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signoutPendingBody =>
+      'These changes have not reached the server yet. Sync now, or sign out and discard them from this device.';
+
+  @override
+  String signoutSyncNow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes · Sync now',
+      one: '1 change · Sync now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String signoutDiscard(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sign out and discard $count changes',
+      one: 'Sign out and discard 1 change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signoutCleanTitle => 'Sign out?';
+
+  @override
+  String get signoutCleanBody =>
+      'Your changes are synced. Signing out clears this device’s local database.';
+
+  @override
+  String get bannerTimeNow => 'now';
+
+  @override
+  String noticeConflict(String item, String actor) {
+    return '$item was changed by $actor; your edit was not applied.';
+  }
+
+  @override
+  String get noticeFallbackItem => 'This item';
+
+  @override
+  String get noticeLeftGroup => 'You left this group.';
+
+  @override
+  String get noticeLeftGroupRejected =>
+      'You left this group; your edit was not applied.';
+
+  @override
+  String get noticeRefreshedFromServer =>
+      'This device was refreshed from the server to stay in sync.';
+
+  @override
+  String get signedOutDiscardedNotice =>
+      'Signed out. Unsynced changes were discarded.';
 }

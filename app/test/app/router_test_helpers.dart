@@ -194,6 +194,7 @@ Future<RouterHarness> pumpTeiloRouter(
   bool settle = true,
   AppDatabase? database,
   SyncState syncState = const SyncState(),
+  SyncController? syncController,
   bool reducedMotion = false,
   double textScale = 1,
 }) async {
@@ -234,7 +235,7 @@ Future<RouterHarness> pumpTeiloRouter(
       syncUserIdProvider.overrideWith((ref) => 'user-1'),
       syncClockProvider.overrideWithValue(clock),
       syncControllerProvider.overrideWith(
-        () => RouterTestSyncController(syncState),
+        () => syncController ?? RouterTestSyncController(syncState),
       ),
       currencyCatalogProvider.overrideWith((ref) => catalog),
       appLinksServiceProvider.overrideWith(
