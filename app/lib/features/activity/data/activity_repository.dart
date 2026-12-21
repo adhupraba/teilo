@@ -24,6 +24,8 @@ import 'package:teilo/core/time/clock.dart';
 import 'package:teilo/features/common/presentation/activity_pager.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart'
     show currencyCatalogProvider;
+import 'package:teilo/features/groups/presentation/widgets/icon_colour_picker.dart'
+    show groupMonogramFor;
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Signed subline tone on an Activity row.
@@ -382,7 +384,12 @@ class ActivityRepository {
     }
     final pendingSettlementIds = <String>{
       for (final row in outbox)
-        if (row.entityType == 'settlement') row.entityId,
+        if (row.entityType == 'settlement' && row.op != OutboxOps.delete)
+          row.entityId,
+    };
+    final deletedSettlementIds = <String>{
+      for (final settlement in settlements)
+        if (settlement.deleted) settlement.id,
     };
     final settledActivityIds = <String>{
       for (final activity in activities)
@@ -407,6 +414,7 @@ class ActivityRepository {
         payersByExpense: payersByExpense,
         splitsByExpense: splitsByExpense,
         pendingSettlementIds: pendingSettlementIds,
+        deletedSettlementIds: deletedSettlementIds,
       );
       if (row != null) {
         allRows.add(row);
@@ -430,7 +438,6 @@ class ActivityRepository {
           catalog: catalog,
           l10n: l10n,
           profilesById: profilesById,
-          actorId: settlement.createdBy,
           settlementId: settlement.id,
           payload: <String, dynamic>{
             'from_user_id': settlement.fromUserId,
@@ -473,6 +480,7 @@ class ActivityRepository {
     required Map<String, Map<String, int>> payersByExpense,
     required Map<String, Map<String, int>> splitsByExpense,
     required Set<String> pendingSettlementIds,
+    required Set<String> deletedSettlementIds,
   }) {
     final type = activity.type;
     if (type == 'group_created') {
@@ -536,6 +544,10 @@ class ActivityRepository {
       case 'settlement_recorded':
         final settlementId =
             activity.settlementId ?? _stringField(payload, 'settlement_id');
+        if (settlementId != null &&
+            deletedSettlementIds.contains(settlementId)) {
+          return null;
+        }
         final pending =
             settlementId != null && pendingSettlementIds.contains(settlementId);
         return _buildSettlementRow(
@@ -544,7 +556,6 @@ class ActivityRepository {
           catalog: catalog,
           l10n: l10n,
           profilesById: profilesById,
-          actorId: activity.actorId,
           settlementId: settlementId,
           payload: payload,
           createdAt: activity.createdAt.toUtc(),
@@ -580,24 +591,24 @@ class ActivityRepository {
       case 'member_joined':
       case 'member_left':
         final personId = _stringField(payload, 'user_id') ?? activity.actorId;
-        final personName = _displayName(
+        final personInfo = _actorInfo(
           personId,
           profilesById: profilesById,
           l10n: l10n,
         );
         final primary = type == 'member_joined'
-            ? l10n.activityMemberJoined(personName, group.name)
-            : l10n.activityMemberLeft(personName, group.name);
+            ? l10n.activityMemberJoined(personInfo.name, group.name)
+            : l10n.activityMemberLeft(personInfo.name, group.name);
         return ActivityFeedRowData(
           id: activity.id,
           groupId: group.id,
           type: type,
           createdAt: activity.createdAt.toUtc(),
           groupName: group.name,
-          actorId: activity.actorId,
-          actorName: actorInfo.name,
-          actorInitials: actorInfo.initials,
-          actorAvatarColor: actorInfo.avatarColor,
+          actorId: personId,
+          actorName: personInfo.name,
+          actorInitials: personInfo.initials,
+          actorAvatarColor: personInfo.avatarColor,
           primaryText: primary,
           metaText: group.name,
           target: ActivityRowTarget.group,
@@ -652,25 +663,20 @@ class ActivityRepository {
     required CurrencyCatalog catalog,
     required AppLocalizations l10n,
     required Map<String, Profile> profilesById,
-    required String actorId,
     required String? settlementId,
     required Map<String, dynamic> payload,
     required DateTime createdAt,
     required bool pending,
   }) {
     final currency = _resolveCurrency(catalog, group.currency);
-    final actorInfo = _actorInfo(
-      actorId,
-      profilesById: profilesById,
-      l10n: l10n,
-    );
     final fromUserId = _stringField(payload, 'from_user_id') ?? '';
     final toUserId = _stringField(payload, 'to_user_id') ?? '';
-    final fromName = _displayName(
+    final fromInfo = _actorInfo(
       fromUserId,
       profilesById: profilesById,
       l10n: l10n,
     );
+    final fromName = fromInfo.name;
     final toName = _displayName(
       toUserId,
       profilesById: profilesById,
@@ -699,10 +705,10 @@ class ActivityRepository {
       type: 'settlement_recorded',
       createdAt: createdAt,
       groupName: group.name,
-      actorId: actorId,
-      actorName: actorInfo.name,
-      actorInitials: actorInfo.initials,
-      actorAvatarColor: actorInfo.avatarColor,
+      actorId: fromUserId,
+      actorName: fromInfo.name,
+      actorInitials: fromInfo.initials,
+      actorAvatarColor: fromInfo.avatarColor,
       primaryText: l10n.activitySettlementRecorded(fromName, toName),
       metaText: l10n.activityMetaPayment(group.name),
       amountText: _formatMoney(currency, amountMinor),
@@ -807,9 +813,16 @@ class ActivityRepository {
   }) {
     final profile = profilesById[actorId];
     final name = _displayName(actorId, profilesById: profilesById, l10n: l10n);
+    final profileName = profile?.displayName;
+    final initialsSource = profileName != null && profileName.isNotEmpty
+        ? profileName
+        : name;
     return (
       name: name,
-      initials: _initialsFor(name, l10n.groupsMonogramFallback),
+      initials: groupMonogramFor(
+        initialsSource,
+        fallback: l10n.groupsMonogramFallback,
+      ),
       avatarColor: profile?.avatarColor,
     );
   }
@@ -842,24 +855,6 @@ class ActivityRepository {
       return null;
     }
     return expense.description;
-  }
-
-  String _initialsFor(String name, String fallback) {
-    final words = <String>[];
-    for (final raw in name.trim().split(RegExp(r'\s+'))) {
-      final letters = raw.replaceAll(RegExp('[^A-Za-z0-9]'), '');
-      if (letters.isNotEmpty) {
-        words.add(letters);
-      }
-    }
-    if (words.isEmpty) {
-      return fallback;
-    }
-    if (words.length == 1) {
-      final word = words.first;
-      return (word.length >= 2 ? word.substring(0, 2) : word).toUpperCase();
-    }
-    return (words.first[0] + words[1][0]).toUpperCase();
   }
 
   Currency _resolveCurrency(CurrencyCatalog catalog, String code) {
@@ -908,9 +903,6 @@ class ActivityRepository {
     final value = payload[key];
     if (value is int) {
       return value;
-    }
-    if (value is num) {
-      return value.toInt();
     }
     return null;
   }
@@ -974,13 +966,9 @@ class ActivityRepository {
   ActivityPager createPager({String? groupId, int limit = 50}) {
     return ActivityPager(
       fetchPage: (before) async {
-        final client = api;
-        if (client == null) {
-          throw const NetworkFailure();
-        }
         var cursor = before;
         cursor ??= await oldestVisibleActivityId(groupId: groupId);
-        final page = await client.activity(
+        final page = await loadOlder(
           groupId: groupId,
           before: cursor,
           limit: limit,

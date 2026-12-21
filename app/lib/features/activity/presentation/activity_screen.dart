@@ -80,19 +80,28 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     return l10n.activityAllGroups;
   }
 
+  static const int _animatedRowLimit = 8;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final data = ref.watch(activityFeedProvider(_selectedGroupId)).value;
+    final selectedGroupId = _selectedGroupId;
+    final data = ref.watch(activityFeedProvider(selectedGroupId)).value;
     final pager = ref.watch(
-      activityPagerProvider(activityScopeKey(_selectedGroupId)),
+      activityPagerProvider(activityScopeKey(selectedGroupId)),
     );
 
-    if (_selectedGroupId != null &&
+    if (selectedGroupId != null &&
         data != null &&
-        !data.groups.any((group) => group.id == _selectedGroupId)) {
+        !data.groups.any((group) => group.id == selectedGroupId)) {
+      final missingGroupId = selectedGroupId;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _selectedGroupId == null) {
+        if (!mounted || _selectedGroupId != missingGroupId) {
+          return;
+        }
+        final current = ref.read(activityFeedProvider(missingGroupId)).value;
+        if (current != null &&
+            current.groups.any((group) => group.id == missingGroupId)) {
           return;
         }
         setState(() {
@@ -112,23 +121,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final bottom = padding.bottom + TeiloSpacing.tabRootBottomPadding;
     final scopeLabel = _scopeName(data, l10n);
     final isBlank = data?.isBlank ?? false;
-    final isEmptyFilter = data?.isEmptyForFilter ?? false;
     final sections = data?.sections ?? const <ActivityDaySectionData>[];
-    final sectionWidgets = <Widget>[];
-    var rowIndex = 0;
-    for (final section in sections) {
-      sectionWidgets.add(
-        _ActivityDaySection(
-          key: ValueKey<String>(
-            'activity-day-${section.date.toIso8601String()}',
-          ),
-          section: section,
-          firstRowIndex: rowIndex,
-          onRowTap: _openRow,
-        ),
-      );
-      rowIndex += section.rows.length;
-    }
 
     return Scaffold(
       key: const Key('activity-screen'),
@@ -137,93 +130,224 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
         onRefresh: _refresh,
         color: TeiloColors.signal,
         backgroundColor: TeiloColors.panel,
-        child: SingleChildScrollView(
-          key: const Key('activity-scroll'),
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(left, top, right, bottom),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              StaggeredEntrance(
-                0,
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      scopeLabel.toUpperCase(),
-                      key: const Key('activity-scope'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TeiloTypography.labelMono,
+        child: AnimatedBuilder(
+          animation: pager,
+          builder: (context, _) {
+            final filterLoadedEmpty =
+                selectedGroupId != null &&
+                sections.isEmpty &&
+                pager.pagesLoaded > 0 &&
+                !pager.hasMore &&
+                !pager.isLoading &&
+                !pager.hasError;
+            final showFilterEmpty = filterLoadedEmpty;
+            final showPagerFooter =
+                sections.isNotEmpty ||
+                (selectedGroupId != null &&
+                    sections.isEmpty &&
+                    !showFilterEmpty);
+            final horizontal = EdgeInsets.only(left: left, right: right);
+            final slivers = <Widget>[
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(left, top, right, 0),
+                sliver: SliverToBoxAdapter(
+                  child: StaggeredEntrance(
+                    0,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          scopeLabel.toUpperCase(),
+                          key: const Key('activity-scope'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TeiloTypography.labelMono,
+                        ),
+                        const SizedBox(height: TeiloSpacing.x3),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            l10n.tabActivity,
+                            key: const Key('activity-title'),
+                            maxLines: 1,
+                            style: TeiloTypography.greet,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: TeiloSpacing.x3),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        l10n.tabActivity,
-                        key: const Key('activity-title'),
-                        maxLines: 1,
-                        style: TeiloTypography.greet,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               if (isBlank)
-                StaggeredEntrance(
-                  1,
-                  Padding(
-                    padding: const EdgeInsets.only(top: TeiloSpacing.x8),
-                    child: TeiloEmptyCard(
-                      l10n.activityEmptyTitle,
-                      l10n.activityEmptyBody,
-                      key: const Key('activity-empty'),
+                SliverPadding(
+                  padding: horizontal,
+                  sliver: SliverToBoxAdapter(
+                    child: StaggeredEntrance(
+                      1,
+                      Padding(
+                        padding: const EdgeInsets.only(top: TeiloSpacing.x8),
+                        child: TeiloEmptyCard(
+                          l10n.activityEmptyTitle,
+                          l10n.activityEmptyBody,
+                          key: const Key('activity-empty'),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               if (data != null)
-                StaggeredEntrance(
-                  isBlank ? 2 : 1,
-                  _FilterChips(
-                    groups: data.groups,
-                    selectedGroupId: _selectedGroupId,
-                    onSelected: _selectGroup,
+                SliverPadding(
+                  padding: horizontal,
+                  sliver: SliverToBoxAdapter(
+                    child: StaggeredEntrance(
+                      isBlank ? 2 : 1,
+                      _FilterChips(
+                        groups: data.groups,
+                        selectedGroupId: selectedGroupId,
+                        onSelected: _selectGroup,
+                      ),
+                    ),
                   ),
                 ),
-              if (isEmptyFilter)
-                StaggeredEntrance(
-                  2,
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: TeiloSpacing.x2,
-                      vertical: TeiloSpacing.x11,
-                    ),
-                    child: Center(
-                      child: Text(
-                        l10n.activityNoEventsInGroup,
-                        key: const Key('activity-no-events'),
-                        textAlign: TextAlign.center,
-                        style: TeiloTypography.bodySmall.copyWith(
-                          color: TeiloColors.muted,
+              if (showFilterEmpty)
+                SliverPadding(
+                  padding: horizontal,
+                  sliver: SliverToBoxAdapter(
+                    child: StaggeredEntrance(
+                      2,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: TeiloSpacing.x2,
+                          vertical: TeiloSpacing.x11,
+                        ),
+                        child: Center(
+                          child: Text(
+                            l10n.activityNoEventsInGroup,
+                            key: const Key('activity-no-events'),
+                            textAlign: TextAlign.center,
+                            style: TeiloTypography.bodySmall.copyWith(
+                              color: TeiloColors.muted,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 )
               else
-                ...sectionWidgets,
-              if (sections.isNotEmpty)
-                ActivityPagerFooter(
-                  key: const Key('activity-pager'),
-                  pager: pager,
+                ..._buildDaySlivers(sections, horizontal),
+              if (showPagerFooter)
+                SliverPadding(
+                  padding: horizontal,
+                  sliver: SliverToBoxAdapter(
+                    child: KeyedSubtree(
+                      key: ValueKey<String>(
+                        'activity-pager-scope-'
+                        '${activityScopeKey(selectedGroupId)}',
+                      ),
+                      child: ActivityPagerFooter(
+                        key: const Key('activity-pager'),
+                        pager: pager,
+                      ),
+                    ),
+                  ),
                 ),
-            ],
-          ),
+              SliverToBoxAdapter(child: SizedBox(height: bottom)),
+            ];
+
+            return CustomScrollView(
+              key: const Key('activity-scroll'),
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: slivers,
+            );
+          },
         ),
       ),
     );
+  }
+
+  List<Widget> _buildDaySlivers(
+    List<ActivityDaySectionData> sections,
+    EdgeInsets horizontal,
+  ) {
+    final slivers = <Widget>[];
+    var rowIndex = 0;
+    for (final section in sections) {
+      final firstRowIndex = rowIndex;
+      rowIndex += section.rows.length;
+      final headingSliver = SliverPadding(
+        padding: horizontal,
+        sliver: SliverToBoxAdapter(
+          child: KeyedSubtree(
+            key: ValueKey<String>(
+              'activity-day-${section.date.toIso8601String()}',
+            ),
+            child: _ActivityDayHeading(section: section),
+          ),
+        ),
+      );
+      final rowsSliver = SliverPadding(
+        padding: horizontal,
+        sliver: SliverList.builder(
+          itemCount: section.rows.length,
+          itemBuilder: (context, index) {
+            final row = section.rows[index];
+            final rowWidget = ActivityRow(
+              key: ValueKey<String>('activity-row-${row.id}'),
+              row: row,
+              onTap: () => _openRow(row),
+            );
+            final globalIndex = firstRowIndex + index;
+            final isFirst = index == 0;
+            final isLast = index == section.rows.length - 1;
+            final BorderRadius borderRadius;
+            if (isFirst && isLast) {
+              borderRadius = TeiloBorders.all(TeiloRadii.xl);
+            } else if (isFirst) {
+              borderRadius = TeiloBorders.top(TeiloRadii.xl);
+            } else if (isLast) {
+              borderRadius = TeiloBorders.bottom(TeiloRadii.xl);
+            } else {
+              borderRadius = BorderRadius.zero;
+            }
+            const side = BorderSide(color: TeiloColors.lineHairline);
+            final border = Border(
+              top: isFirst ? side : BorderSide.none,
+              bottom: isLast ? side : BorderSide.none,
+              left: side,
+              right: side,
+            );
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: TeiloColors.panel,
+                borderRadius: borderRadius,
+                border: border,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (!isFirst)
+                    Container(
+                      height: TeiloSizes.focusRing / TeiloSizes.focusRing,
+                      color: TeiloColors.lineHairline,
+                    ),
+                  if (globalIndex < _animatedRowLimit)
+                    StaggeredEntrance(globalIndex, rowWidget)
+                  else
+                    rowWidget,
+                ],
+              ),
+            );
+          },
+        ),
+      );
+      slivers
+        ..add(headingSliver)
+        ..add(rowsSliver);
+    }
+    return slivers;
   }
 }
 
@@ -326,83 +450,40 @@ class _ActivityFilterChip extends StatelessWidget {
   }
 }
 
-class _ActivityDaySection extends StatelessWidget {
-  const new({
-    super.key,
-    required this.section,
-    required this.firstRowIndex,
-    required this.onRowTap,
-  });
+class _ActivityDayHeading extends StatelessWidget {
+  const new({required this.section});
 
   final ActivityDaySectionData section;
-  final int firstRowIndex;
-  final ValueChanged<ActivityFeedRowData> onRowTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TeiloSpacing.x1,
-            TeiloSpacing.x11,
-            TeiloSpacing.x1,
-            TeiloSpacing.x5,
-          ),
-          child: Row(
-            children: <Widget>[
-              Semantics(
-                header: true,
-                child: Text(
-                  section.label.toUpperCase(),
-                  style: TeiloTypography.labelMono.copyWith(
-                    color: TeiloColors.paper,
-                  ),
-                ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        TeiloSpacing.x1,
+        TeiloSpacing.x11,
+        TeiloSpacing.x1,
+        TeiloSpacing.x5,
+      ),
+      child: Row(
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(
+              section.label.toUpperCase(),
+              style: TeiloTypography.labelMono.copyWith(
+                color: TeiloColors.paper,
               ),
-              const SizedBox(width: TeiloSpacing.x5),
-              Expanded(
-                child: Container(
-                  height: TeiloSizes.focusRing / TeiloSizes.focusRing,
-                  color: TeiloColors.lineHairline,
-                ),
-              ),
-            ],
-          ),
-        ),
-        TeiloTile(
-          borderRadius: TeiloRadii.xl,
-          child: ClipRRect(
-            borderRadius: TeiloBorders.all(TeiloRadii.xl),
-            child: Column(
-              children: <Widget>[
-                for (
-                  var index = 0;
-                  index < section.rows.length;
-                  index++
-                ) ...<Widget>[
-                  if (index > 0)
-                    Container(
-                      height: TeiloSizes.focusRing / TeiloSizes.focusRing,
-                      color: TeiloColors.lineHairline,
-                    ),
-                  StaggeredEntrance(
-                    firstRowIndex + index,
-                    ActivityRow(
-                      key: ValueKey<String>(
-                        'activity-row-${section.rows[index].id}',
-                      ),
-                      row: section.rows[index],
-                      onTap: () => onRowTap(section.rows[index]),
-                    ),
-                  ),
-                ],
-              ],
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: TeiloSpacing.x5),
+          Expanded(
+            child: Container(
+              height: TeiloSizes.focusRing / TeiloSizes.focusRing,
+              color: TeiloColors.lineHairline,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

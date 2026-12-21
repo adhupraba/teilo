@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/activity/data/activity_repository.dart';
+import 'package:teilo/features/settle/presentation/widgets/settlement_row.dart'
+    show SettlementPendingDot;
 
 /// Deterministic avatar tone for an activity actor's cached profile.
 TeiloTone activityAvatarTone(int? avatarColor) {
@@ -91,7 +93,7 @@ class ActivityRow extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         if (row.pending) ...<Widget>[
-                          const _PendingDot(),
+                          const SettlementPendingDot(),
                           const SizedBox(width: TeiloSpacing.x2),
                         ],
                         Text(
@@ -109,72 +111,6 @@ class ActivityRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _PendingDot extends StatefulWidget {
-  const new();
-
-  @override
-  State<_PendingDot> createState() => _PendingDotState();
-}
-
-class _PendingDotState extends State<_PendingDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  bool _configured = false;
-  bool _reduced = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final motion = TeiloMotion.resolve(context);
-    _reduced = motion.reducedMotion;
-    if (_reduced) {
-      _controller
-        ..stop()
-        ..value = 0;
-      return;
-    }
-    if (!_configured) {
-      _configured = true;
-      _controller
-        ..duration = motion.pulse
-        ..repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dot = Container(
-      width: TeiloComponentMetrics.dotSize,
-      height: TeiloComponentMetrics.dotSize,
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        color: TeiloColors.signal,
-      ),
-    );
-    if (_reduced) {
-      return dot;
-    }
-    return FadeTransition(
-      opacity: _controller.drive(
-        Tween<double>(begin: 1, end: TeiloAlphas.pulseOpacity),
-      ),
-      child: dot,
     );
   }
 }

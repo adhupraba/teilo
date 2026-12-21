@@ -49,6 +49,7 @@ api.Activity _olderActivity(
       'currency': groupId == 'g-jpy' ? 'JPY' : 'EUR',
       'split_mode': 'equal',
     },
+    createdAt: localUtc(2026, 12, 16),
   );
 }
 
@@ -248,13 +249,25 @@ void main() {
         expect(cached.any((row) => row.id == 'a-old-1'), isTrue);
         expect(cached.any((row) => row.id == 'a-old-2'), isTrue);
         await tester.pumpAndSettle();
-        expect(find.text('Bob added Older dinner one'), findsOneWidget);
-        expect(find.text('Bob added Older dinner two'), findsOneWidget);
+        expect(client.requests, hasLength(1));
+        await scrollActivityUntilFound(
+          tester,
+          find.text('Bob added Older dinner one'),
+        );
+        expect(client.requests.length, inInclusiveRange(1, 2));
+        await scrollActivityUntilFound(
+          tester,
+          find.text('Bob added Older dinner two'),
+        );
 
         await scrollActivityToBottom(tester);
         expect(client.requests, hasLength(2));
+        expect(client.requests.first.before, 'a-local-15');
         expect(client.requests.last.before, 'a-old-2');
-        expect(find.text('Bob added Older dinner three'), findsOneWidget);
+        await scrollActivityUntilFound(
+          tester,
+          find.text('Bob added Older dinner three'),
+        );
         expect(
           find.byKey(const ValueKey<String>('activity-row-a-old-2')),
           findsOneWidget,
@@ -300,7 +313,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('activity-pager-loading')), findsNothing);
-        expect(find.text('Bob added Loaded older dinner'), findsOneWidget);
+        await scrollActivityUntilFound(
+          tester,
+          find.text('Bob added Loaded older dinner'),
+        );
         expect(client.requests, hasLength(1));
       },
     );
@@ -350,7 +366,10 @@ void main() {
         expect(client.requests, hasLength(2));
         expect(client.requests.last.before, 'a-local-15');
         expect(find.byKey(const Key('activity-pager-error')), findsNothing);
-        expect(find.text('Bob added Retried dinner'), findsOneWidget);
+        await scrollActivityUntilFound(
+          tester,
+          find.text('Bob added Retried dinner'),
+        );
       },
     );
 
@@ -409,8 +428,183 @@ void main() {
         expect(client.requests, hasLength(1));
         expect(client.requests.single.groupId, 'g-eur');
         expect(client.requests.single.before, 'a-local-15');
-        expect(find.text('Bob added Older Lisbon dinner'), findsOneWidget);
+        await scrollActivityUntilFound(
+          tester,
+          find.text('Bob added Older Lisbon dinner'),
+        );
         expect(find.text('Bob added Wrong group row'), findsNothing);
+        expect(client.requests, hasLength(1));
+      },
+    );
+    testWidgets(
+      'group filter with empty local cache loads the latest group page',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await seedActivityBaseFixture(db);
+        final gate = Completer<api.ActivityListResponse>();
+        final client = ScriptedActivityApi()
+          ..handler = ({groupId, expenseId, before, limit}) {
+            if (groupId != 'g-jpy' || before != null || limit != 50) {
+              throw StateError('Unexpected request: $groupId / $before');
+            }
+            return gate.future;
+          };
+        await pumpActivityScreen(
+          tester,
+          db: db,
+          catalog: catalog,
+          apiClient: client,
+        );
+        expect(client.requests, isEmpty);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('activity-filter-g-jpy')),
+        );
+        await tester.tap(find.byKey(const Key('activity-filter-g-jpy')));
+        await tester.pump();
+        await tester.pump();
+
+        expect(client.requests, hasLength(1));
+        expect(client.requests.single.groupId, 'g-jpy');
+        expect(client.requests.single.before, isNull);
+        expect(client.requests.single.limit, 50);
+        expect(find.byKey(const Key('activity-pager-loading')), findsOneWidget);
+        expect(find.text('Loading older activity…'), findsOneWidget);
+        expect(find.byKey(const Key('activity-no-events')), findsNothing);
+
+        gate.complete(
+          api.ActivityListResponse(
+            items: <api.Activity>[
+              apiActivity(
+                id: 'a-jpy-latest',
+                groupId: 'g-jpy',
+                expenseId: 'e-ryokan',
+                payload: <String, dynamic>{
+                  'description': 'Ryokan latest',
+                  'amount_minor': 18000,
+                  'currency': 'JPY',
+                  'split_mode': 'equal',
+                },
+              ),
+            ],
+            nextBefore: null,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Bob added Ryokan latest'), findsOneWidget);
+        expect(find.byKey(const Key('activity-no-events')), findsNothing);
+        final cached = await db.select(db.activities).get();
+        expect(cached.any((row) => row.id == 'a-jpy-latest'), isTrue);
+      },
+    );
+
+    testWidgets(
+      'empty cached group shows error footer, then no-events after retry',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await seedActivityBaseFixture(db);
+        final client = ScriptedActivityApi()
+          ..handler = ({groupId, expenseId, before, limit}) async {
+            throw const NetworkFailure();
+          };
+        await pumpActivityScreen(
+          tester,
+          db: db,
+          catalog: catalog,
+          apiClient: client,
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('activity-filter-g-jpy')),
+        );
+        await tester.tap(find.byKey(const Key('activity-filter-g-jpy')));
+        await tester.pumpAndSettle();
+
+        expect(client.requests, hasLength(1));
+        expect(client.requests.single.groupId, 'g-jpy');
+        expect(client.requests.single.before, isNull);
+        expect(find.byKey(const Key('activity-pager-error')), findsOneWidget);
+        expect(find.byKey(const Key('activity-pager-retry')), findsOneWidget);
+        expect(find.byKey(const Key('activity-no-events')), findsNothing);
+
+        client.handler = ({groupId, expenseId, before, limit}) async {
+          if (groupId != 'g-jpy' || before != null) {
+            throw StateError('Unexpected retry: $groupId / $before');
+          }
+          return const api.ActivityListResponse(
+            items: <api.Activity>[],
+            nextBefore: null,
+          );
+        };
+        await tester.ensureVisible(
+          find.byKey(const Key('activity-pager-retry')),
+        );
+        await tester.tap(find.byKey(const Key('activity-pager-retry')));
+        await tester.pumpAndSettle();
+
+        expect(client.requests, hasLength(2));
+        expect(client.requests.last.groupId, 'g-jpy');
+        expect(client.requests.last.before, isNull);
+        expect(find.byKey(const Key('activity-pager-error')), findsNothing);
+        expect(find.byKey(const Key('activity-no-events')), findsOneWidget);
+        expect(find.text('Nothing in this group yet'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'switching from a long all-groups feed to a short group re-arms the '
+      'footer auto-load',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await seedActivityBaseFixture(db);
+        await _seedLocalRows(db, count: 20);
+        await _seedLocalRows(
+          db,
+          groupId: 'g-jpy',
+          prefix: 'j-local',
+          count: 2,
+          expenseId: 'e-ryokan',
+          payload:
+              '{"description":"Tokyo local","amount_minor":1000,'
+              ' "currency":"JPY","split_mode":"equal"}',
+        );
+        final client = ScriptedActivityApi()
+          ..handler = ({groupId, expenseId, before, limit}) async {
+            if (groupId != 'g-jpy' || before != 'j-local-1') {
+              throw StateError('Unexpected request: $groupId / $before');
+            }
+            return api.ActivityListResponse(
+              items: <api.Activity>[
+                _olderActivity(
+                  'a-jpy-older',
+                  description: 'Tokyo older',
+                  groupId: 'g-jpy',
+                ),
+              ],
+              nextBefore: null,
+            );
+          };
+        await pumpActivityScreen(
+          tester,
+          db: db,
+          platform: TargetPlatform.android,
+          catalog: catalog,
+          apiClient: client,
+        );
+        expect(client.requests, isEmpty);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('activity-filter-g-jpy')),
+        );
+        await tester.tap(find.byKey(const Key('activity-filter-g-jpy')));
+        await tester.pumpAndSettle();
+
+        expect(client.requests, hasLength(1));
+        expect(client.requests.single.groupId, 'g-jpy');
+        expect(client.requests.single.before, 'j-local-1');
+        await scrollActivityUntilFound(
+          tester,
+          find.text('Bob added Tokyo older'),
+        );
       },
     );
   });

@@ -907,24 +907,36 @@ are from `theme-tokens.md`.
   settlement is still pending in the outbox. Pending local settlements are shown optimistically
   until the server activity row arrives and replaces them (no duplicate row).
 - **Event types & row copy:** actor names resolve from cached `PublicProfile`s (`You` for the
-  viewer; fallback `Someone` when the profile is missing). Expense added ("Alice added Dinner at
-  Time Out Market"), expense updated ("Bob updated …"), expense deleted ("Bob deleted …"),
-  settlement recorded ("Alice paid Bob" + amount / meta `· payment`), comment added ("Bob
+  viewer; fallback `Someone` when the profile is missing); viewer initials still come from the
+  cached profile name so the avatar shows e.g. `AL` beside `You`. Row avatar identity is the
+  named person for the event: the actor for expenses/comments/settings, the payer
+  (`from_user_id`) for settlement rows, and the payload `user_id` for member joined/left (so an
+  owner removing David shows David's avatar, not the owner's). Expense added ("Alice added
+  Dinner at Time Out Market"), expense updated ("Bob updated …"), expense deleted ("Bob deleted
+  …"), settlement recorded ("Alice paid Bob" + amount / meta `· payment`), comment added ("Bob
   commented on …" / meta includes `· “Same table on Sunday? I can book it.”`; the local expense
   description is used, falling back to `an expense`), member joined ("Bob joined Lisbon
   Weekend"), member left ("David left Lisbon Weekend", named from the payload `user_id` even
   when an owner removed them), group settings changed only for simplify/currency ("Alice turned
   on/off Simplify debts" / "Alice changed the currency to EUR"; if both change in one event the
   currency sentence is shown); group created, name/icon/colour edits and unknown activity types
-  do not render a feed row **[Call]**.
-- **Empty states:** fresh activity blank: `.emptyc` **No activity yet** — "Expenses, payments,
-  comments and group changes appear here as they happen, across all your groups."; filter
-  no-events line `Nothing in this group yet`.
+  do not render a feed row **[Call]**. Locally soft-deleted settlements and their cached
+  `settlement_recorded` rows are omitted from the feed immediately and after sync; deleting a
+  settlement writes no settlement-delete activity.
+- **Empty states:** with `All` selected, a fresh feed with no events across every active group
+  shows the `.emptyc` blank card **No activity yet** — "Expenses, payments, comments and group
+  changes appear here as they happen, across all your groups." When a group filter is selected
+  and no local rows exist for that group, the feed requests that group's latest page
+  (`before` empty, `group_id` selected) and shows the loading/error footer until it resolves;
+  only an empty resolved page shows the filter no-events line `Nothing in this group yet`.
+  Left groups are excluded from rows, chips and read-through.
 - **Feed retention:** bootstrap seeds latest 500 globally; `change_log` appends later events;
   older history fetched on demand `GET /v1/activity` and cached locally; scrolling paginates
   older events using the shared `ActivityPager` contract owned by Expense detail (§5.14), with
   the same inline list-end footer copy (`Loading older activity…` / `Couldn't load older
-  activity.` + **Retry**). Left groups are excluded.
+  activity.` + **Retry**). The feed renders lazily as slivers so large local histories only
+  mount visible rows and stagger only the first visible batch. Left groups are excluded, as are
+  locally deleted settlements.
 - **States:** content, filter applied, blank, no events in filter, syncing pending label on
   payments, offline local; pull-to-refresh/sync doesn't block; older-page loading/error retry
   footer.
@@ -1225,7 +1237,10 @@ dismiss.
   balances for everyone. Its history entry stays as deleted."; CTA `Delete payment`; opened from
   **Delete payment** in the Edit payment sheet (§5.11), soft deletes the settlement locally, closes
   the edit sheet and returns to Payments with the row removed. Balances update immediately from the
-  local rows; the deleted history entry stays and activity reflects the delete after sync.
+  local rows; the payment is omitted from Payments, balances and Activity immediately and after
+  sync. No settlement-delete activity is written; the soft-deleted tombstone stays only for sync
+  and balances correctness (the confirm copy's "stays as deleted" means that tombstone, not a
+  visible Activity row).
 - **Delete account:** title `Delete your account?`; body "This is permanent. Your profile is
   anonymised to “Deleted user”, your email and devices are removed, and historical expenses stay
   correct for other members."; CTA `Delete account`; calls DELETE /v1/me, wipes local DB,

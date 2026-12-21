@@ -284,6 +284,7 @@ Future<void> seedRichActivityFixture(AppDatabase db) async {
     payload:
         '{"description":"Fado night tickets","amount_minor":5400,'
         ' "currency":"EUR","split_mode":"equal"}',
+    createdAt: localUtc(2026, 12, 18),
   );
   await seedActivityRow(
     db,
@@ -404,6 +405,7 @@ Future<void> seedRichActivityFixture(AppDatabase db) async {
     payload:
         '{"description":"Ryokan deposit","amount_minor":18000,'
         ' "currency":"JPY","split_mode":"equal"}',
+    createdAt: localUtc(2026, 12, 16),
   );
   await seedActivityRow(
     db,
@@ -414,6 +416,7 @@ Future<void> seedRichActivityFixture(AppDatabase db) async {
     payload:
         '{"description":"Tapas at El Born","amount_minor":4200,'
         ' "currency":"EUR","split_mode":"equal"}',
+    createdAt: localUtc(2026, 12, 14),
   );
 }
 
@@ -542,9 +545,8 @@ class BlockingSyncController extends SyncController {
   Future<void> kick() async {}
 }
 
-/// Scrolls the vertical Activity feed to its oldest visible item.
-Future<void> scrollActivityToBottom(WidgetTester tester) async {
-  final scrollable = tester.state<ScrollableState>(
+ScrollableState _activityScrollable(WidgetTester tester) {
+  return tester.state<ScrollableState>(
     find.descendant(
       of: find.byKey(const Key('activity-scroll')),
       matching: find.byWidgetPredicate(
@@ -553,10 +555,46 @@ Future<void> scrollActivityToBottom(WidgetTester tester) async {
       ),
     ),
   );
-  scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
-  for (var attempt = 0; attempt < 5; attempt++) {
+}
+
+/// Scrolls the vertical Activity feed to its oldest visible item.
+Future<void> scrollActivityToBottom(WidgetTester tester) async {
+  final position = _activityScrollable(tester).position;
+  for (var attempt = 0; attempt < 12; attempt++) {
+    final max = position.maxScrollExtent;
+    position.jumpTo(max);
     await tester.pump(const Duration(milliseconds: 20));
     await tester.idle();
+    if ((position.maxScrollExtent - max).abs() < 0.5 &&
+        (position.pixels - position.maxScrollExtent).abs() < 0.5) {
+      break;
+    }
   }
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls the vertical Activity feed downward until [finder] is mounted.
+Future<void> scrollActivityUntilFound(
+  WidgetTester tester,
+  Finder finder, {
+  double step = 160,
+}) async {
+  final position = _activityScrollable(tester).position;
+  for (var attempt = 0; attempt < 120; attempt++) {
+    if (finder.evaluate().isNotEmpty) {
+      break;
+    }
+    final max = position.maxScrollExtent;
+    if (position.pixels >= max) {
+      break;
+    }
+    final next = (position.pixels + step).clamp(0.0, max);
+    position.jumpTo(next);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.idle();
+  }
+  await tester.pump();
+  expect(finder, findsWidgets);
+  await tester.ensureVisible(finder.first);
   await tester.pumpAndSettle();
 }

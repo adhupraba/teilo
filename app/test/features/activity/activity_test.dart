@@ -13,15 +13,20 @@ import 'package:teilo/core/money/currency.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
+import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/activity/data/activity_repository.dart';
 import 'package:teilo/features/activity/presentation/activity_screen.dart';
+import 'package:teilo/features/activity/presentation/widgets/activity_row.dart';
 import 'package:teilo/features/common/presentation/activity_pager.dart';
 import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
+import 'package:teilo/features/settle/presentation/widgets/settlement_row.dart'
+    show SettlementPendingDot;
 
 import '../../app/router_test_helpers.dart';
 import '../../support/golden.dart';
+import '../../support/pump.dart';
 import '../groups/groups_test_helpers.dart';
 import '../settle/settle_test_helpers.dart' show seedPendingSettlementRow;
 import 'activity_test_helpers.dart';
@@ -184,9 +189,91 @@ ActivityFeedData _goldenFilterData() {
   );
 }
 
+ActivityFeedRowData _goldenPendingRow({
+  String id = 'g-pending',
+  String primary = 'Alice paid Bob',
+  String actorName = 'Alice',
+  String actorInitials = 'AL',
+  int? avatarColor = 0,
+  String amount = '€25.70',
+}) {
+  return _goldenRow(
+    id: id,
+    primary: primary,
+    meta: 'Lisbon Weekend · payment',
+    actorName: actorName,
+    actorInitials: actorInitials,
+    avatarColor: avatarColor,
+    amount: amount,
+    sub: 'Syncing',
+    subTone: ActivitySubTone.pending,
+    pending: true,
+    target: ActivityRowTarget.payments,
+    expenseId: null,
+  );
+}
+
+ActivityFeedData _goldenNoEventsFilterData() {
+  final all = _goldenContentData();
+  return ActivityFeedData(
+    groups: all.groups,
+    sections: const <ActivityDaySectionData>[],
+    hasAnyEvents: true,
+    selectedGroupId: 'g-jpy',
+  );
+}
+
+ActivityFeedData _goldenPendingData() {
+  final all = _goldenContentData();
+  final today = all.sections.first;
+  return ActivityFeedData(
+    groups: all.groups,
+    sections: <ActivityDaySectionData>[
+      ActivityDaySectionData(
+        date: today.date,
+        label: today.label,
+        rows: <ActivityFeedRowData>[
+          _goldenPendingRow(),
+          today.rows[0],
+          today.rows[2],
+        ],
+      ),
+    ],
+    hasAnyEvents: true,
+  );
+}
+
+ActivityFeedData _goldenOfflineData() {
+  final all = _goldenContentData();
+  final today = all.sections.first;
+  return ActivityFeedData(
+    groups: all.groups,
+    sections: <ActivityDaySectionData>[
+      ActivityDaySectionData(
+        date: today.date,
+        label: today.label,
+        rows: <ActivityFeedRowData>[
+          _goldenPendingRow(
+            id: 'g-offline-pending',
+            primary: 'Bob paid you',
+            actorName: 'Bob',
+            actorInitials: 'BO',
+            avatarColor: 1,
+            amount: '€12.00',
+          ),
+          ...today.rows,
+        ],
+      ),
+      ...all.sections.skip(1),
+    ],
+    hasAnyEvents: true,
+  );
+}
+
 Widget _goldenHost({
   required Map<String?, ActivityFeedData> feeds,
   Map<String, ActivityPager>? pagers,
+  SyncState syncState = const SyncState(),
 }) {
   return ProviderScope(
     overrides: <Override>[
@@ -196,21 +283,21 @@ Widget _goldenHost({
       for (final entry
           in pagers?.entries ?? const <String, ActivityPager>{}.entries)
         activityPagerProvider(entry.key).overrideWithValue(entry.value),
-      syncControllerProvider.overrideWith(
-        () => TestSyncController(const SyncState()),
-      ),
+      syncControllerProvider.overrideWith(() => TestSyncController(syncState)),
     ],
     child: const ActivityScreen(),
   );
 }
 
 ActivityPager _noopPager() {
-  return ActivityPager(
+  final pager = ActivityPager(
     fetchPage: (before) async => const api.ActivityListResponse(
       items: <api.Activity>[],
       nextBefore: null,
     ),
   );
+  addTearDown(pager.dispose);
+  return pager;
 }
 
 void main() {
@@ -307,6 +394,10 @@ void main() {
       final left = _rowById(data, 'a-left');
       expect(left.primaryText, 'Bob left Lisbon Weekend');
       expect(left.metaText, 'Lisbon Weekend');
+      expect(left.actorId, 'bob');
+      expect(left.actorName, 'Bob');
+      expect(left.actorInitials, 'BO');
+      expect(left.actorAvatarColor, 0);
 
       final simplifyOn = _rowById(data, 'a-simplify-on');
       expect(simplifyOn.primaryText, 'You turned on Simplify debts');
@@ -329,6 +420,11 @@ void main() {
       expect(settlementOut.amountText, '€10.00');
       expect(settlementOut.subText, '+€10.00');
       expect(settlementOut.subTone, ActivitySubTone.positive);
+      // The avatar shows the payer (viewer), using cached profile initials.
+      expect(settlementOut.actorId, 'user-1');
+      expect(settlementOut.actorName, 'You');
+      expect(settlementOut.actorInitials, 'AL');
+      expect(settlementOut.actorAvatarColor, 0);
 
       final settlementOther = _rowById(data, 'a-settlement-other');
       expect(settlementOther.primaryText, 'Bob paid Meera');
@@ -355,6 +451,10 @@ void main() {
       expect(pending.subTone, ActivitySubTone.pending);
       expect(pending.pending, isTrue);
       expect(pending.target, ActivityRowTarget.payments);
+      expect(pending.actorId, 'bob');
+      expect(pending.actorName, 'Bob');
+      expect(pending.actorInitials, 'BO');
+      expect(pending.actorAvatarColor, 0);
 
       // Group created, left-group and unknown settings events are omitted.
       final ids = _allRows(data).map((row) => row.id).toSet();
@@ -571,6 +671,105 @@ void main() {
       expect(settled.subText, '−€25.70');
       expect(settled.subTone, ActivitySubTone.negative);
     });
+
+    test('omits payment activity for locally deleted settlements and pending '
+        'deletes are not Syncing', () async {
+      final db = openGroupsTestDb();
+      await seedActivityBaseFixture(db);
+      await seedSettlement(
+        db,
+        id: 's-delete',
+        groupId: 'g-eur',
+        fromUserId: 'bob',
+        toUserId: 'user-1',
+        amountMinor: 1000,
+        updatedAt: localUtc(2026, 12, 19, 11),
+      );
+      await seedActivityRow(
+        db,
+        id: 'a-delete',
+        type: 'settlement_recorded',
+        settlementId: 's-delete',
+        payload:
+            '{"from_user_id":"bob","to_user_id":"user-1",'
+            '"amount_minor":1000,"currency":"EUR"}',
+        createdAt: localUtc(2026, 12, 19, 11),
+      );
+      final repository = ActivityRepository(
+        db: db,
+        userId: 'user-1',
+        clock: testActivityClock(),
+        api: null,
+      );
+
+      var data = await repository.watchFeed(catalog).first;
+      expect(_rowById(data, 'a-delete').pending, isFalse);
+
+      await seedPendingSettlementRow(
+        db,
+        groupId: 'g-eur',
+        settlementId: 's-delete',
+        op: OutboxOps.update,
+      );
+      data = await repository.watchFeed(catalog).first;
+      expect(_rowById(data, 'a-delete').pending, isTrue);
+      expect(_rowById(data, 'a-delete').subText, 'Syncing');
+
+      await seedPendingSettlementRow(
+        db,
+        groupId: 'g-eur',
+        settlementId: 's-delete',
+        op: OutboxOps.delete,
+      );
+      data = await repository.watchFeed(catalog).first;
+      expect(_rowById(data, 'a-delete').pending, isFalse);
+      expect(_rowById(data, 'a-delete').subText, '−€10.00');
+
+      // Local soft-delete while the delete is pending hides the row.
+      await db.settlementsDao.softDeleteSettlement(
+        's-delete',
+        serverVersion: 1,
+        updatedAt: localUtc(2026, 12, 19, 12),
+      );
+      data = await repository.watchFeed(catalog).first;
+      expect(
+        _allRows(data).where((row) => row.settlementId == 's-delete'),
+        isEmpty,
+      );
+
+      // After sync removes the outbox row the soft-deleted settlement stays
+      // hidden from Activity.
+      await db.outboxDao.deleteByScopeKey(
+        OutboxScopeKeys.settlement('g-eur', 's-delete'),
+      );
+      data = await repository.watchFeed(catalog).first;
+      expect(
+        _allRows(data).where((row) => row.settlementId == 's-delete'),
+        isEmpty,
+      );
+    });
+
+    test('ignores fractional minor-unit payload values', () async {
+      final db = openGroupsTestDb();
+      await seedActivityBaseFixture(db);
+      await seedActivityRow(
+        db,
+        id: 'a-fraction',
+        payload:
+            '{"description":"Fractional","amount_minor":12.5,'
+            ' "currency":"EUR","split_mode":"equal"}',
+      );
+      final repository = ActivityRepository(
+        db: db,
+        userId: 'user-1',
+        clock: testActivityClock(),
+        api: null,
+      );
+      final data = await repository.watchFeed(catalog).first;
+      final row = _rowById(data, 'a-fraction');
+      expect(row.amountText, '€0.00');
+      expect(row.subText, isNull);
+    });
   });
 
   group('ActivityScreen', () {
@@ -596,8 +795,6 @@ void main() {
       expect(find.text('BARCELONA 2025'), findsNothing);
 
       expect(find.text('TODAY · 19 DEC'), findsOneWidget);
-      expect(find.text('YESTERDAY · 18 DEC'), findsOneWidget);
-      expect(find.text('THURSDAY · 17 DEC'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (widget) => widget is Semantics && widget.properties.header == true,
@@ -609,14 +806,10 @@ void main() {
       expect(find.text('LISBON WEEKEND'), findsWidgets);
       expect(find.text('€45.00'), findsOneWidget);
       expect(find.text('+€30.00'), findsOneWidget);
-      expect(find.text('−€18.00'), findsOneWidget);
-      expect(find.text('SQUARE'), findsOneWidget);
-      expect(find.text('NOT INVOLVED'), findsNWidgets(2));
       expect(
         find.text('LISBON WEEKEND · “SAME TABLE ON SUNDAY? I CAN BOOK IT.”'),
         findsOneWidget,
       );
-      expect(find.text('LISBON WEEKEND · PAYMENT'), findsWidgets);
       expect(find.text('SYNCING'), findsOneWidget);
       expect(find.byKey(const Key('activity-row-a-created')), findsNothing);
       expect(find.byKey(const Key('activity-row-a-left-group')), findsNothing);
@@ -626,8 +819,6 @@ void main() {
       expect(syncing.style?.color, TeiloColors.signal);
       final positive = tester.widget<Text>(find.text('+€30.00'));
       expect(positive.style?.color, TeiloColors.acid);
-      final negative = tester.widget<Text>(find.text('−€18.00'));
-      expect(negative.style?.color, TeiloColors.rose);
 
       expect(
         find.bySemanticsLabel(
@@ -635,6 +826,26 @@ void main() {
         ),
         findsOneWidget,
       );
+
+      await scrollActivityUntilFound(tester, find.text('YESTERDAY · 18 DEC'));
+      await scrollActivityUntilFound(
+        tester,
+        find.text('Bob updated Fado night tickets'),
+      );
+      final negative = tester.widget<Text>(find.text('−€18.00'));
+      expect(negative.style?.color, TeiloColors.rose);
+
+      await scrollActivityUntilFound(tester, find.text('THURSDAY · 17 DEC'));
+      await scrollActivityUntilFound(tester, find.text('SQUARE'));
+      await scrollActivityUntilFound(tester, find.text('NOT INVOLVED'));
+      expect(find.text('NOT INVOLVED'), findsWidgets);
+      await scrollActivityUntilFound(
+        tester,
+        find.text('LISBON WEEKEND · PAYMENT'),
+      );
+      expect(find.text('LISBON WEEKEND · PAYMENT'), findsWidgets);
+      expect(find.byKey(const Key('activity-row-a-created')), findsNothing);
+      expect(find.byKey(const Key('activity-row-a-left-group')), findsNothing);
     });
 
     testWidgets(
@@ -835,6 +1046,224 @@ void main() {
       await scrollActivityToBottom(tester);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('renders a large feed lazily with bounded row controllers', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedActivityBaseFixture(db);
+      const payload =
+          '{"description":"Bulk dinner","amount_minor":1000,'
+          ' "currency":"EUR","split_mode":"equal"}';
+      final base = localUtc(2026, 12, 19);
+      for (var index = 0; index < 300; index++) {
+        await seedActivityRow(
+          db,
+          id: 'a-many-$index',
+          expenseId: 'e-dinner',
+          payload: payload,
+          createdAt: base.subtract(Duration(minutes: index)),
+        );
+      }
+      await pumpActivityScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        apiClient: ScriptedActivityApi(),
+      );
+
+      expect(find.byType(ActivityRow), findsWidgets);
+      expect(find.byType(ActivityRow).evaluate().length, lessThan(80));
+      expect(
+        find.byType(StaggeredEntrance).evaluate().length,
+        lessThanOrEqualTo(12),
+      );
+
+      await scrollActivityUntilFound(
+        tester,
+        find.byKey(const ValueKey<String>('activity-row-a-many-299')),
+      );
+      expect(
+        find.byKey(const ValueKey<String>('activity-row-a-many-299')),
+        findsOneWidget,
+      );
+      expect(find.byType(ActivityRow).evaluate().length, lessThan(100));
+    });
+
+    testWidgets('deleted payment leaves Activity immediately and after sync', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedActivityBaseFixture(db);
+      await seedSettlement(
+        db,
+        id: 's-delete',
+        groupId: 'g-eur',
+        fromUserId: 'bob',
+        toUserId: 'user-1',
+        amountMinor: 1000,
+        updatedAt: localUtc(2026, 12, 19, 11),
+      );
+      await seedActivityRow(
+        db,
+        id: 'a-delete',
+        type: 'settlement_recorded',
+        settlementId: 's-delete',
+        payload:
+            '{"from_user_id":"bob","to_user_id":"user-1",'
+            '"amount_minor":1000,"currency":"EUR"}',
+        createdAt: localUtc(2026, 12, 19, 11),
+      );
+      await pumpActivityScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        apiClient: ScriptedActivityApi(),
+      );
+
+      expect(find.text('Bob paid you'), findsOneWidget);
+      expect(find.text('SYNCING'), findsNothing);
+
+      await db.settlementsDao.softDeleteSettlement(
+        's-delete',
+        serverVersion: 1,
+        updatedAt: localUtc(2026, 12, 19, 12),
+      );
+      await seedPendingSettlementRow(
+        db,
+        groupId: 'g-eur',
+        settlementId: 's-delete',
+        op: OutboxOps.delete,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Bob paid you'), findsNothing);
+      expect(find.text('SYNCING'), findsNothing);
+
+      await db.outboxDao.deleteByScopeKey(
+        OutboxScopeKeys.settlement('g-eur', 's-delete'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Bob paid you'), findsNothing);
+      expect(find.text('SYNCING'), findsNothing);
+    });
+
+    testWidgets('leaving the selected group resets the filter to All groups', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedActivityBaseFixture(db);
+      await seedActivityRow(
+        db,
+        id: 'a-eur',
+        expenseId: 'e-dinner',
+        payload:
+            '{"description":"Dinner at Time Out Market","amount_minor":4500,'
+            ' "currency":"EUR","split_mode":"equal"}',
+      );
+      await seedActivityRow(
+        db,
+        id: 'a-jpy',
+        groupId: 'g-jpy',
+        actorId: 'kenji',
+        expenseId: 'e-ryokan',
+        payload:
+            '{"description":"Ryokan deposit","amount_minor":18000,'
+            ' "currency":"JPY","split_mode":"equal"}',
+      );
+      await pumpActivityScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        apiClient: ScriptedActivityApi(),
+      );
+
+      await tester.tap(find.byKey(const Key('activity-filter-g-eur')));
+      await tester.pumpAndSettle();
+      expect(find.text('LISBON WEEKEND'), findsWidgets);
+      expect(find.text('Bob added Dinner at Time Out Market'), findsOneWidget);
+
+      await db.groupMembersDao.markLeft(
+        'g-eur',
+        'user-1',
+        leftAt: localUtc(2026, 12, 19, 12),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('ALL GROUPS'), findsOneWidget);
+      expect(
+        tester
+            .widget<TeiloInteractive>(
+              find.descendant(
+                of: find.byKey(const Key('activity-filter-all')),
+                matching: find.byType(TeiloInteractive),
+              ),
+            )
+            .selected,
+        isTrue,
+      );
+      expect(find.text('LISBON WEEKEND'), findsNothing);
+      expect(find.text('TOKYO 2027'), findsWidgets);
+      expect(find.text('Kenji added Ryokan deposit'), findsOneWidget);
+    });
+
+    testWidgets('pending dot restarts after reduced motion is disabled', (
+      tester,
+    ) async {
+      final row = _goldenPendingRow();
+      Widget host({required bool reducedMotion}) {
+        return TeiloTestHost(
+          reducedMotion: reducedMotion,
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 390,
+                child: ActivityRow(row: row, onTap: () {}),
+              ),
+            ),
+          ),
+        );
+      }
+
+      final fadeFinder = find.descendant(
+        of: find.byType(SettlementPendingDot),
+        matching: find.byType(FadeTransition),
+      );
+
+      await tester.pumpWidget(host(reducedMotion: false));
+      await tester.pump();
+      expect(find.byType(SettlementPendingDot), findsOneWidget);
+      expect(fadeFinder, findsOneWidget);
+      final firstBefore = tester
+          .widget<FadeTransition>(fadeFinder)
+          .opacity
+          .value;
+      await tester.pump(const Duration(milliseconds: 200));
+      final firstAfter = tester
+          .widget<FadeTransition>(fadeFinder)
+          .opacity
+          .value;
+      expect(firstAfter, isNot(closeTo(firstBefore, 0.0001)));
+
+      await tester.pumpWidget(host(reducedMotion: true));
+      await tester.pump();
+      expect(fadeFinder, findsNothing);
+
+      await tester.pumpWidget(host(reducedMotion: false));
+      await tester.pump();
+      expect(fadeFinder, findsOneWidget);
+      final restartedBefore = tester
+          .widget<FadeTransition>(fadeFinder)
+          .opacity
+          .value;
+      await tester.pump(const Duration(milliseconds: 200));
+      final restartedAfter = tester
+          .widget<FadeTransition>(fadeFinder)
+          .opacity
+          .value;
+      expect(restartedAfter, isNot(closeTo(restartedBefore, 0.0001)));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
   });
 
   group('Activity navigation', () {
@@ -987,6 +1416,17 @@ void main() {
       (context) {
         final completer = Completer<api.ActivityListResponse>();
         final pager = ActivityPager(fetchPage: (_) => completer.future);
+        addTearDown(() {
+          pager.dispose();
+          if (!completer.isCompleted) {
+            completer.complete(
+              const api.ActivityListResponse(
+                items: <api.Activity>[],
+                nextBefore: null,
+              ),
+            );
+          }
+        });
         return _goldenHost(
           feeds: <String?, ActivityFeedData>{null: _goldenContentData()},
           pagers: <String, ActivityPager>{'': pager},
@@ -1006,6 +1446,7 @@ void main() {
         final pager = ActivityPager(
           fetchPage: (_) async => throw const NetworkFailure(),
         );
+        addTearDown(pager.dispose);
         return _goldenHost(
           feeds: <String?, ActivityFeedData>{null: _goldenContentData()},
           pagers: <String, ActivityPager>{'': pager},
@@ -1016,6 +1457,56 @@ void main() {
       phases: const <double>[0],
       phaseAction: (tester, phase) async {
         await revealPager(tester, settle: true);
+      },
+    );
+
+    goldenTest(
+      'activity_no_events_filter',
+      (context) => _goldenHost(
+        feeds: <String?, ActivityFeedData>{
+          null: _goldenContentData(),
+          'g-jpy': _goldenNoEventsFilterData(),
+        },
+        pagers: <String, ActivityPager>{
+          '': _noopPager(),
+          'g-jpy': _noopPager(),
+        },
+      ),
+      platforms: platforms,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.tap(find.byKey(const Key('activity-filter-g-jpy')));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
+      'activity_pending',
+      (context) => _goldenHost(
+        feeds: <String?, ActivityFeedData>{null: _goldenPendingData()},
+        pagers: <String, ActivityPager>{'': _noopPager()},
+      ),
+      platforms: platforms,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
+      'activity_offline',
+      (context) => _goldenHost(
+        feeds: <String?, ActivityFeedData>{null: _goldenOfflineData()},
+        pagers: <String, ActivityPager>{'': _noopPager()},
+        syncState: const SyncState(status: SyncStatus.offline()),
+      ),
+      platforms: platforms,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
       },
     );
   });

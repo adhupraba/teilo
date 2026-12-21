@@ -1202,7 +1202,8 @@ class Component extends DCLogic {
         }
       });
     });
-    const actFilter = st.actGroup || 'all';
+    const actFilterRaw = st.actGroup || 'all';
+    const actFilter = actFilterRaw === 'all' || active.some((x) => x.id === actFilterRaw) ? actFilterRaw : 'all';
     const actScope = actFilter === 'all' ? 'All groups' : ((active.find((x) => x.id === actFilter) || {}).name || 'All groups');
     const actsShown = actFilter === 'all' ? acts : acts.filter((a) => a.groupId === actFilter);
     actsShown.sort((p, q) => (p.date < q.date ? 1 : p.date > q.date ? -1 : q.seq - p.seq));
@@ -1445,7 +1446,9 @@ class Component extends DCLogic {
 
       fq: st.fq, onFq: (e) => this.setState({ fq: e.target.value }), friendCount: pad2(Object.keys(F).length), friends: friends, noFriends: friends.length === 0,
       friendsBlank: Object.keys(F).length === 0, hasFriends: friends.length > 0, noMatches: Object.keys(F).length > 0 && friends.length === 0,
-      actDays: actDays, actChips: actChips, actScope: actScope, noActs: active.length > 0 && actDays.length === 0, activityBlank: active.length === 0,
+      actDays: actDays, actChips: actChips, actScope: actScope,
+      noActs: actFilter !== 'all' && actDays.length === 0,
+      activityBlank: actFilter === 'all' && acts.length === 0,
 
       gName: g.name, gCur: g.cur, gCurLbl: g.left ? 'Left · read-only' : 'Group · ' + g.cur, gTone: g.tone, gCode: g.code,
       gHasIcon: gHasIcon, gNoIcon: !gHasIcon, gIconPath: gIconPath, gLeft: !!g.left, gActive: !g.left,
