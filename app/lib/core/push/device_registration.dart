@@ -28,7 +28,9 @@ String? pushPlatformFor(TargetPlatform platform) {
 /// Registration runs after sign-in, on token refresh and on an explicit retry
 /// trigger (foreground message or sync completion after a failure). It never
 /// starts a timer or polling loop. Best-effort device deletion on sign-out is
-/// owned by [AuthController] so there is at most one `DELETE` per sign-out.
+/// owned by [AuthController]; only a PUT that completes after the session ends
+/// is compensated with a best-effort DELETE so a late registration cannot
+/// leave the old token registered.
 class DeviceRegistration {
   /// Creates a device registration coordinator.
   new({
@@ -53,15 +55,22 @@ class DeviceRegistration {
   // ignore: cancel_subscriptions
   StreamSubscription<String>? _tokenSubscription;
   Future<bool>? _inFlight;
+  int _inFlightGeneration = -1;
+  String? _queuedTokenOverride;
+  bool _rerunAfterInFlight = false;
   String? _registeredToken;
   String? _registeredInstallationId;
   String? _registeredUserId;
+  int _sessionGeneration = 0;
   bool _retryNeeded = false;
   bool _started = false;
   bool _disposed = false;
 
   /// Whether a failed or deferred registration is waiting for retry.
   bool get retryPending => _retryNeeded;
+
+  /// Whether this coordinator has been disposed.
+  bool get isDisposed => _disposed;
 
   /// Starts listening for token refresh events. Safe to call more than once.
   void start() {
@@ -85,94 +94,165 @@ class DeviceRegistration {
 
   /// Registers the current token when needed, coalescing concurrent attempts.
   ///
-  /// Pass [tokenOverride] from a token refresh event. Returns `true` when the
-  /// installation is registered with the current token.
+  /// Pass [tokenOverride] from a token refresh event. A refresh received while
+  /// another registration is in flight is queued and replayed once after that
+  /// attempt finishes when it differs from the registered token.
   Future<bool> ensureRegistered({String? tokenOverride}) {
     if (_disposed) {
       return Future<bool>.syncValue(false);
     }
+    final normalized = tokenOverride?.trim();
     final existing = _inFlight;
     if (existing != null) {
+      if (_inFlightGeneration != _sessionGeneration) {
+        _rerunAfterInFlight = true;
+      }
+      if (normalized != null && normalized.isNotEmpty) {
+        _queuedTokenOverride = normalized;
+      }
       return existing;
     }
+    final generation = _sessionGeneration;
     late final Future<bool> future;
-    future = _perform(tokenOverride).whenComplete(() {
+    future = _perform(normalized).whenComplete(() {
       if (identical(_inFlight, future)) {
         _inFlight = null;
+        _inFlightGeneration = -1;
+      }
+      if (_disposed) {
+        _queuedTokenOverride = null;
+        _rerunAfterInFlight = false;
+        return;
+      }
+      final pending = _queuedTokenOverride;
+      final rerun = _rerunAfterInFlight;
+      _queuedTokenOverride = null;
+      _rerunAfterInFlight = false;
+      if (pending != null && pending != _registeredToken) {
+        unawaited(ensureRegistered(tokenOverride: pending));
+      } else if (rerun) {
+        unawaited(ensureRegistered());
       }
     });
     _inFlight = future;
+    _inFlightGeneration = generation;
     return future;
   }
 
   Future<bool> _perform(String? tokenOverride) async {
-    if (_disposed || !_isSignedIn()) {
-      return false;
-    }
-    var enabled = false;
+    final generation = _sessionGeneration;
+    bool active() =>
+        !_disposed && _isSignedIn() && generation == _sessionGeneration;
     try {
-      enabled = await _pushService.initialize();
-    } on Object catch (error) {
-      _debugLog('initialize failed (${error.runtimeType})');
-      enabled = false;
-    }
-    if (!enabled) {
-      _retryNeeded = false;
-      return false;
-    }
-    final client = await _apiClient();
-    if (client == null) {
-      _retryNeeded = true;
-      return false;
-    }
-    var token = tokenOverride?.trim();
-    if (token == null || token.isEmpty) {
-      try {
-        token = (await _pushService.getToken())?.trim();
-      } on Object catch (error) {
-        _debugLog('token read failed (${error.runtimeType})');
-        token = null;
+      if (!active()) {
+        return false;
       }
-    }
-    if (token == null || token.isEmpty) {
-      _retryNeeded = true;
-      return false;
-    }
-    final platform = pushPlatformFor(_platform());
-    if (platform == null) {
-      _retryNeeded = false;
-      return false;
-    }
-    final installationId = await _ensureInstallationId();
-    if (installationId == null) {
-      _retryNeeded = true;
-      return false;
-    }
-    final userId = _currentUserId?.call();
-    if (_registeredToken == token &&
-        _registeredInstallationId == installationId &&
-        _registeredUserId == userId) {
+      var enabled = false;
+      try {
+        enabled = await _pushService.initialize();
+      } on Object catch (error) {
+        _debugLog('initialize failed (${error.runtimeType})');
+        enabled = false;
+      }
+      if (!active()) {
+        return false;
+      }
+      if (!enabled) {
+        _retryNeeded = false;
+        return false;
+      }
+      api.ApiClient? client;
+      try {
+        client = await _apiClient();
+      } on Object catch (error) {
+        _debugLog('api client unavailable (${error.runtimeType})');
+        client = null;
+      }
+      if (!active()) {
+        return false;
+      }
+      if (client == null) {
+        _retryNeeded = true;
+        return false;
+      }
+      var token = tokenOverride;
+      if (token == null || token.isEmpty) {
+        try {
+          token = (await _pushService.getToken())?.trim();
+        } on Object catch (error) {
+          _debugLog('token read failed (${error.runtimeType})');
+          token = null;
+        }
+      }
+      if (!active()) {
+        return false;
+      }
+      if (token == null || token.isEmpty) {
+        _retryNeeded = true;
+        return false;
+      }
+      final platform = pushPlatformFor(_platform());
+      if (platform == null) {
+        _retryNeeded = false;
+        return false;
+      }
+      final installationId = await _ensureInstallationId();
+      if (!active()) {
+        return false;
+      }
+      if (installationId == null) {
+        _retryNeeded = true;
+        return false;
+      }
+      final userId = _currentUserId?.call();
+      if (_registeredToken == token &&
+          _registeredInstallationId == installationId &&
+          _registeredUserId == userId) {
+        _retryNeeded = false;
+        return true;
+      }
+      if (!active()) {
+        return false;
+      }
+      try {
+        await client.putDevice(
+          installationId,
+          api.RegisterDeviceRequest(platform: platform, pushToken: token),
+        );
+      } on Object catch (error) {
+        if (active()) {
+          _retryNeeded = true;
+        }
+        _debugLog('register failed (${error.runtimeType})');
+        return false;
+      }
+      if (!active()) {
+        await _compensateLatePut(client, installationId);
+        return false;
+      }
+      _registeredToken = token;
+      _registeredInstallationId = installationId;
+      _registeredUserId = userId;
       _retryNeeded = false;
       return true;
-    }
-    try {
-      await client.putDevice(
-        installationId,
-        api.RegisterDeviceRequest(platform: platform, pushToken: token),
-      );
     } on Object catch (error) {
-      _retryNeeded = true;
-      _debugLog('register failed (${error.runtimeType})');
+      _debugLog('registration failed (${error.runtimeType})');
+      if (active()) {
+        _retryNeeded = true;
+      }
       return false;
     }
-    if (_disposed || !_isSignedIn()) {
-      return false;
+  }
+
+  Future<void> _compensateLatePut(
+    api.ApiClient client,
+    String installationId,
+  ) async {
+    try {
+      await client.deleteDevice(installationId);
+    } on Object catch (error) {
+      _debugLog('late put cleanup failed (${error.runtimeType})');
     }
-    _registeredToken = token;
-    _registeredInstallationId = installationId;
-    _registeredUserId = userId;
-    _retryNeeded = false;
-    return true;
   }
 
   /// Retries a previously failed or deferred registration once.
@@ -185,9 +265,13 @@ class DeviceRegistration {
 
   /// Clears cached registration state after sign-out.
   ///
-  /// The server-side `DELETE /v1/devices/{installationId}` is owned by
-  /// [AuthController.completeSignOut], so this does not call the API.
+  /// The normal server-side `DELETE /v1/devices/{installationId}` is owned by
+  /// [AuthController.completeSignOut]; an in-flight PUT that finishes after
+  /// this reset is compensated with a best-effort delete.
   void reset() {
+    _sessionGeneration++;
+    _queuedTokenOverride = null;
+    _rerunAfterInFlight = false;
     _registeredToken = null;
     _registeredInstallationId = null;
     _registeredUserId = null;
@@ -200,6 +284,9 @@ class DeviceRegistration {
       return;
     }
     _disposed = true;
+    _sessionGeneration++;
+    _queuedTokenOverride = null;
+    _rerunAfterInFlight = false;
     final subscription = _tokenSubscription;
     _tokenSubscription = null;
     if (subscription != null) {
@@ -239,10 +326,22 @@ final Provider<DeviceRegistration> deviceRegistrationProvider =
       final registration = DeviceRegistration(
         db: ref.watch(appDatabaseProvider),
         pushService: ref.watch(pushServiceProvider),
-        apiClient: () async =>
-            ref.read(authControllerProvider.notifier).apiClient(),
-        isSignedIn: () => ref.read(authControllerProvider) is AuthSignedIn,
+        apiClient: () async {
+          if (!ref.mounted) {
+            return null;
+          }
+          return ref.read(authControllerProvider.notifier).apiClient();
+        },
+        isSignedIn: () {
+          if (!ref.mounted) {
+            return false;
+          }
+          return ref.read(authControllerProvider) is AuthSignedIn;
+        },
         currentUserId: () {
+          if (!ref.mounted) {
+            return null;
+          }
           final auth = ref.read(authControllerProvider);
           return auth is AuthSignedIn ? auth.userId : null;
         },

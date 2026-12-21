@@ -44,8 +44,9 @@ class ForegroundPushEvent {
 
 /// Stream of foreground push events consumed by the in-app banner.
 ///
-/// Task 14 provides the production push implementation and overrides this
-/// provider in the app container.
-final foregroundPushStreamProvider = Provider<Stream<ForegroundPushEvent>>(
-  (ref) => ref.watch(notificationRouterProvider).foregroundEvents,
-);
+/// Auto-disposes with the signed-in shell so the notification router and its
+/// push listeners are released on sign-out. Tests override this provider.
+final Provider<Stream<ForegroundPushEvent>> foregroundPushStreamProvider =
+    Provider.autoDispose<Stream<ForegroundPushEvent>>(
+      (ref) => ref.watch(notificationRouterProvider).foregroundEvents,
+    );

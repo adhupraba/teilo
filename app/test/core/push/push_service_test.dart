@@ -18,6 +18,7 @@ class _FakePlatform implements PushPlatform {
   PushPermissionStatus requestPermissionResult;
   String? token = 'fcm-token-secret';
   PushMessage? initialMessage;
+  Future<PushMessage?> Function()? initialMessageLoader;
   int initializeCalls = 0;
   int permissionStatusCalls = 0;
   int requestPermissionCalls = 0;
@@ -65,7 +66,12 @@ class _FakePlatform implements PushPlatform {
   Stream<PushMessage> onMessageOpenedApp() => opened.stream;
 
   @override
-  Future<PushMessage?> getInitialMessage() async => initialMessage;
+  Future<PushMessage?> getInitialMessage() {
+    final loader = initialMessageLoader;
+    return loader != null
+        ? loader()
+        : Future<PushMessage?>.syncValue(initialMessage);
+  }
 
   @override
   Future<void> configureForegroundPresentation() async {
@@ -169,6 +175,36 @@ void main() {
       await foregroundSub.cancel();
       await tappedSub.cancel();
       await tokenSub.cancel();
+      await platform.foreground.close();
+      await platform.opened.close();
+      await platform.tokenRefresh.close();
+    });
+
+    test('subscribes live taps before the initial message resolves', () async {
+      final gate = Completer<PushMessage?>();
+      final platform = _FakePlatform()
+        ..initialMessageLoader = () => gate.future;
+      final service = FcmPushService(platform: platform);
+      await service.initialize();
+
+      final received = <PushMessage>[];
+      final sub = service.tappedMessages().listen(received.add);
+      await pumpEventQueue();
+      const live = PushMessage(
+        data: <String, String>{'type': 'member_joined', 'group_id': 'g1'},
+      );
+      platform.opened.add(live);
+      await pumpEventQueue();
+      expect(received, <PushMessage>[live]);
+
+      const initial = PushMessage(
+        data: <String, String>{'type': 'expense_added', 'group_id': 'g1'},
+      );
+      gate.complete(initial);
+      await pumpEventQueue();
+      expect(received, <PushMessage>[live, initial]);
+
+      await sub.cancel();
       await platform.foreground.close();
       await platform.opened.close();
       await platform.tokenRefresh.close();

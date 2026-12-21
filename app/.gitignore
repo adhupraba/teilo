@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase platform config files are supplied by the release build environment.
+**/google-services.json
+**/GoogleService-Info.plist

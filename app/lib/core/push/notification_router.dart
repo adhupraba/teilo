@@ -88,11 +88,15 @@ class NotificationRouter {
   // ignore: cancel_subscriptions
   StreamSubscription<PushMessage>? _tappedSubscription;
   Future<void> _tapChain = Future<void>.value();
+  int _sessionGeneration = 0;
   bool _started = false;
   bool _disposed = false;
 
   /// Foreground banner events consumed by `InAppBanner`.
   Stream<ForegroundPushEvent> get foregroundEvents => _foreground.stream;
+
+  /// Whether the router and its push listeners have been disposed.
+  bool get isDisposed => _disposed;
 
   /// Initializes push, starts listening for foreground/tap messages and
   /// subscribes device registration to token refresh. Safe to call twice.
@@ -136,10 +140,12 @@ class NotificationRouter {
     if (_disposed) {
       return;
     }
+    _sessionGeneration++;
     if (state is AuthSignedIn) {
       unawaited(_deviceRegistration.ensureRegistered());
     } else {
       _deviceRegistration.reset();
+      _cancelPendingTaps();
     }
     notifyAppStateChanged();
   }
@@ -154,7 +160,7 @@ class NotificationRouter {
 
   /// Wakes any tap waiting for boot/session readiness.
   void notifyAppStateChanged() {
-    if (_disposed || !_isReady()) {
+    if (_disposed || !_isSignedIn() || !_isReady()) {
       return;
     }
     final waiters = List<Completer<bool>>.of(_readyWaiters);
@@ -297,29 +303,30 @@ class NotificationRouter {
   }
 
   Future<void> _enqueueTap(PushMessage message) {
-    if (_disposed) {
+    if (_disposed || !_isSignedIn()) {
       return Future<void>.syncValue(null);
     }
+    final generation = _sessionGeneration;
     late final Future<void> future;
-    future = _tapChain.then((_) => _processTap(message)).catchError((
-      Object error,
-      StackTrace stackTrace,
-    ) {
-      _debugLog('tap handling failed (${error.runtimeType})');
-    });
+    future = _tapChain.then((_) => _processTap(message, generation)).catchError(
+      (Object error, StackTrace stackTrace) {
+        _debugLog('tap handling failed (${error.runtimeType})');
+      },
+    );
     _tapChain = future;
     return future;
   }
 
-  Future<void> _processTap(PushMessage message) async {
-    if (_disposed) {
+  bool _isCurrentSession(int generation) {
+    return !_disposed && generation == _sessionGeneration && _isSignedIn();
+  }
+
+  Future<void> _processTap(PushMessage message, int generation) async {
+    if (!_isCurrentSession(generation)) {
       return;
     }
     final ready = await _awaitReady();
-    if (!ready || _disposed) {
-      return;
-    }
-    if (!_isSignedIn()) {
+    if (!ready || !_isCurrentSession(generation)) {
       return;
     }
     try {
@@ -327,11 +334,11 @@ class NotificationRouter {
     } on Object catch (error) {
       _debugLog('pre-tap sync failed (${error.runtimeType})');
     }
-    if (_disposed || !_isSignedIn()) {
+    if (!_isCurrentSession(generation)) {
       return;
     }
     final resolved = await _resolveTapTarget(message);
-    if (_disposed) {
+    if (!_isCurrentSession(generation)) {
       return;
     }
     final notice = resolved.notice;
@@ -339,6 +346,17 @@ class NotificationRouter {
       _enqueueNotice(notice);
     }
     _navigate(resolved.location);
+  }
+
+  void _cancelPendingTaps() {
+    final waiters = List<Completer<bool>>.of(_readyWaiters);
+    _readyWaiters.clear();
+    for (final waiter in waiters) {
+      if (!waiter.isCompleted) {
+        waiter.complete(false);
+      }
+    }
+    _tapChain = Future<void>.value();
   }
 
   Future<bool> _awaitReady() {
@@ -403,6 +421,20 @@ class NotificationRouter {
         notice: NoticeEvent.leftGroup(groupId: groupId),
       );
     }
+    final requiresExpense =
+        _expenseTargetTypes.contains(type) ||
+        (type == 'comment_added' && expenseId != null);
+    if (requiresExpense && expenseId != null) {
+      Expense? expense;
+      try {
+        expense = await _db.expensesDao.getExpense(expenseId);
+      } on Object {
+        expense = null;
+      }
+      if (expense == null || expense.groupId != groupId) {
+        return _fallbackTarget();
+      }
+    }
     return (location: link, notice: null);
   }
 
@@ -424,24 +456,17 @@ class NotificationRouter {
       return;
     }
     _disposed = true;
-    final waiters = List<Completer<bool>>.of(_readyWaiters);
-    _readyWaiters.clear();
-    for (final waiter in waiters) {
-      if (!waiter.isCompleted) {
-        waiter.complete(false);
-      }
-    }
+    _sessionGeneration++;
+    _cancelPendingTaps();
     final foreground = _foregroundSubscription;
     _foregroundSubscription = null;
-    if (foreground != null) {
-      await foreground.cancel();
-    }
     final tapped = _tappedSubscription;
     _tappedSubscription = null;
-    if (tapped != null) {
-      await tapped.cancel();
-    }
-    await _deviceRegistration.dispose();
+    await Future.wait(<Future<void>>[
+      if (foreground != null) foreground.cancel(),
+      if (tapped != null) tapped.cancel(),
+      _deviceRegistration.dispose(),
+    ]);
     if (!_foreground.isClosed) {
       await _foreground.close();
     }

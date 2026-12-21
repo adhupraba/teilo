@@ -65,6 +65,15 @@ class FakePushService implements PushService {
   /// Whether [dispose] has been called.
   bool disposed = false;
 
+  /// Whether a foreground stream listener is currently attached.
+  bool get hasForegroundListener => _foreground.hasListener;
+
+  /// Whether a tap stream listener is currently attached.
+  bool get hasTappedListener => _tapped.hasListener;
+
+  /// Whether a token-refresh stream listener is currently attached.
+  bool get hasTokenRefreshListener => _tokenRefresh.hasListener;
+
   @override
   Future<bool> initialize() async {
     initializeCalls++;
@@ -102,13 +111,37 @@ class FakePushService implements PushService {
   Stream<PushMessage> foregroundMessages() => _foreground.stream;
 
   @override
-  Stream<PushMessage> tappedMessages() async* {
+  Stream<PushMessage> tappedMessages() {
     final initial = initialMessage;
     initialMessage = null;
-    if (initial != null) {
-      yield initial;
-    }
-    yield* _tapped.stream;
+    late StreamController<PushMessage> controller;
+    // Cancelled in onCancel after the live stream is subscribed.
+    // ignore: cancel_subscriptions
+    StreamSubscription<PushMessage>? live;
+    controller = StreamController<PushMessage>(
+      onListen: () {
+        live = _tapped.stream.listen(
+          controller.add,
+          onError: controller.addError,
+          onDone: () {
+            if (!controller.isClosed) {
+              unawaited(controller.close());
+            }
+          },
+        );
+        if (initial != null) {
+          controller.add(initial);
+        }
+      },
+      onCancel: () async {
+        final subscription = live;
+        live = null;
+        if (subscription != null) {
+          await subscription.cancel();
+        }
+      },
+    );
+    return controller.stream;
   }
 
   /// Emits a foreground message to subscribers.

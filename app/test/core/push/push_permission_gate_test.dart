@@ -36,13 +36,10 @@ void main() {
 
     setUp(() {
       db = openTestDatabase();
+      addTearDown(db.close);
       push = FakePushService();
+      addTearDown(push.dispose);
       signedIn = true;
-    });
-
-    tearDown(() async {
-      await push.dispose();
-      await db.close();
     });
 
     PushPermissionGate gate() {
@@ -155,6 +152,21 @@ void main() {
       expect(
         await db.localMetaDao.get(LocalMetaKeys.pushPromptRequested),
         isNull,
+      );
+    });
+
+    test('concurrent first-group calls request permission only once', () async {
+      final gateInstance = gate();
+      final results = await Future.wait(<Future<PushPermissionStatus?>>[
+        gateInstance.maybeRequestAfterFirstGroup(),
+        gateInstance.maybeRequestAfterFirstGroup(),
+        gateInstance.maybeRequestAfterFirstGroup(),
+      ]);
+      expect(results, everyElement(PushPermissionStatus.granted));
+      expect(push.requestPermissionCalls, 1);
+      expect(
+        await db.localMetaDao.get(LocalMetaKeys.pushPromptRequested),
+        'true',
       );
     });
 

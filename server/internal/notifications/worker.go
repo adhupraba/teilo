@@ -462,7 +462,7 @@ func (w *Worker) deliverOutboxRow(ctx context.Context, q *store.Queries, row sto
 	}
 
 	// Validate the payload and type even when there are no recipients.
-	if _, err := BuildMessage(row.Type, row.Payload, actorName, group.Name, "en"); err != nil {
+	if _, err := BuildMessage(row.Type, row.Payload, actorID, actorName, group.Name, "en"); err != nil {
 		return rowOutcome{code: lastErrorInvalidPayload}
 	}
 
@@ -479,7 +479,7 @@ func (w *Worker) deliverOutboxRow(ctx context.Context, q *store.Queries, row sto
 		if err := ctx.Err(); err != nil {
 			return rowOutcome{err: err}
 		}
-		msg, err := BuildMessage(row.Type, row.Payload, actorName, group.Name, rec.Locale)
+		msg, err := BuildMessage(row.Type, row.Payload, actorID, actorName, group.Name, rec.Locale)
 		if err != nil {
 			return rowOutcome{code: lastErrorInvalidPayload}
 		}

@@ -336,28 +336,65 @@ class FcmPushService implements PushService {
   }
 
   @override
-  Stream<PushMessage> tappedMessages() async* {
-    if (!await initialize()) {
-      return;
-    }
-    try {
-      final initial = await _platform.getInitialMessage().timeout(
-        OperationalTimings.pushTokenTimeout,
-      );
-      if (initial != null) {
-        yield initial;
-      }
-    } on Object catch (error) {
-      _debugLog('initial message failed (${error.runtimeType})');
-    }
-    yield* _platform.onMessageOpenedApp().transform(
-      StreamTransformer<PushMessage, PushMessage>.fromHandlers(
-        handleData: (message, sink) => sink.add(message),
-        handleError: (error, stackTrace, sink) {
-          _debugLog('tap stream failed (${error.runtimeType})');
-        },
-      ),
+  Stream<PushMessage> tappedMessages() {
+    late StreamController<PushMessage> controller;
+    // Cancelled in onCancel after the live stream is subscribed.
+    // ignore: cancel_subscriptions
+    StreamSubscription<PushMessage>? liveSubscription;
+    var cancelled = false;
+    controller = StreamController<PushMessage>(
+      onListen: () async {
+        final enabled = await initialize();
+        if (cancelled) {
+          return;
+        }
+        if (!enabled) {
+          if (!controller.isClosed) {
+            unawaited(controller.close());
+          }
+          return;
+        }
+        final live = _platform.onMessageOpenedApp().transform(
+          StreamTransformer<PushMessage, PushMessage>.fromHandlers(
+            handleData: (message, sink) => sink.add(message),
+            handleError: (error, stackTrace, sink) {
+              _debugLog('tap stream failed (${error.runtimeType})');
+            },
+          ),
+        );
+        liveSubscription = live.listen(
+          (message) {
+            if (!controller.isClosed) {
+              controller.add(message);
+            }
+          },
+          onDone: () {
+            if (!controller.isClosed) {
+              unawaited(controller.close());
+            }
+          },
+        );
+        try {
+          final initial = await _platform.getInitialMessage().timeout(
+            OperationalTimings.pushTokenTimeout,
+          );
+          if (initial != null && !cancelled && !controller.isClosed) {
+            controller.add(initial);
+          }
+        } on Object catch (error) {
+          _debugLog('initial message failed (${error.runtimeType})');
+        }
+      },
+      onCancel: () async {
+        cancelled = true;
+        final subscription = liveSubscription;
+        liveSubscription = null;
+        if (subscription != null) {
+          await subscription.cancel();
+        }
+      },
     );
+    return controller.stream;
   }
 
   void _debugLog(String message) {

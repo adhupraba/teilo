@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teilo/core/api/api.dart' as api;
+import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
+import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/push/device_registration.dart';
+import 'package:teilo/core/push/push_service.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/fake_push_service.dart';
@@ -11,6 +18,55 @@ import '../database/database_test_utils.dart';
 final RegExp _uuidV7 = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 );
+
+class _GatedPutApi extends FakeApi {
+  final Completer<void> started = Completer<void>();
+  final Completer<void> release = Completer<void>();
+  int putCalls = 0;
+
+  @override
+  Future<api.Device> putDevice(
+    String installationId,
+    api.RegisterDeviceRequest request, {
+    api.IdempotencyKey? idempotencyKey,
+    api.MutationContext? context,
+  }) async {
+    putCalls++;
+    if (putCalls == 1) {
+      if (!started.isCompleted) {
+        started.complete();
+      }
+      await release.future;
+    }
+    return await super.putDevice(
+      installationId,
+      request,
+      idempotencyKey: idempotencyKey,
+      context: context,
+    );
+  }
+}
+
+class _GatedInitPushService extends FakePushService {
+  final Completer<void> initializeStarted = Completer<void>();
+  final Completer<bool> initializeRelease = Completer<bool>();
+
+  @override
+  Future<bool> initialize() async {
+    initializeCalls++;
+    if (!initializeStarted.isCompleted) {
+      initializeStarted.complete();
+    }
+    final result = await initializeRelease.future;
+    initialized = result;
+    return result;
+  }
+}
+
+class _SignedInAuthController extends AuthController {
+  @override
+  AuthState build() => const AuthState.signedIn('user-1');
+}
 
 api.Device _device({
   String id = 'install-1',
@@ -46,15 +102,12 @@ void main() {
 
     setUp(() {
       db = openTestDatabase();
+      addTearDown(db.close);
       push = FakePushService(token: 'fcm-token-1');
+      addTearDown(push.dispose);
       fakeApi = FakeApi();
       logs = <String>[];
       signedIn = true;
-    });
-
-    tearDown(() async {
-      await push.dispose();
-      await db.close();
     });
 
     DeviceRegistration build({
@@ -215,7 +268,9 @@ void main() {
     );
 
     test('disabled push service does not register or retry', () async {
-      push = FakePushService(initializeResult: false, enabled: false);
+      push
+        ..initializeResult = false
+        ..enabled = false;
       final registration = build();
       addTearDown(registration.dispose);
 
@@ -277,6 +332,214 @@ void main() {
         expect(combined, isNot(contains('bob@example.com')));
         expect(combined, isNot(contains('Dinner')));
         expect(combined, isNot(contains('4500')));
+      },
+    );
+
+    test(
+      'queues a token refresh received while registration is in flight',
+      () async {
+        await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+        final gated = _GatedPutApi()
+          ..enqueueResult('putDevice', _device())
+          ..enqueueResult('putDevice', _device(token: 'fcm-token-2'));
+        final registration = DeviceRegistration(
+          db: db,
+          pushService: push,
+          apiClient: () async => gated,
+          isSignedIn: () => signedIn,
+          currentUserId: () => 'user-1',
+          platform: () => TargetPlatform.iOS,
+          logSink: logs.add,
+        );
+        addTearDown(registration.dispose);
+        registration.start();
+
+        final first = registration.ensureRegistered();
+        await gated.started.future;
+        push.emitTokenRefresh('fcm-token-2');
+        await pumpEventQueue();
+
+        gated.release.complete();
+        expect(await first, isTrue);
+        for (
+          var i = 0;
+          i < 100 &&
+              gated.calls
+                      .where((call) => call.operation == 'putDevice')
+                      .length <
+                  2;
+          i++
+        ) {
+          await pumpEventQueue(times: 1);
+        }
+        await pumpEventQueue();
+
+        final bodies = gated.calls
+            .where((call) => call.operation == 'putDevice')
+            .map((call) => (call.body! as api.RegisterDeviceRequest).pushToken)
+            .toList();
+        expect(bodies, <String>['fcm-token-1', 'fcm-token-2']);
+        expect(registration.retryPending, isFalse);
+        expect(await registration.retryIfNeeded(), isFalse);
+
+        // Re-emitting the trailing token does not loop or re-register.
+        push.emitTokenRefresh('fcm-token-2');
+        await pumpEventQueue();
+        expect(
+          gated.calls.where((call) => call.operation == 'putDevice').length,
+          2,
+        );
+      },
+    );
+
+    test(
+      'compensates a PUT that completes after sign-out with best-effort DELETE',
+      () async {
+        await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+        final gated = _GatedPutApi()
+          ..enqueueResult('putDevice', _device())
+          ..enqueueResult('deleteDevice', null);
+        final registration = build(apiClient: () async => gated);
+        addTearDown(registration.dispose);
+
+        final future = registration.ensureRegistered();
+        await gated.started.future;
+        signedIn = false;
+        registration.reset();
+        gated.release.complete();
+
+        expect(await future, isFalse);
+        await pumpEventQueue();
+        expect(
+          gated.calls.map((call) => '${call.method} ${call.path}').toList(),
+          <String>['PUT /v1/devices/install-1', 'DELETE /v1/devices/install-1'],
+        );
+        expect(registration.retryPending, isFalse);
+        expect(logs.join('\n'), isNot(contains('fcm-token-1')));
+      },
+    );
+
+    test(
+      'new session during in-flight PUT compensates then registers new session',
+      () async {
+        await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+        final gated = _GatedPutApi()
+          ..enqueueResult('putDevice', _device())
+          ..enqueueResult('deleteDevice', null)
+          ..enqueueResult('putDevice', _device(token: 'fcm-token-new'));
+        push.token = 'fcm-token-old';
+        final registration = build(apiClient: () async => gated);
+        addTearDown(registration.dispose);
+
+        final oldSession = registration.ensureRegistered();
+        await gated.started.future;
+        signedIn = false;
+        registration.reset();
+        signedIn = true;
+        registration.reset();
+        push.token = 'fcm-token-new';
+        final newSession = registration.ensureRegistered();
+        gated.release.complete();
+
+        expect(await oldSession, isFalse);
+        expect(await newSession, isFalse);
+        for (var i = 0; i < 100; i++) {
+          final puts = gated.calls
+              .where((call) => call.operation == 'putDevice')
+              .length;
+          if (puts >= 2 && !registration.retryPending) {
+            break;
+          }
+          await pumpEventQueue(times: 1);
+        }
+        await pumpEventQueue();
+
+        final ops = gated.calls
+            .map((call) => '${call.method} ${call.path}')
+            .toList();
+        expect(ops, <String>[
+          'PUT /v1/devices/install-1',
+          'DELETE /v1/devices/install-1',
+          'PUT /v1/devices/install-1',
+        ]);
+        final bodies = gated.calls
+            .where((call) => call.operation == 'putDevice')
+            .map((call) => (call.body! as api.RegisterDeviceRequest).pushToken)
+            .toList();
+        expect(bodies, <String>['fcm-token-old', 'fcm-token-new']);
+        await pumpEventQueue();
+        expect(await registration.ensureRegistered(), isTrue);
+      },
+    );
+
+    test('sign-out during initialize prevents the PUT entirely', () async {
+      await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+      final gatedPush = _GatedInitPushService();
+      addTearDown(gatedPush.dispose);
+      final registration = DeviceRegistration(
+        db: db,
+        pushService: gatedPush,
+        apiClient: () async => fakeApi,
+        isSignedIn: () => signedIn,
+        currentUserId: () => 'user-1',
+        platform: () => TargetPlatform.iOS,
+        logSink: logs.add,
+      );
+      addTearDown(registration.dispose);
+
+      final future = registration.ensureRegistered();
+      await gatedPush.initializeStarted.future;
+      signedIn = false;
+      registration.reset();
+      gatedPush.initializeRelease.complete(true);
+
+      expect(await future, isFalse);
+      expect(fakeApi.calls, isEmpty);
+    });
+
+    test(
+      'api client lookup failure is swallowed and marks retry pending',
+      () async {
+        await db.localMetaDao.set(LocalMetaKeys.installationId, 'install-1');
+        final registration = build(
+          apiClient: () async => throw StateError('unmounted ref read'),
+        );
+        addTearDown(registration.dispose);
+
+        expect(await registration.ensureRegistered(), isFalse);
+        expect(registration.retryPending, isTrue);
+        expect(logs.join('\n'), isNot(contains('unmounted ref read')));
+      },
+    );
+
+    test(
+      'provider disposal during initialize completes safely without API calls',
+      () async {
+        final gatedPush = _GatedInitPushService();
+        addTearDown(gatedPush.dispose);
+        final container = ProviderContainer(
+          overrides: <Override>[
+            appDatabaseProvider.overrideWithValue(db),
+            pushServiceProvider.overrideWithValue(gatedPush),
+            authControllerProvider.overrideWith(_SignedInAuthController.new),
+          ],
+        );
+        final subscription = container.listen(
+          deviceRegistrationProvider,
+          (previous, next) {},
+        );
+        final registration = container.read(deviceRegistrationProvider);
+        final future = registration.ensureRegistered();
+        await gatedPush.initializeStarted.future;
+
+        subscription.close();
+        container.dispose();
+        gatedPush.initializeRelease.complete(true);
+
+        expect(await future, isFalse);
+        await pumpEventQueue();
+        expect(fakeApi.calls, isEmpty);
+        expect(registration.isDisposed, isTrue);
       },
     );
   });

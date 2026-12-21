@@ -16,3 +16,7 @@ app/ios/.symlinks/
 coverage/
 __pycache__/
 *.pyc
+
+# Firebase platform config files are supplied by the release build environment.
+**/google-services.json
+**/GoogleService-Info.plist

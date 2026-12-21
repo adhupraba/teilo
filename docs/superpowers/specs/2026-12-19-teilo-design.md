@@ -715,10 +715,10 @@ expense list; David's app is closed.
   is off. Types: `expense_added`, `expense_updated`, `expense_deleted`, `settlement_recorded`,
   `comment_added`, `member_joined`.
 - FCM via `firebase-admin-go` HTTP v1; `PushSender` interface so a different sender can be added later.
-  Message: `notification {title, body}` + `data {type, group_id, expense_id?, settlement_id?, seq?}`;
-  Android channel `teilo_default`, high priority; APNs sound default, `thread-id` = group id. Title and body
-  are built from templates keyed by type using the actor's display name, amounts and the recipient's
-  `locale` (English only at launch).
+  Message: `notification {title, body}` + `data {type, group_id, actor_id, expense_id?, settlement_id?, comment_id?, seq?}`
+  (`actor_id` is the acting user, or the joined user for `member_joined`); Android channel `teilo_default`,
+  high priority; APNs sound default, `thread-id` = group id. Title and body are built from templates keyed by
+  type using the actor's display name, amounts and the recipient's `locale` (English only at launch).
 - Delivery: transient failures retry with exponential backoff (max 5 attempts); `UNREGISTERED`/invalid token
   deletes the device row; `processed_at` marks success; `last_error` keeps the reason.
 - Client behaviour as in §5.1. If push is disabled on a server (no FCM credentials), the app simply receives

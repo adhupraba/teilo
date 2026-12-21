@@ -19,7 +19,7 @@ class MainActivity : FlutterActivity() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             "teilo_default",
-            "Teilo notifications",
+            getString(R.string.notification_channel_default),
             NotificationManager.IMPORTANCE_HIGH,
         )
         manager.createNotificationChannel(channel)

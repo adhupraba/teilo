@@ -63,6 +63,8 @@ List<Override> groupsOverrides({
   SyncState syncState = const SyncState(),
   TestSyncController? syncController,
 }) {
+  final push = FakePushService(initializeResult: false, enabled: false);
+  addTearDown(push.dispose);
   return <Override>[
     appDatabaseProvider.overrideWithValue(db),
     syncUserIdProvider.overrideWith((ref) => 'user-1'),
@@ -71,9 +73,7 @@ List<Override> groupsOverrides({
       () => syncController ?? TestSyncController(syncState),
     ),
     currencyCatalogProvider.overrideWith((ref) => catalog),
-    pushServiceProvider.overrideWithValue(
-      FakePushService(initializeResult: false, enabled: false),
-    ),
+    pushServiceProvider.overrideWithValue(push),
   ];
 }
 

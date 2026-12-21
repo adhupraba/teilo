@@ -10,6 +10,7 @@ import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/push/notification_router.dart';
 import 'package:teilo/core/push/push_service.dart';
 import 'package:teilo/core/sync/connectivity_gateway.dart';
 import 'package:teilo/core/sync/notice_controller.dart';
@@ -264,6 +265,42 @@ void main() {
         const NotificationTargetUnavailableNotice(),
       );
     });
+
+    testWidgets(
+      'sign-out disposes the notification router and cancels push listeners',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await seedAccountProfile(db);
+        final push = FakePushService();
+        addTearDown(push.dispose);
+        final sync = _RecordingLifecycleSyncController(const SyncState());
+        final harness = await pumpTeiloRouter(
+          tester,
+          authState: const AuthState.signedIn('user-1'),
+          bootState: const BootState.readyAuthenticated(testAuthUser),
+          database: db,
+          syncController: sync,
+          pushService: push,
+          reducedMotion: true,
+        );
+        await tester.pumpAndSettle();
+
+        final router = harness.container.read(notificationRouterProvider);
+        expect(router.isDisposed, isFalse);
+        expect(push.hasForegroundListener, isTrue);
+        expect(push.hasTappedListener, isTrue);
+        expect(push.hasTokenRefreshListener, isTrue);
+
+        harness.auth.emit(const AuthState.signedOut());
+        harness.boot.emit(const BootState.readySignedOut());
+        await tester.pumpAndSettle();
+
+        expect(router.isDisposed, isTrue);
+        expect(push.hasForegroundListener, isFalse);
+        expect(push.hasTappedListener, isFalse);
+        expect(push.hasTokenRefreshListener, isFalse);
+      },
+    );
 
     testWidgets(
       'foreground banner renders at 200% text scale under reduced motion',

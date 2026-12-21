@@ -25,12 +25,6 @@ typedef PushPermissionStatusReader = Future<PushPermissionStatus> Function();
 /// Opens the OS notification settings page.
 typedef SystemSettingsOpener = Future<bool> Function();
 
-/// Reads OS notification permission through the guarded push service, returning
-/// [PushPermissionStatus.unknown] when Firebase is unavailable or unconfigured.
-Future<PushPermissionStatus> readPushPermissionStatus() {
-  return FcmPushService().permissionStatus();
-}
-
 /// Opens the platform notification settings via `url_launcher`.
 Future<bool> openSystemNotificationSettings() async {
   try {

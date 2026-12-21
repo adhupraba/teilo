@@ -10,6 +10,7 @@ import 'package:teilo/core/push/push_service.dart';
 /// Invoked after the user creates or joins their first group. The prompt is
 /// never requested at cold start; `local_meta.push_prompt_requested` is
 /// persisted before the OS prompt so a denial or failure is not re-prompted.
+/// Concurrent first-group creations/joins share one in-flight request.
 class PushPermissionGate {
   /// Creates a permission gate.
   new({
@@ -23,10 +24,26 @@ class PushPermissionGate {
   final PushService _pushService;
   final bool Function()? _isSignedIn;
   final void Function(String message)? _logSink;
+  Future<PushPermissionStatus?>? _inFlight;
 
   /// Requests notification permission at most once, after the first group
   /// create or join. Returns the resulting status, or `null` when skipped.
-  Future<PushPermissionStatus?> maybeRequestAfterFirstGroup() async {
+  Future<PushPermissionStatus?> maybeRequestAfterFirstGroup() {
+    final existing = _inFlight;
+    if (existing != null) {
+      return existing;
+    }
+    late final Future<PushPermissionStatus?> future;
+    future = _requestOnce().whenComplete(() {
+      if (identical(_inFlight, future)) {
+        _inFlight = null;
+      }
+    });
+    _inFlight = future;
+    return future;
+  }
+
+  Future<PushPermissionStatus?> _requestOnce() async {
     try {
       final localMeta = _db.localMetaDao;
       final requested = await localMeta.get(LocalMetaKeys.pushPromptRequested);

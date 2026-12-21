@@ -4,6 +4,7 @@ import 'dart:ui' show Locale;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:teilo/core/api/api.dart' as api;
+import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/push/device_registration.dart';
 import 'package:teilo/core/push/foreground_push.dart';
@@ -43,6 +44,7 @@ void main() {
   setUp(() async {
     db = openGroupsTestDb();
     push = FakePushService();
+    addTearDown(push.dispose);
     logs = <String>[];
     kicked = <String>[];
     synced = <String>[];
@@ -64,10 +66,6 @@ void main() {
       payers: const <String, int>{'user-1': 4500},
       splits: const <String, int>{'user-1': 2250, 'bob': 2250},
     );
-  });
-
-  tearDown(() async {
-    await push.dispose();
   });
 
   Future<NotificationRouter> buildRouter({bool start = true}) async {
@@ -550,6 +548,121 @@ void main() {
       expect(navigations, <String>['/groups/g1/expenses/e1']);
       expect(synced, <String>['syncNow']);
       expect(router, isNotNull);
+    });
+    test(
+      'missing, deleted, or cross-group expense targets fall back with notice',
+      () async {
+        final router = await buildRouter();
+
+        await tapAndExpect(
+          router,
+          const PushMessage(
+            data: <String, String>{
+              'type': 'expense_added',
+              'group_id': 'g1',
+              'expense_id': 'missing-expense',
+            },
+          ),
+          '/groups',
+        );
+        expect(notices.single, const NotificationTargetUnavailableNotice());
+        navigations.clear();
+        notices.clear();
+
+        await db.expensesDao.softDeleteExpense(
+          'e1',
+          serverVersion: 2,
+          updatedAt: DateTime.utc(2026, 12, 20),
+        );
+        await tapAndExpect(
+          router,
+          const PushMessage(
+            data: <String, String>{
+              'type': 'comment_added',
+              'group_id': 'g1',
+              'expense_id': 'e1',
+            },
+          ),
+          '/groups',
+        );
+        expect(notices.single, const NotificationTargetUnavailableNotice());
+        navigations.clear();
+        notices.clear();
+
+        await seedGroup(db, id: 'g2', name: 'Other Group');
+        await seedExpense(
+          db,
+          id: 'e2',
+          groupId: 'g2',
+          description: 'Other Dinner',
+          amountMinor: 1000,
+          payers: const <String, int>{'user-1': 1000},
+          splits: const <String, int>{'user-1': 1000},
+        );
+        await tapAndExpect(
+          router,
+          const PushMessage(
+            data: <String, String>{
+              'type': 'expense_updated',
+              'group_id': 'g1',
+              'expense_id': 'e2',
+            },
+          ),
+          '/groups',
+        );
+        expect(notices.single, const NotificationTargetUnavailableNotice());
+      },
+    );
+
+    test(
+      'auth sign-out cancels pending taps and next session drops old tap',
+      () async {
+        ready = false;
+        final router = await buildRouter();
+        final pending = router.handleTap(
+          const PushMessage(
+            data: <String, String>{'type': 'member_joined', 'group_id': 'g1'},
+          ),
+        );
+        await pumpEventQueue();
+        expect(navigations, isEmpty);
+
+        signedIn = false;
+        router.handleAuthState(const AuthState.signedOut());
+        await pending;
+        expect(navigations, isEmpty);
+        expect(synced, isEmpty);
+
+        signedIn = true;
+        ready = true;
+        router.handleAuthState(const AuthState.signedIn('user-1'));
+        await pumpEventQueue();
+        expect(navigations, isEmpty);
+        expect(synced, isEmpty);
+      },
+    );
+
+    test('dispose cancels push listeners and completes waiting taps', () async {
+      ready = false;
+      final router = await buildRouter();
+      expect(push.hasForegroundListener, isTrue);
+      expect(push.hasTappedListener, isTrue);
+      expect(push.hasTokenRefreshListener, isTrue);
+      final pending = router.handleTap(
+        const PushMessage(
+          data: <String, String>{'type': 'member_joined', 'group_id': 'g1'},
+        ),
+      );
+      await pumpEventQueue();
+
+      await router.dispose();
+      await pending;
+
+      expect(router.isDisposed, isTrue);
+      expect(push.hasForegroundListener, isFalse);
+      expect(push.hasTappedListener, isFalse);
+      expect(push.hasTokenRefreshListener, isFalse);
+      expect(navigations, isEmpty);
     });
   });
 }
