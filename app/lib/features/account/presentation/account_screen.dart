@@ -16,9 +16,12 @@ import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/account/data/account_repository.dart';
+import 'package:teilo/features/account/presentation/signout_sheet.dart';
 import 'package:teilo/features/account/presentation/widgets/settings_row.dart';
+import 'package:teilo/features/auth/data/auth_repository.dart';
 import 'package:teilo/features/common/presentation/confirm_sheet.dart';
 import 'package:teilo/features/common/presentation/notice_copy.dart';
+import 'package:teilo/features/sync_status/presentation/sync_status_sheet.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Account tab root (`ui-spec.md` §5.21).
@@ -32,6 +35,7 @@ class AccountScreen extends ConsumerStatefulWidget {
 
 class _AccountScreenState extends ConsumerState<AccountScreen> {
   bool _deleting = false;
+  bool _signingOut = false;
 
   void _open(String location) {
     final router = GoRouter.maybeOf(context);
@@ -77,8 +81,54 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
   }
 
-  void _signOutPlaceholder() {
-    // Task 12 replaces this no-op with the pending-aware SignoutSheet flow.
+  Future<void> _openSyncStatus() {
+    return showSyncStatusSheet(context);
+  }
+
+  Future<void> _signOut() async {
+    if (_signingOut || _deleting || !mounted) {
+      return;
+    }
+    final sync = ref.read(syncControllerProvider);
+    if (sync.pendingCount > 0) {
+      await showSignoutSheet(context);
+      return;
+    }
+    setState(() {
+      _signingOut = true;
+    });
+    try {
+      await ref.read(syncControllerProvider.notifier).syncNow();
+      if (!mounted) {
+        return;
+      }
+      if (ref.read(syncControllerProvider).pendingCount > 0) {
+        setState(() {
+          _signingOut = false;
+        });
+        await showSignoutSheet(context);
+        return;
+      }
+      await ref.read(authRepositoryProvider).signOut();
+      if (!mounted) {
+        return;
+      }
+      ref.read(noticeControllerProvider.notifier).clear();
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        router.go(TeiloRoutes.welcome);
+      }
+    } on Object {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _signingOut = false;
+      });
+      ref
+          .read(noticeControllerProvider.notifier)
+          .enqueue(const NoticeEvent.signOutFailed());
+    }
   }
 
   String _syncSubtitle(AppLocalizations l10n, SyncState sync) {
@@ -261,10 +311,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         subtitleSwitcherKey: const Key(
                           'account-sync-subtitle-switcher',
                         ),
-                        // Task 12 wires this row to the Sync status sheet.
-                        onTap: () => unawaited(
-                          ref.read(syncControllerProvider.notifier).syncNow(),
-                        ),
+                        onTap: () => unawaited(_openSyncStatus()),
                       ),
                       SettingsRow(
                         key: const Key('account-row-server'),
@@ -301,8 +348,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         key: const Key('account-row-sign-out'),
                         showChevron: false,
                         title: l10n.accountSignOut,
-                        subtitle: l10n.accountSignOutSub,
-                        onTap: _signOutPlaceholder,
+                        subtitle: _signingOut
+                            ? l10n.accountSigningOut
+                            : l10n.accountSignOutSub,
+                        trailing: _signingOut
+                            ? const Icon(
+                                LucideIcons.loaderCircle,
+                                size: TeiloSizes.iconSmall,
+                                color: TeiloColors.signal,
+                              )
+                            : null,
+                        onTap: _signingOut ? null : () => unawaited(_signOut()),
                       ),
                       SettingsRow(
                         key: const Key('account-row-delete-account'),

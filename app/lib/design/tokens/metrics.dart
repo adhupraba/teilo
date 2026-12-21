@@ -273,6 +273,15 @@ abstract final class TeiloComponentMetrics {
   /// Banner entrance initial scale.
   static const double bannerScaleFrom = 0.9;
 
+  /// Banner exit slide fraction.
+  static const double bannerExitSlideOffset = -1.3;
+
+  /// Banner exit initial scale target.
+  static const double bannerExitScale = 0.92;
+
+  /// Maximum height fraction of the screen used by compact sheets.
+  static const double compactSheetMaxHeightFraction = 0.78;
+
   /// iOS nav normal capsule inner inset.
   static const double iosNavInset = 6;
 

@@ -11,6 +11,7 @@ import 'package:teilo/core/api/models/accounts.dart' show NotificationPrefs;
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/core/time/clock.dart';
@@ -107,10 +108,12 @@ List<Override> accountOverrides({
   PackageInfo? packageInfo,
   bool devBuild = true,
   List<ThirdPartyNotice>? notices,
+  bool overlayHosted = false,
   List<Override> extra = const <Override>[],
 }) {
   return <Override>[
     appDatabaseProvider.overrideWithValue(db),
+    noticeOverlayHostedProvider.overrideWithValue(overlayHosted),
     syncUserIdProvider.overrideWith((ref) => 'user-1'),
     syncClockProvider.overrideWithValue(clock ?? testGroupsClock()),
     syncControllerProvider.overrideWith(
@@ -156,6 +159,7 @@ Future<ProviderContainer> pumpAccountScreen(
   PackageInfo? packageInfo,
   bool devBuild = true,
   List<ThirdPartyNotice>? notices,
+  bool overlayHosted = false,
   List<Override> extra = const <Override>[],
   TargetPlatform platform = TargetPlatform.iOS,
   bool reducedMotion = false,
@@ -176,6 +180,7 @@ Future<ProviderContainer> pumpAccountScreen(
       packageInfo: packageInfo,
       devBuild: devBuild,
       notices: notices,
+      overlayHosted: overlayHosted,
       extra: extra,
     ),
   );

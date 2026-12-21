@@ -95,6 +95,15 @@ sealed class NoticeEvent {
 
   /// Deleting the caller's account failed; local session and data remain.
   const factory accountDeleteFailed({bool offline}) = AccountDeleteFailedNotice;
+
+  /// A manual sync failed; local changes remain safe on the device.
+  const factory syncFailed() = SyncFailedNotice;
+
+  /// Signing out failed; the session and local data remain intact.
+  const factory signOutFailed() = SignOutFailedNotice;
+
+  /// The caller signed out and explicitly discarded unsynced changes.
+  const factory signedOutDiscarded() = SignedOutDiscardedNotice;
 }
 
 /// Version-conflict notice carrying actor and version metadata only.
@@ -460,6 +469,45 @@ final class AccountDeleteFailedNotice extends NoticeEvent {
 
   @override
   int get hashCode => Object.hash(runtimeType, offline);
+}
+
+/// A manual sync attempt failed while local changes stay safe on the device.
+@immutable
+final class SyncFailedNotice extends NoticeEvent {
+  /// Creates a sync-failed notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is SyncFailedNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// Sign-out or local wipe failed while the session and data remain intact.
+@immutable
+final class SignOutFailedNotice extends NoticeEvent {
+  /// Creates a sign-out-failed notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is SignOutFailedNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// The caller signed out and discarded unsynced changes.
+@immutable
+final class SignedOutDiscardedNotice extends NoticeEvent {
+  /// Creates a signed-out-discarded notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is SignedOutDiscardedNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
 }
 
 /// Queued typed notices with at most one visible [current] event.

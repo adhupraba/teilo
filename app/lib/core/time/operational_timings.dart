@@ -51,6 +51,12 @@ abstract final class OperationalTimings {
   /// Hold showing the expense sheet saved check before it closes.
   static const Duration expenseSavedSheetHold = Duration(milliseconds: 620);
 
+  /// Hold before a foreground in-app banner auto-dismisses.
+  static const Duration foregroundBannerHold = Duration(seconds: 4);
+
+  /// Hold before a notice toast auto-dismisses.
+  static const Duration noticeToastHold = Duration(seconds: 5);
+
   /// Converts a server-provided number of seconds into a [Duration].
   ///
   /// Used for `Retry-After` headers while keeping raw `Duration` constructors

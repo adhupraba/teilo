@@ -45,6 +45,9 @@ final noticeControllerProvider =
 /// Whether an app-level notice overlay is mounted at the app root and already
 /// consumes [noticeControllerProvider]. Screens may omit transitional inline
 /// rendering when this is true to avoid duplicate toasts.
+///
+/// The Teilo app root always hosts the notice overlay; focused screen tests
+/// that pump a single screen without the root overlay override this to false.
 final Provider<bool> noticeOverlayHostedProvider = Provider<bool>(
-  (ref) => false,
+  (ref) => true,
 );

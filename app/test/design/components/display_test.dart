@@ -219,7 +219,7 @@ void main() {
       expect(find.text('OK'), findsOneWidget);
       expect(
         tester.getSemantics(find.byType(TeiloNoticeToast)),
-        isSemantics(isLiveRegion: true),
+        isSemantics(role: SemanticsRole.status),
       );
       await tester.tap(find.text('OK'));
       await tester.pump();

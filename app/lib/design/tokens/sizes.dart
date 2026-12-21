@@ -84,6 +84,12 @@ abstract final class TeiloSizes {
   /// Android Kern bar bottom inset.
   static const double navAndroidBottom = 22;
 
+  /// iOS foreground in-app banner top offset below the status bar.
+  static const double bannerTopIos = 56;
+
+  /// Android foreground in-app banner top offset below the status bar.
+  static const double bannerTopAndroid = 42;
+
   /// Android nav hide scroll-down distance threshold.
   static const double navHideScrollDownThreshold = 70;
 
