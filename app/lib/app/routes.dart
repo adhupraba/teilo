@@ -20,8 +20,8 @@ import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/add_expense_sheet.dart'
     show ExpenseEditRoute;
 import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart';
-import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
-import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
+import 'package:teilo/features/friends/presentation/friend_detail_screen.dart';
+import 'package:teilo/features/friends/presentation/friends_screen.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/group_settings_screen.dart';
 import 'package:teilo/features/groups/presentation/group_stats_screen.dart';
@@ -367,7 +367,7 @@ List<RouteBase> buildTeiloRoutes() {
               path: '/friends',
               pageBuilder: (context, state) => _teiloRoutePage(
                 state,
-                const FriendsPlaceholderScreen(),
+                const FriendsScreen(),
                 kind: TeiloTransitionKind.root,
               ),
               routes: <RouteBase>[
@@ -375,9 +375,7 @@ List<RouteBase> buildTeiloRoutes() {
                   path: ':userId',
                   pageBuilder: (context, state) => _teiloRoutePage(
                     state,
-                    FriendDetailPlaceholderScreen(
-                      userId: state.pathParameters['userId']!,
-                    ),
+                    FriendDetailScreen(userId: state.pathParameters['userId']!),
                     kind: TeiloTransitionKind.push,
                   ),
                 ),

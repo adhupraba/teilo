@@ -295,10 +295,10 @@ abstract class AppLocalizations {
   /// **'Members & invites'**
   String get membersInvitesTitle;
 
-  /// Placeholder title for the Friend detail route.
+  /// Centered top-bar label on the Friend detail screen.
   ///
   /// In en, this message translates to:
-  /// **'Friend detail'**
+  /// **'Friend'**
   String get friendDetailTitle;
 
   /// Placeholder title for the Profile route.
@@ -3207,6 +3207,143 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name}, paid {amount} in {currency}'**
   String membersPaidAria(String name, String amount, String currency);
+
+  /// Mono kicker above the Friends tab title.
+  ///
+  /// In en, this message translates to:
+  /// **'People you share groups with'**
+  String get friendsKicker;
+
+  /// Placeholder inside the Friends tab search bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Search friends'**
+  String get friendsSearchPlaceholder;
+
+  /// Friends list section header with zero-padded count.
+  ///
+  /// In en, this message translates to:
+  /// **'Your friends · {count}'**
+  String friendsSectionHeader(String count);
+
+  /// Right-side label on the Friends and Friend detail balance sections.
+  ///
+  /// In en, this message translates to:
+  /// **'Per currency'**
+  String get friendsPerCurrency;
+
+  /// Muted chip and balance row status when a friend or currency balance is zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled'**
+  String get friendsSettled;
+
+  /// No-hits line when the Friends search has no matches.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody matches “{query}”'**
+  String friendsNoMatches(String query);
+
+  /// Empty-state card kicker on the Friends tab.
+  ///
+  /// In en, this message translates to:
+  /// **'No friends yet'**
+  String get friendsEmptyTitle;
+
+  /// Empty-state card body on the Friends tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends are everyone you share an active group with. Create a group and invite someone to get started.'**
+  String get friendsEmptyBody;
+
+  /// Note under the Friends list explaining per-currency chips.
+  ///
+  /// In en, this message translates to:
+  /// **'One chip per currency: positive means they owe you. Tap a person for their shared groups. To settle up, open the group the balance belongs to.'**
+  String get friendsNote;
+
+  /// Accessibility label for a friend row with open balances.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {balances}'**
+  String friendsRowAria(String name, String balances);
+
+  /// Accessibility label for a friend row with no open balances.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, settled'**
+  String friendsRowAriaSettled(String name);
+
+  /// Accessibility fragment for a positive friend balance in one currency.
+  ///
+  /// In en, this message translates to:
+  /// **'owes you {amount} in {currency}'**
+  String friendsBalanceOwesYouAria(String amount, String currency);
+
+  /// Accessibility fragment for a negative friend balance in one currency.
+  ///
+  /// In en, this message translates to:
+  /// **'you owe {amount} in {currency}'**
+  String friendsBalanceYouOweAria(String amount, String currency);
+
+  /// Shared group count in the Friend detail profile tile and Shared groups header.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 shared group} other{{count} shared groups}}'**
+  String friendDetailSharedGroupCount(int count);
+
+  /// Section header for per-currency balances on Friend detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairwise balances'**
+  String get friendDetailPairwiseBalances;
+
+  /// Friend detail balance row status when the friend owes you.
+  ///
+  /// In en, this message translates to:
+  /// **'Owes you'**
+  String get friendDetailOwesYou;
+
+  /// Friend detail balance row status when you owe the friend.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe'**
+  String get friendDetailYouOwe;
+
+  /// Empty-state card kicker on Friend detail when every currency balance is zero.
+  ///
+  /// In en, this message translates to:
+  /// **'No open balance'**
+  String get friendDetailEmptyTitle;
+
+  /// Empty-state card body on Friend detail.
+  ///
+  /// In en, this message translates to:
+  /// **'You are all square with {name} across every shared currency.'**
+  String friendDetailEmptyBody(String name);
+
+  /// Note under the Friend detail balances explaining per-currency rows.
+  ///
+  /// In en, this message translates to:
+  /// **'One row per currency. Nothing is combined across currencies. To add an expense or settle up, open one of the shared groups.'**
+  String get friendDetailNote;
+
+  /// Section header for shared groups on Friend detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared groups'**
+  String get friendDetailSharedGroups;
+
+  /// Accessibility label for one Friend detail currency balance row.
+  ///
+  /// In en, this message translates to:
+  /// **'{code}, {name}, {status}, {amount}'**
+  String friendsBalanceRowAria(
+    String code,
+    String name,
+    String status,
+    String amount,
+  );
 }
 
 class _AppLocalizationsDelegate

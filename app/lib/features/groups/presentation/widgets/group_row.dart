@@ -14,6 +14,7 @@ class GroupRow extends StatelessWidget {
     required this.group,
     required this.onTap,
     this.highlight = false,
+    this.decoratePending = true,
   });
 
   /// Row read model.
@@ -24,6 +25,10 @@ class GroupRow extends StatelessWidget {
 
   /// Whether the row should play the new/updated flash on mount.
   final bool highlight;
+
+  /// Whether pending outbox markers and flash are shown (false on Friend
+  /// detail where pending is not part of the state matrix).
+  final bool decoratePending;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +68,8 @@ class GroupRow extends StatelessWidget {
       aria = l10n.groupsRowAriaSquare(group.name);
     }
 
-    final latestLine = group.pending
+    final showPending = decoratePending && group.pending;
+    final latestLine = showPending
         ? Row(
             children: <Widget>[
               Container(
@@ -98,78 +104,80 @@ class GroupRow extends StatelessWidget {
             style: TeiloTypography.rowSubtitle,
           );
 
+    final row = TeiloInteractive(
+      onTap: onTap,
+      semanticLabel: aria,
+      pressedScale: TeiloComponentMetrics.pressedScaleTile,
+      borderRadius: TeiloBorders.all(TeiloRadii.xl),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TeiloSpacing.listRowHorizontal,
+          vertical: TeiloSpacing.listRowVertical,
+        ),
+        child: Row(
+          children: <Widget>[
+            Opacity(
+              opacity: group.settled
+                  ? TeiloAlphas.settledTile
+                  : TeiloAlphas.full,
+              child: TeiloGroupTile(tone: tone, icon: glyph, code: monogram),
+            ),
+            const SizedBox(width: TeiloSpacing.x6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    group.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TeiloTypography.bodyGroupName,
+                  ),
+                  const SizedBox(height: TeiloSpacing.x1),
+                  latestLine,
+                  const SizedBox(height: TeiloSpacing.x1),
+                  Text(
+                    group.metaLine.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TeiloTypography.labelMonoSmall,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: TeiloSpacing.x6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  amountText,
+                  maxLines: 1,
+                  style: TeiloTypography.rowAmount.copyWith(color: amountColor),
+                ),
+                const SizedBox(height: TeiloSpacing.x1),
+                Text(
+                  subLabel.toUpperCase(),
+                  maxLines: 1,
+                  style: TeiloTypography.labelMonoSmall.copyWith(
+                    color: amountColor,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!decoratePending) {
+      return row;
+    }
     return FlashOnChange(
       trigger: '${group.updatedAt.microsecondsSinceEpoch}:${group.pending}',
       highlight: highlight || group.pending,
       borderRadius: TeiloBorders.all(TeiloRadii.xl),
-      child: TeiloInteractive(
-        onTap: onTap,
-        semanticLabel: aria,
-        pressedScale: TeiloComponentMetrics.pressedScaleTile,
-        borderRadius: TeiloBorders.all(TeiloRadii.xl),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: TeiloSpacing.listRowHorizontal,
-            vertical: TeiloSpacing.listRowVertical,
-          ),
-          child: Row(
-            children: <Widget>[
-              Opacity(
-                opacity: group.settled
-                    ? TeiloAlphas.settledTile
-                    : TeiloAlphas.full,
-                child: TeiloGroupTile(tone: tone, icon: glyph, code: monogram),
-              ),
-              const SizedBox(width: TeiloSpacing.x6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      group.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TeiloTypography.bodyGroupName,
-                    ),
-                    const SizedBox(height: TeiloSpacing.x1),
-                    latestLine,
-                    const SizedBox(height: TeiloSpacing.x1),
-                    Text(
-                      group.metaLine.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TeiloTypography.labelMonoSmall,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: TeiloSpacing.x6),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    amountText,
-                    maxLines: 1,
-                    style: TeiloTypography.rowAmount.copyWith(
-                      color: amountColor,
-                    ),
-                  ),
-                  const SizedBox(height: TeiloSpacing.x1),
-                  Text(
-                    subLabel.toUpperCase(),
-                    maxLines: 1,
-                    style: TeiloTypography.labelMonoSmall.copyWith(
-                      color: amountColor,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: row,
     );
   }
 }
