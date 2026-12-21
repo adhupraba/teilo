@@ -327,6 +327,7 @@ class GithubConfigTest(unittest.TestCase):
             "app-analyze",
             "app-generate",
             "app-test",
+            "app-test-clean",
             "app-goldens",
             "app-build-android",
             "app-build-ios",
@@ -361,7 +362,11 @@ class GithubConfigTest(unittest.TestCase):
                 "build_runner build --delete-conflicting-outputs",
                 "gen-l10n",
             ],
-            "app-test": ["test --coverage", "tools/check_app_coverage.py"],
+            "app-test": [
+                "tools/run_flutter_tests.sh --coverage",
+                "tools/check_app_coverage.py",
+            ],
+            "app-test-clean": ["tools/clean_flutter_test_orphans.sh"],
             "app-goldens": [
                 "components_golden_test.dart",
                 "motion_test.dart",

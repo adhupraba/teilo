@@ -49,8 +49,15 @@ behaviour; all gates must be green with output reported before a change is done.
   (`very_good_analysis` + `riverpod_lint`), and `app-generate` runs `dart run build_runner build
   --delete-conflicting-outputs` + `flutter gen-l10n`; `app-drift-check` regenerates and fails on
   `git diff --exit-code` so Drift/freezed/json_serializable/riverpod and generated localization
-  files stay committed. `app-test` runs `flutter test --coverage` and
-  `tools/check_app_coverage.py`, enforcing 100 % line coverage for every non-generated file under
+  files stay committed. `app-test` runs `tools/run_flutter_tests.sh --coverage` and
+  `tools/check_app_coverage.py`. The runner forwards to `flutter test` with
+  `--concurrency=2` (parallel test isolates, never serial) and, on Linux with a systemd user
+  session, runs inside a transient service capped at `MemoryMax=3G` with swap disabled and a
+  600 s `RuntimeMaxSec`, killing the whole cgroup (`KillMode=control-group`) so a timed-out test
+  cannot leave detached `flutter_tester` processes consuming memory; before each run it stops
+  leaked test scopes from earlier interrupted runs (`make app-test-clean` does this manually).
+  Without systemd it falls back to `timeout` with SIGTERM first. `tools/check_app_coverage.py`
+  enforces 100 % line coverage for every non-generated file under
   `lib/core/money/` and `lib/core/ledger/` plus `lib/core/sync/sync_policy.dart` (missing target
   paths or LCOV records fail). The overall `lib/` ≥ 85 % denominator is built by walking every
   non-generated `lib/**/*.dart` file on disk and summing its LCOV DA lines: every disk source must

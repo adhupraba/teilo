@@ -8,7 +8,7 @@ TEILO_TEST_POSTGRES_IMAGE ?= postgres:19
 .PHONY: help check api-lint api-generate tool-test docs-check pii-check sync-fixtures \
 	sync-fixtures-check server-dev server-generate server-test server-lint server-cover \
 	server-security server-licences server-build server-drift app-run app-get \
-	app-format app-analyze app-generate app-test app-goldens app-build-android \
+	app-format app-analyze app-generate app-test app-test-clean app-goldens app-build-android \
 	app-build-ios app-drift-check app-licence-check e2e
 
 help:
@@ -35,7 +35,8 @@ help:
 	@echo "  make app-format         Check Flutter app formatting"
 	@echo "  make app-analyze        Analyze Flutter app code"
 	@echo "  make app-generate       Regenerate build_runner output and localizations"
-	@echo "  make app-test           Run Flutter app tests with coverage gates"
+	@echo "  make app-test           Run Flutter app tests with coverage gates (memory-capped runner)"
+	@echo "  make app-test-clean     Stop leaked Flutter test scopes from timed-out runs"
 	@echo "  make app-goldens        Verify committed Flutter golden tests"
 	@echo "  make app-build-android  Build Android debug and release APKs"
 	@echo "  make app-build-ios      Build iOS without codesigning (macOS only)"
@@ -119,8 +120,11 @@ app-generate:
 	cd app && $(FLUTTER) gen-l10n
 
 app-test:
-	cd app && $(FLUTTER) test --coverage
+	FLUTTER=$(FLUTTER) tools/run_flutter_tests.sh --coverage
 	$(PYTHON) tools/check_app_coverage.py --app-root app --lcov app/coverage/lcov.info
+
+app-test-clean:
+	tools/clean_flutter_test_orphans.sh
 
 app-goldens:
 	cd app && $(FLUTTER) test test/design/components/components_golden_test.dart test/design/motion_test.dart
