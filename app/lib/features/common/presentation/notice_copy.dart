@@ -238,5 +238,7 @@ String noticeCopyForEvent(
     SyncFailedNotice() => l10n.syncFailedNotice,
     SignOutFailedNotice() => l10n.signOutFailedNotice,
     SignedOutDiscardedNotice() => l10n.signedOutDiscardedNotice,
+    NotificationTargetUnavailableNotice() =>
+      l10n.noticeNotificationTargetUnavailable,
   };
 }

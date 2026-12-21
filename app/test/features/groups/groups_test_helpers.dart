@@ -8,6 +8,7 @@ import 'package:teilo/core/api/api.dart' show ApiClient, NetworkFailure;
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/push/push_service.dart';
 import 'package:teilo/core/sync/group_snapshot_refresher.dart';
 import 'package:teilo/core/sync/outbox.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
@@ -21,6 +22,7 @@ import 'package:teilo/features/groups/presentation/share_invite_sheet.dart';
 
 import '../../core/database/database_test_utils.dart';
 import '../../support/fake_clock.dart';
+import '../../support/fake_push_service.dart';
 import '../../support/pump.dart';
 
 /// Deterministic clock anchored at Sat 19 Dec 2026 local noon.
@@ -69,6 +71,9 @@ List<Override> groupsOverrides({
       () => syncController ?? TestSyncController(syncState),
     ),
     currencyCatalogProvider.overrideWith((ref) => catalog),
+    pushServiceProvider.overrideWithValue(
+      FakePushService(initializeResult: false, enabled: false),
+    ),
   ];
 }
 

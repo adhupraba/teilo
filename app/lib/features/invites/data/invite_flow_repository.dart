@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:teilo/core/api/api.dart';
 import 'package:teilo/core/database/app_database.dart'
     show AppDatabase, GroupMembersCompanion;
 import 'package:teilo/core/database/providers.dart';
+import 'package:teilo/core/push/push_permission_gate.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 
 /// Base failure for invite preview and accept flows.
@@ -104,10 +107,11 @@ InviteFlowException mapInviteFailure(ApiFailure failure) {
 /// command followed by a snapshot refresh for unknown groups.
 class InviteFlowRepository {
   /// Creates a repository over the typed API client and local database.
-  new({required this._api, required this._db});
+  new({required this._api, required this._db, this._permissionGate});
 
   final ApiClient _api;
   final AppDatabase _db;
+  final PushPermissionGate? _permissionGate;
   String? _acceptKey;
   String? _acceptToken;
 
@@ -138,6 +142,7 @@ class InviteFlowRepository {
       );
       await _persistMembership(accepted.membership);
       _clearAcceptKey();
+      unawaited(_permissionGate?.maybeRequestAfterFirstGroup());
       return accepted;
     } on ApiFailure catch (failure) {
       final mapped = mapInviteFailure(failure);
@@ -186,5 +191,6 @@ final Provider<InviteFlowRepository> inviteFlowRepositoryProvider =
       return InviteFlowRepository(
         api: ref.watch(syncApiClientProvider),
         db: ref.watch(appDatabaseProvider),
+        permissionGate: ref.watch(pushPermissionGateProvider),
       );
     });

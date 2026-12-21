@@ -17,6 +17,7 @@ import 'package:teilo/core/ledger/group_ledger.dart';
 import 'package:teilo/core/money/currency.dart';
 import 'package:teilo/core/money/money.dart';
 import 'package:teilo/core/money/money_formatter.dart';
+import 'package:teilo/core/push/push_permission_gate.dart';
 import 'package:teilo/core/sync/mutation_writer.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/time/clock.dart';
@@ -43,6 +44,7 @@ final Provider<GroupsRepository> groupsRepositoryProvider =
       final writer = ref.watch(mutationWriterProvider);
       final clock = ref.watch(groupsClockProvider);
       final syncController = ref.read(syncControllerProvider.notifier);
+      final permissionGate = ref.watch(pushPermissionGateProvider);
       return GroupsRepository(
         db: db,
         userId: userId,
@@ -51,6 +53,7 @@ final Provider<GroupsRepository> groupsRepositoryProvider =
         kick: () {
           unawaited(syncController.kick());
         },
+        permissionGate: permissionGate,
       );
     });
 
@@ -696,6 +699,7 @@ class GroupsRepository {
     required this._writer,
     required this._clock,
     required this._kick,
+    this._permissionGate,
   });
 
   final AppDatabase _db;
@@ -703,6 +707,7 @@ class GroupsRepository {
   final MutationWriter _writer;
   final TeiloClock _clock;
   final void Function() _kick;
+  final PushPermissionGate? _permissionGate;
 
   /// Locally creates a group with owner membership and queues an outbox row.
   Future<void> createGroup(CreateGroupRequest request) async {
@@ -712,6 +717,7 @@ class GroupsRepository {
       request.currency,
     );
     _kick();
+    unawaited(_permissionGate?.maybeRequestAfterFirstGroup());
   }
 
   /// Locally updates group settings and queues an outbox update.

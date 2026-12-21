@@ -34,6 +34,12 @@ abstract final class OperationalTimings {
   /// Foreground fallback poll interval while the SSE stream is disconnected.
   static const Duration syncFallbackInterval = Duration(seconds: 30);
 
+  /// Bound for guarded Firebase push initialization.
+  static const Duration pushInitializationTimeout = Duration(seconds: 5);
+
+  /// Bound for reading a push token or the initial tapped message.
+  static const Duration pushTokenTimeout = Duration(seconds: 10);
+
   /// Short timeout for best-effort device unregister during sign-out.
   static const Duration deviceUnregisterTimeout = Duration(seconds: 5);
 

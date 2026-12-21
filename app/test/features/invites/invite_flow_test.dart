@@ -8,6 +8,8 @@ import 'package:teilo/app/routes.dart';
 import 'package:teilo/core/api/api.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
+import 'package:teilo/core/database/app_database.dart';
+import 'package:teilo/core/push/push_permission_gate.dart';
 import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
@@ -21,6 +23,7 @@ import 'package:teilo/l10n/generated/app_localizations.dart';
 
 import '../../app/router_test_helpers.dart';
 import '../../support/fake_api.dart';
+import '../../support/fake_push_service.dart';
 import '../../support/golden.dart';
 import 'invite_test_helpers.dart';
 
@@ -160,6 +163,32 @@ void main() {
         expect(await db.outboxDao.getAll(), isEmpty);
       },
     );
+
+    test('accept triggers the first-group push permission gate once', () async {
+      final db = openInviteTestDb();
+      final push = FakePushService();
+      addTearDown(push.dispose);
+      final api = FakeApi()
+        ..enqueueResult('acceptInvite', fixtureAcceptResponse());
+      final repository = InviteFlowRepository(
+        api: api,
+        db: db,
+        permissionGate: PushPermissionGate(
+          db: db,
+          pushService: push,
+          isSignedIn: () => true,
+        ),
+      );
+
+      await repository.accept(secretInviteToken);
+      await pumpEventQueue();
+
+      expect(push.requestPermissionCalls, 1);
+      expect(
+        await db.localMetaDao.get(LocalMetaKeys.pushPromptRequested),
+        'true',
+      );
+    });
 
     test(
       'retries the same token with one idempotency key until completion',

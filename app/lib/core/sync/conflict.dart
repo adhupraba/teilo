@@ -104,6 +104,10 @@ sealed class NoticeEvent {
 
   /// The caller signed out and explicitly discarded unsynced changes.
   const factory signedOutDiscarded() = SignedOutDiscardedNotice;
+
+  /// A notification target is unknown, expired or no longer accessible.
+  const factory notificationTargetUnavailable() =
+      NotificationTargetUnavailableNotice;
 }
 
 /// Version-conflict notice carrying actor and version metadata only.
@@ -492,6 +496,20 @@ final class SignOutFailedNotice extends NoticeEvent {
 
   @override
   bool operator ==(Object other) => other is SignOutFailedNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// A notification deep-link target could not be resolved locally.
+@immutable
+final class NotificationTargetUnavailableNotice extends NoticeEvent {
+  /// Creates a notification-target-unavailable notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) =>
+      other is NotificationTargetUnavailableNotice;
 
   @override
   int get hashCode => runtimeType.hashCode;

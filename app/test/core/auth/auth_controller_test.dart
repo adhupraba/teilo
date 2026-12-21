@@ -253,6 +253,10 @@ void main() {
         expect(unregisters.single.baseUrl, _serverUrl);
         expect(unregisters.single.installationId, 'install-1');
         expect(unregisters.single.accessToken, 'access-token-1');
+        expect(
+          fakeApi.calls.where((call) => call.operation == 'deleteDevice'),
+          isEmpty,
+        );
       },
     );
 

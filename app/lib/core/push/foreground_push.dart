@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:teilo/core/push/notification_router.dart';
 
 /// One foreground push message surfaced as the in-app banner.
 @immutable
@@ -46,5 +47,5 @@ class ForegroundPushEvent {
 /// Task 14 provides the production push implementation and overrides this
 /// provider in the app container.
 final foregroundPushStreamProvider = Provider<Stream<ForegroundPushEvent>>(
-  (ref) => const Stream<ForegroundPushEvent>.empty(),
+  (ref) => ref.watch(notificationRouterProvider).foregroundEvents,
 );

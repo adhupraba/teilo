@@ -1800,5 +1800,21 @@
   "noticeRefreshedFromServer": "This device was refreshed from the server to stay in sync.",
   "@noticeRefreshedFromServer": {"description": "Notice shown after a cursor reset refreshes local state from the server."},
   "signedOutDiscardedNotice": "Signed out. Unsynced changes were discarded.",
-  "@signedOutDiscardedNotice": {"description": "Notice shown after signing out and discarding unsynced changes."}
+  "@signedOutDiscardedNotice": {"description": "Notice shown after signing out and discarding unsynced changes."},
+  "noticeNotificationTargetUnavailable": "This item is no longer available.",
+  "@noticeNotificationTargetUnavailable": {"description": "Fallback notice when a notification deep-link target is unknown, expired or missing."},
+  "pushBannerFallbackExpense": "an expense",
+  "@pushBannerFallbackExpense": {"description": "Fallback expense label used in localised foreground push banner copy."},
+  "pushBannerExpenseAdded": "Added {description}",
+  "@pushBannerExpenseAdded": {"description": "Fallback foreground banner body for expense_added when server text is absent.", "placeholders": {"description": {"type": "String", "example": "Dinner at Time Out Market"}}},
+  "pushBannerExpenseUpdated": "Updated {description}",
+  "@pushBannerExpenseUpdated": {"description": "Fallback foreground banner body for expense_updated when server text is absent.", "placeholders": {"description": {"type": "String", "example": "Dinner at Time Out Market"}}},
+  "pushBannerExpenseDeleted": "Deleted {description}",
+  "@pushBannerExpenseDeleted": {"description": "Fallback foreground banner body for expense_deleted when server text is absent.", "placeholders": {"description": {"type": "String", "example": "Dinner at Time Out Market"}}},
+  "pushBannerSettlementRecorded": "Recorded a payment",
+  "@pushBannerSettlementRecorded": {"description": "Fallback foreground banner body for settlement_recorded when server text is absent."},
+  "pushBannerCommentAdded": "Commented on {description}",
+  "@pushBannerCommentAdded": {"description": "Fallback foreground banner body for comment_added when server text is absent.", "placeholders": {"description": {"type": "String", "example": "Dinner at Time Out Market"}}},
+  "pushBannerMemberJoined": "Joined the group",
+  "@pushBannerMemberJoined": {"description": "Fallback foreground banner body for member_joined when server text is absent."}
 }

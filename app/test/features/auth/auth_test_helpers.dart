@@ -17,6 +17,7 @@ import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/config/config_repository.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
+import 'package:teilo/core/push/push_service.dart';
 import 'package:teilo/core/sync/connectivity_gateway.dart';
 import 'package:teilo/core/sync/triggers.dart';
 
@@ -27,6 +28,7 @@ import '../../support/fake_api.dart';
 import '../../support/fake_auth_gateway.dart';
 import '../../support/fake_clock.dart';
 import '../../support/fake_connectivity.dart';
+import '../../support/fake_push_service.dart';
 import '../../support/fake_secure_storage.dart';
 
 /// Test context wiring real auth/boot controllers with a scripted
@@ -75,6 +77,7 @@ class AuthHarness {
     AppLinkListener? appLinkListener,
     ApiClientFactory? apiClientFactory,
     DeviceUnregisterer? deviceUnregisterer,
+    PushService? pushService,
   }) async {
     final db = openTestDatabase();
     final adapter = TestApiAdapter();
@@ -91,6 +94,11 @@ class AuthHarness {
     final store = SecureSessionStore(storage: InMemorySecureStorage());
     final connectivity = FakeConnectivity();
     addTearDown(connectivity.dispose);
+    final activePush =
+        pushService ?? FakePushService(initializeResult: false, enabled: false);
+    if (pushService == null) {
+      addTearDown(() => (activePush as FakePushService).dispose());
+    }
     var first = true;
     final factory = FakeAuthGatewayFactory(
       builder: (_) {
@@ -128,6 +136,7 @@ class AuthHarness {
         bootstrapRunnerProvider.overrideWithValue(
           bootstrapRunner ?? () async {},
         ),
+        pushServiceProvider.overrideWithValue(activePush),
         appLinkListenerProvider.overrideWithValue(appLinkListener),
         ...extraOverrides,
       ],

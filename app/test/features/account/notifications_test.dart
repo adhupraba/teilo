@@ -10,6 +10,7 @@ import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/push/push_service.dart';
 import 'package:teilo/core/sync/mutation_writer.dart';
 import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/core/sync/push_engine.dart';
@@ -19,6 +20,7 @@ import 'package:teilo/features/account/presentation/notification_settings_screen
 
 import '../../app/router_test_helpers.dart';
 import '../../support/fake_api.dart';
+import '../../support/fake_push_service.dart';
 import '../../support/golden.dart';
 import '../groups/groups_test_helpers.dart';
 import 'account_test_helpers.dart';
@@ -269,6 +271,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, 1);
     });
+
+    testWidgets(
+      'production push service reader drives denied hint and settings link',
+      (tester) async {
+        final db = openGroupsTestDb();
+        await seedAccountProfile(db);
+        final push = FakePushService(
+          permissionStatusResult: PushPermissionStatus.denied,
+        );
+        addTearDown(push.dispose);
+        var opened = 0;
+        await pumpAccountScreen(
+          tester,
+          const NotificationSettingsScreen(),
+          db: db,
+          catalog: catalog,
+          useDefaultPermissionReader: true,
+          settingsOpener: () async {
+            opened++;
+            return true;
+          },
+          extra: <Override>[pushServiceProvider.overrideWithValue(push)],
+          reducedMotion: true,
+        );
+
+        expect(push.permissionStatusCalls, 1);
+        expect(
+          find.byKey(const Key('notifications-permission-denied')),
+          findsOneWidget,
+        );
+        final openSettings = find.byKey(
+          const Key('notifications-open-settings'),
+        );
+        await tester.ensureVisible(openSettings);
+        await tester.pumpAndSettle();
+        await tester.tap(openSettings);
+        await tester.pumpAndSettle();
+        expect(opened, 1);
+      },
+    );
 
     testWidgets('does not show denied hint when permission is granted', (
       tester,

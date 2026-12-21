@@ -4214,6 +4214,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed out. Unsynced changes were discarded.'**
   String get signedOutDiscardedNotice;
+
+  /// Fallback notice when a notification deep-link target is unknown, expired or missing.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is no longer available.'**
+  String get noticeNotificationTargetUnavailable;
+
+  /// Fallback expense label used in localised foreground push banner copy.
+  ///
+  /// In en, this message translates to:
+  /// **'an expense'**
+  String get pushBannerFallbackExpense;
+
+  /// Fallback foreground banner body for expense_added when server text is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {description}'**
+  String pushBannerExpenseAdded(String description);
+
+  /// Fallback foreground banner body for expense_updated when server text is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {description}'**
+  String pushBannerExpenseUpdated(String description);
+
+  /// Fallback foreground banner body for expense_deleted when server text is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {description}'**
+  String pushBannerExpenseDeleted(String description);
+
+  /// Fallback foreground banner body for settlement_recorded when server text is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded a payment'**
+  String get pushBannerSettlementRecorded;
+
+  /// Fallback foreground banner body for comment_added when server text is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'Commented on {description}'**
+  String pushBannerCommentAdded(String description);
+
+  /// Fallback foreground banner body for member_joined when server text is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined the group'**
+  String get pushBannerMemberJoined;
 }
 
 class _AppLocalizationsDelegate
