@@ -229,6 +229,100 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('dismisses duplicate equal queued notices with OK', (
+      tester,
+    ) async {
+      final container = await _pumpOverlay(tester);
+      container.read(noticeControllerProvider.notifier)
+        ..enqueue(const NoticeEvent.serverChanged())
+        ..enqueue(const NoticeEvent.serverChanged());
+      await tester.pumpAndSettle();
+      expect(find.text('Server changed. Sign in again.'), findsOneWidget);
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Server changed. Sign in again.'), findsOneWidget);
+      expect(container.read(noticeControllerProvider).current, isNotNull);
+      expect(container.read(noticeControllerProvider).queue, isEmpty);
+      expect(
+        tester
+            .widget<AnimatedSlide>(
+              find.descendant(
+                of: find.byType(NoticeToastOverlay),
+                matching: find.byType(AnimatedSlide),
+              ),
+            )
+            .offset,
+        Offset.zero,
+      );
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TeiloNoticeToast), findsNothing);
+      expect(container.read(noticeControllerProvider).isEmpty, isTrue);
+    });
+
+    testWidgets('auto dismisses duplicate equal queued notices', (
+      tester,
+    ) async {
+      final container = await _pumpOverlay(tester);
+      container.read(noticeControllerProvider.notifier)
+        ..enqueue(const NoticeEvent.syncFailed())
+        ..enqueue(const NoticeEvent.syncFailed());
+      await tester.pump();
+      expect(
+        find.text("Couldn't sync. Your changes are safe on this device."),
+        findsOneWidget,
+      );
+
+      await tester.pump(OperationalTimings.noticeToastHold);
+      await tester.pumpAndSettle();
+      expect(find.byType(TeiloNoticeToast), findsOneWidget);
+      expect(
+        container.read(noticeControllerProvider).current,
+        const SyncFailedNotice(),
+      );
+      expect(container.read(noticeControllerProvider).queue, isEmpty);
+      expect(
+        tester
+            .widget<AnimatedSlide>(
+              find.descendant(
+                of: find.byType(NoticeToastOverlay),
+                matching: find.byType(AnimatedSlide),
+              ),
+            )
+            .offset,
+        Offset.zero,
+      );
+
+      await tester.pump(OperationalTimings.noticeToastHold);
+      await tester.pumpAndSettle();
+      expect(find.byType(TeiloNoticeToast), findsNothing);
+      expect(container.read(noticeControllerProvider).isEmpty, isTrue);
+    });
+
+    testWidgets(
+      'dismisses duplicate equal queued notices under reduced motion',
+      (tester) async {
+        final container = await _pumpOverlay(tester, reducedMotion: true);
+        container.read(noticeControllerProvider.notifier)
+          ..enqueue(const NoticeEvent.serverChanged())
+          ..enqueue(const NoticeEvent.serverChanged());
+        await tester.pump();
+        expect(find.text('Server changed. Sign in again.'), findsOneWidget);
+
+        await tester.tap(find.text('OK'));
+        await tester.pump();
+        expect(find.text('Server changed. Sign in again.'), findsOneWidget);
+        expect(container.read(noticeControllerProvider).queue, isEmpty);
+
+        await tester.tap(find.text('OK'));
+        await tester.pump();
+        expect(find.byType(TeiloNoticeToast), findsNothing);
+        expect(container.read(noticeControllerProvider).isEmpty, isTrue);
+      },
+    );
+
     testWidgets('auto dismisses after hold duration', (tester) async {
       final container = await _pumpOverlay(tester);
       container

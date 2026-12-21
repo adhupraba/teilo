@@ -80,7 +80,8 @@ class _NoticeToastOverlayState extends ConsumerState<NoticeToastOverlay> {
       _exiting = false;
       return;
     }
-    if (current != _lastCurrent) {
+    final exitCompleted = _exiting && _exitTimer == null;
+    if (current != _lastCurrent || exitCompleted) {
       _cancelTimers();
       _lastCurrent = current;
       _exitEvent = null;
@@ -142,6 +143,10 @@ class _NoticeToastOverlayState extends ConsumerState<NoticeToastOverlay> {
     final motion = TeiloMotion.resolve(context);
     final duration = motion.bannerOut;
     if (motion.reducedMotion || duration.inMicroseconds <= 0) {
+      _cancelTimers();
+      _lastCurrent = null;
+      _exitEvent = null;
+      _exiting = false;
       ref.read(noticeControllerProvider.notifier).dismiss();
       return;
     }
@@ -157,7 +162,13 @@ class _NoticeToastOverlayState extends ConsumerState<NoticeToastOverlay> {
       }
       final active = ref.read(noticeControllerProvider).current;
       if (active == event && !_modalOpen) {
+        _lastCurrent = null;
+        _exitEvent = null;
+        _exiting = false;
         ref.read(noticeControllerProvider.notifier).dismiss();
+      } else if (active != event) {
+        _exitEvent = null;
+        _exiting = false;
       }
     });
   }
