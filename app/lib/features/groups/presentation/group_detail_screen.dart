@@ -25,13 +25,21 @@ import 'package:teilo/l10n/generated/app_localizations.dart';
 /// Group detail shell (`ui-spec.md` §5.11).
 class GroupDetailScreen extends ConsumerStatefulWidget {
   /// Creates the Group detail screen for [groupId].
-  const new({super.key, required this.groupId, this.initialTab});
+  const new({
+    super.key,
+    required this.groupId,
+    this.initialTab,
+    this.left = false,
+  });
 
   /// Group identifier from the route path.
   final String groupId;
 
   /// Initial tab from the route query or payments alias.
   final String? initialTab;
+
+  /// Forces read-only left-group mode even if the membership is still active.
+  final bool left;
 
   @override
   ConsumerState<GroupDetailScreen> createState() => _GroupDetailScreenState();
@@ -129,7 +137,17 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _TopBar(title: l10n.groupDetailTitle, onBack: _goBack),
+              _TopBar(
+                title: widget.left
+                    ? l10n.groupTopbarLeft
+                    : l10n.groupDetailTitle,
+                left: widget.left,
+                onBack: _goBack,
+              ),
+              if (widget.left) ...<Widget>[
+                const SizedBox(height: TeiloSpacing.x4),
+                const StaggeredEntrance(1, _ReadOnlyBar()),
+              ],
               const SizedBox(height: TeiloSpacing.x8),
               if (state.isError)
                 _UnknownGroupErrorCard(
@@ -150,8 +168,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     }
 
     final syncing = sync.status is SyncSyncing;
-    final showFab = !data.left && _tab != 'payments';
-    final title = data.left
+    final leftMode = data.left || widget.left;
+    final showFab = !leftMode && _tab != 'payments';
+    final title = leftMode
         ? l10n.groupTopbarLeft
         : l10n.groupTopbarTitle(data.group.currency);
 
@@ -171,13 +190,13 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                   0,
                   _TopBar(
                     title: title,
-                    left: data.left,
+                    left: leftMode,
                     onBack: _goBack,
                     onStats: () => _pushChild('stats'),
                     onSettings: () => _pushChild('settings'),
                   ),
                 ),
-                if (data.left) ...<Widget>[
+                if (leftMode) ...<Widget>[
                   const SizedBox(height: TeiloSpacing.x4),
                   const StaggeredEntrance(1, _ReadOnlyBar()),
                 ],
@@ -190,7 +209,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                     netMinor: data.netMinor,
                     currency: data.currency,
                     simplifyDebts: data.group.simplifyDebts,
-                    left: data.left,
+                    left: leftMode,
                     hasRows: data.hasRows,
                     peopleWhoOweYou: data.peopleWhoOweYou,
                     syncing: syncing,
@@ -222,7 +241,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                     },
                   ),
                 ),
-                _buildTabBody(data),
+                _buildTabBody(data, readOnly: leftMode),
               ],
             ),
           ),
@@ -254,25 +273,28 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     );
   }
 
-  Widget _buildTabBody(GroupDetailData data) {
+  Widget _buildTabBody(GroupDetailData data, {required bool readOnly}) {
     switch (_tab) {
       case 'balances':
         return BalancesTab(
           key: const Key('group-tab-balances'),
           groupId: widget.groupId,
           data: data,
+          readOnly: readOnly,
         );
       case 'payments':
         return PaymentsTab(
           key: const Key('group-tab-payments'),
           groupId: widget.groupId,
           data: data,
+          readOnly: readOnly,
         );
       default:
         return ExpensesTab(
           key: const Key('group-tab-expenses'),
           groupId: widget.groupId,
           data: data,
+          readOnly: readOnly,
         );
     }
   }
@@ -300,7 +322,9 @@ class _TopBar extends StatelessWidget {
     final backIcon = isIos ? LucideIcons.chevronLeft : LucideIcons.arrowLeft;
     final Widget actions;
     if (onStats == null) {
-      actions = const SizedBox(width: TeiloSizes.minTouchTarget);
+      actions = left
+          ? const _ReadOnlyLockKey()
+          : const SizedBox(width: TeiloSizes.minTouchTarget);
     } else {
       actions = Row(
         mainAxisSize: MainAxisSize.min,

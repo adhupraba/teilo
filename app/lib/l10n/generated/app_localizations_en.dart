@@ -2147,4 +2147,261 @@ class AppLocalizationsEn extends AppLocalizations {
   String activitySettingsCurrency(String name, String currency) {
     return '$name changed the currency to $currency';
   }
+
+  @override
+  String get accountKicker => 'Settings';
+
+  @override
+  String get accountRowProfileSub => 'Name, avatar colour';
+
+  @override
+  String accountNotificationsSummary(int types, int groups) {
+    String _temp0 = intl.Intl.pluralLogic(
+      groups,
+      locale: localeName,
+      other: '$groups muted groups',
+      one: '1 muted group',
+    );
+    return '$types of 6 types on · $_temp0';
+  }
+
+  @override
+  String get accountSyncStatus => 'Sync status';
+
+  @override
+  String get accountSyncUpToDate => 'Up to date · last synced just now';
+
+  @override
+  String get accountSyncSyncing => 'Syncing now…';
+
+  @override
+  String accountSyncPending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes waiting to sync',
+      one: '1 change waiting to sync',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get accountSyncOffline => 'Offline · saved on this device';
+
+  @override
+  String get accountSyncRetrying => 'Retrying · connection issue';
+
+  @override
+  String get accountRowServer => 'Server';
+
+  @override
+  String accountServerSub(String host) {
+    return '$host · change to self-host';
+  }
+
+  @override
+  String get accountRowAboutSub => 'Version, licences, source';
+
+  @override
+  String get accountSignOut => 'Sign out';
+
+  @override
+  String get accountSignOutSub => 'Unsynced changes are checked first';
+
+  @override
+  String get accountDelete => 'Delete account';
+
+  @override
+  String get accountDeleteSub => 'Anonymises you · group history stays correct';
+
+  @override
+  String get accountFooterVersion => 'Teilo 0.1 · MIT';
+
+  @override
+  String get accountDeleteError =>
+      'Couldn\'t delete your account. Check your connection and try again.';
+
+  @override
+  String get accountDeleteServerError =>
+      'Couldn\'t delete your account. Try again in a moment.';
+
+  @override
+  String get accountDeletedNotice =>
+      'Your account was deleted. Group history stays correct for others.';
+
+  @override
+  String get profileKicker => 'How you appear to groups';
+
+  @override
+  String get profileAvatarColour => 'Avatar colour';
+
+  @override
+  String get profileAvatarColourHint => 'Deterministic if untouched';
+
+  @override
+  String get profileEmailLabel => 'Email · read-only';
+
+  @override
+  String get profileEmailNote =>
+      'Email is managed by your sign-in provider. Changing it happens in Supabase Auth, not in Teilo.';
+
+  @override
+  String get profileSave => 'Save profile';
+
+  @override
+  String get profileSaving => 'Saving…';
+
+  @override
+  String get profileSavedNotice => 'Profile saved.';
+
+  @override
+  String get notificationsKicker => 'Push & alerts';
+
+  @override
+  String get notificationsSectionTypes => 'Push types';
+
+  @override
+  String get notificationsAllOn => 'All on by default';
+
+  @override
+  String get notificationsExpenseAdded => 'Expenses added';
+
+  @override
+  String get notificationsExpenseAddedSub => 'Someone adds an expense';
+
+  @override
+  String get notificationsExpenseUpdated => 'Expenses updated';
+
+  @override
+  String get notificationsExpenseUpdatedSub => 'Someone edits an expense';
+
+  @override
+  String get notificationsExpenseDeleted => 'Expenses deleted';
+
+  @override
+  String get notificationsExpenseDeletedSub => 'Someone deletes an expense';
+
+  @override
+  String get notificationsSettlementRecorded => 'Payments recorded';
+
+  @override
+  String get notificationsSettlementRecordedSub =>
+      'Someone records a settlement';
+
+  @override
+  String get notificationsCommentAdded => 'Comments';
+
+  @override
+  String get notificationsCommentAddedSub => 'Someone comments on an expense';
+
+  @override
+  String get notificationsMemberJoined => 'Members joining';
+
+  @override
+  String get notificationsMemberJoinedSub => 'Someone joins a group';
+
+  @override
+  String get notificationsPushNote =>
+      'Push is optional. If this server has no push configured, Teilo still syncs when you open it.';
+
+  @override
+  String get notificationsMutedGroups => 'Muted groups';
+
+  @override
+  String notificationsMutedCount(int count) {
+    return '$count muted';
+  }
+
+  @override
+  String get notificationsMuteGroupSub => 'Mute this group’s notifications';
+
+  @override
+  String get notificationsMuteNote =>
+      'Muting a group silences push for it without changing your per-type preferences. Activity is still recorded.';
+
+  @override
+  String get notificationsNoGroups => 'No groups to mute yet';
+
+  @override
+  String get notificationsPermissionDenied =>
+      'Notifications are turned off in system settings. Open settings to allow push alerts.';
+
+  @override
+  String get notificationsOpenSettings => 'Open settings';
+
+  @override
+  String get leftGroupsKicker => 'Read-only history';
+
+  @override
+  String get leftGroupsLede =>
+      'You left these groups. They no longer appear on Groups, Friends or Activity; the history already on this device stays readable.';
+
+  @override
+  String get leftGroupsEmptyTitle => 'No left groups';
+
+  @override
+  String get leftGroupsEmptyBody =>
+      'When you leave a group it appears here, read-only.';
+
+  @override
+  String get leftGroupsReadOnly => 'Read-only';
+
+  @override
+  String get leftGroupsLeft => 'Left';
+
+  @override
+  String get leftGroupsNote =>
+      'A left group is read-only: no new expenses, payments, comments or invites. The server sends no further changes for it.';
+
+  @override
+  String leftGroupsRowAria(String name, String last, String meta) {
+    return '$name, $last, $meta, read-only';
+  }
+
+  @override
+  String get aboutHeading => 'About Teilo';
+
+  @override
+  String get aboutKicker => 'Open source · MIT';
+
+  @override
+  String aboutDevBuildHost(String host) {
+    return 'dev build · $host';
+  }
+
+  @override
+  String aboutHost(String host) {
+    return '$host';
+  }
+
+  @override
+  String get aboutLicenceTitle => 'Licence';
+
+  @override
+  String get aboutLicenceSub =>
+      'MIT · source and issue tracker in the repository';
+
+  @override
+  String get aboutThirdPartyTitle => 'Third-party notices';
+
+  @override
+  String get aboutThirdPartySub =>
+      'Flutter · Archivo · Inter Tight · JetBrains Mono · Lucide icons · packages';
+
+  @override
+  String get aboutFontsTitle => 'Fonts';
+
+  @override
+  String get aboutFontsSub =>
+      'Archivo & Inter Tight & JetBrains Mono · SIL Open Font License 1.1';
+
+  @override
+  String get aboutPrivacyTitle => 'Privacy';
+
+  @override
+  String get aboutPrivacySub => 'No telemetry, no analytics, no ads';
+
+  @override
+  String get aboutNote =>
+      'Teilo is an open-source expense splitter. One currency per group, integer minor units, local-first sync. Your data stays on this device until it syncs to your server.';
 }

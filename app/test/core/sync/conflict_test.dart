@@ -248,6 +248,38 @@ void main() {
       expect(state.current, isNull);
       expect(state.queue, isEmpty);
     });
+
+    test('removeWhere drops matching current and queued notices', () {
+      final notifier = container.read(noticeControllerProvider.notifier);
+      const failed = AccountDeleteFailedNotice(offline: true);
+      const second = LeftGroupNotice(groupId: 'g1');
+      const failedAgain = AccountDeleteFailedNotice();
+
+      notifier
+        ..enqueue(failed)
+        ..enqueue(second)
+        ..enqueue(failedAgain)
+        ..removeWhere((event) => event is AccountDeleteFailedNotice);
+      var state = container.read(noticeControllerProvider);
+      expect(state.current, second);
+      expect(state.queue, isEmpty);
+
+      notifier
+        ..clear()
+        ..enqueue(failed)
+        ..removeWhere((event) => event is AccountDeleteFailedNotice);
+      state = container.read(noticeControllerProvider);
+      expect(state.current, isNull);
+      expect(state.queue, isEmpty);
+
+      notifier
+        ..enqueue(second)
+        ..enqueue(failed)
+        ..removeWhere((event) => event is AccountDeleteFailedNotice);
+      state = container.read(noticeControllerProvider);
+      expect(state.current, second);
+      expect(state.queue, isEmpty);
+    });
   });
 
   group('rejection routing details', () {

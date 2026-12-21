@@ -86,6 +86,15 @@ sealed class NoticeEvent {
   /// A sign-up confirmation email was resent to [email].
   const factory confirmationEmailResent({required String email}) =
       ConfirmationEmailResentNotice;
+
+  /// The caller's profile was saved locally and queued for sync.
+  const factory profileSaved() = ProfileSavedNotice;
+
+  /// The caller's account was deleted and local data was wiped.
+  const factory accountDeleted() = AccountDeletedNotice;
+
+  /// Deleting the caller's account failed; local session and data remain.
+  const factory accountDeleteFailed({bool offline}) = AccountDeleteFailedNotice;
 }
 
 /// Version-conflict notice carrying actor and version metadata only.
@@ -407,6 +416,50 @@ final class ConfirmationEmailResentNotice extends NoticeEvent {
 
   @override
   String toString() => 'ConfirmationEmailResentNotice(email: <redacted>)';
+}
+
+/// The caller's profile was saved locally.
+@immutable
+final class ProfileSavedNotice extends NoticeEvent {
+  /// Creates a profile-saved notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is ProfileSavedNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// The caller's account was deleted and local data wiped.
+@immutable
+final class AccountDeletedNotice extends NoticeEvent {
+  /// Creates an account-deleted notice.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is AccountDeletedNotice;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// Deleting the caller's account failed.
+@immutable
+final class AccountDeleteFailedNotice extends NoticeEvent {
+  /// Creates an account-delete-failed notice.
+  const new({this.offline = false});
+
+  /// Whether the failure was caused by an offline or timed-out transport.
+  final bool offline;
+
+  @override
+  bool operator ==(Object other) {
+    return other is AccountDeleteFailedNotice && other.offline == offline;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, offline);
 }
 
 /// Queued typed notices with at most one visible [current] event.

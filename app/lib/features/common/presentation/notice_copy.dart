@@ -42,3 +42,14 @@ String? groupLifecycleNoticeCopy(AppLocalizations l10n, NoticeEvent event) {
     _ => null,
   };
 }
+
+/// Localised copy for account lifecycle notices.
+String? accountNoticeCopy(AppLocalizations l10n, NoticeEvent event) {
+  return switch (event) {
+    ProfileSavedNotice() => l10n.profileSavedNotice,
+    AccountDeletedNotice() => l10n.accountDeletedNotice,
+    AccountDeleteFailedNotice(:final offline) =>
+      offline ? l10n.accountDeleteError : l10n.accountDeleteServerError,
+    _ => null,
+  };
+}
