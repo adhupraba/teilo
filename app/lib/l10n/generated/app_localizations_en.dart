@@ -114,7 +114,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get membersInvitesTitle => 'Members & invites';
 
   @override
-  String get friendDetailTitle => 'Friend detail';
+  String get friendDetailTitle => 'Friend';
 
   @override
   String get profileTitle => 'Profile';
@@ -1966,5 +1966,103 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String membersPaidAria(String name, String amount, String currency) {
     return '$name, paid $amount in $currency';
+  }
+
+  @override
+  String get friendsKicker => 'People you share groups with';
+
+  @override
+  String get friendsSearchPlaceholder => 'Search friends';
+
+  @override
+  String friendsSectionHeader(String count) {
+    return 'Your friends · $count';
+  }
+
+  @override
+  String get friendsPerCurrency => 'Per currency';
+
+  @override
+  String get friendsSettled => 'Settled';
+
+  @override
+  String friendsNoMatches(String query) {
+    return 'Nobody matches “$query”';
+  }
+
+  @override
+  String get friendsEmptyTitle => 'No friends yet';
+
+  @override
+  String get friendsEmptyBody =>
+      'Friends are everyone you share an active group with. Create a group and invite someone to get started.';
+
+  @override
+  String get friendsNote =>
+      'One chip per currency: positive means they owe you. Tap a person for their shared groups. To settle up, open the group the balance belongs to.';
+
+  @override
+  String friendsRowAria(String name, String balances) {
+    return '$name, $balances';
+  }
+
+  @override
+  String friendsRowAriaSettled(String name) {
+    return '$name, settled';
+  }
+
+  @override
+  String friendsBalanceOwesYouAria(String amount, String currency) {
+    return 'owes you $amount in $currency';
+  }
+
+  @override
+  String friendsBalanceYouOweAria(String amount, String currency) {
+    return 'you owe $amount in $currency';
+  }
+
+  @override
+  String friendDetailSharedGroupCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count shared groups',
+      one: '1 shared group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get friendDetailPairwiseBalances => 'Pairwise balances';
+
+  @override
+  String get friendDetailOwesYou => 'Owes you';
+
+  @override
+  String get friendDetailYouOwe => 'You owe';
+
+  @override
+  String get friendDetailEmptyTitle => 'No open balance';
+
+  @override
+  String friendDetailEmptyBody(String name) {
+    return 'You are all square with $name across every shared currency.';
+  }
+
+  @override
+  String get friendDetailNote =>
+      'One row per currency. Nothing is combined across currencies. To add an expense or settle up, open one of the shared groups.';
+
+  @override
+  String get friendDetailSharedGroups => 'Shared groups';
+
+  @override
+  String friendsBalanceRowAria(
+    String code,
+    String name,
+    String status,
+    String amount,
+  ) {
+    return '$code, $name, $status, $amount';
   }
 }

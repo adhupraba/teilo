@@ -17,7 +17,7 @@ import 'package:teilo/features/auth/presentation/sign_in_screen.dart';
 import 'package:teilo/features/auth/presentation/sign_up_screen.dart';
 import 'package:teilo/features/auth/presentation/welcome_screen.dart';
 import 'package:teilo/features/expenses/presentation/expense_detail_screen.dart';
-import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
+import 'package:teilo/features/friends/presentation/friend_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/group_stats_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
@@ -331,9 +331,8 @@ void main() {
 
       harness.router.go('/friends/u9');
       await tester.pumpAndSettle();
-      expect(find.byType(FriendDetailPlaceholderScreen), findsOneWidget);
-      expect(find.byKey(const Key('friend-detail-user-id')), findsOneWidget);
-      expect(find.text('u9'), findsOneWidget);
+      expect(find.byType(FriendDetailScreen), findsOneWidget);
+      expect(find.byKey(const Key('friend-detail-screen')), findsOneWidget);
 
       harness.router.go('/account/profile');
       await tester.pumpAndSettle();
@@ -454,7 +453,7 @@ void main() {
       listener.emit(Uri.parse('teilo://friends/u2'));
       await tester.pumpAndSettle();
       expect(harness.path, '/friends/u2');
-      expect(find.byType(FriendDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(FriendDetailScreen), findsOneWidget);
 
       listener.emit(Uri.parse('https://teilo.app/unknown'));
       await tester.pumpAndSettle();

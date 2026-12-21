@@ -1411,6 +1411,7 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
 | `/groups/{groupId}/payments` | Group detail Payments tab | yes | from settlement notification |
 | `/groups/{groupId}/stats` | Group stats | yes | from group detail stats key |
 | `/groups/{groupId}/settings` | Group settings | yes (active member) | from group menu |
+| `/friends/{userId}` | Friend detail | yes | from Friends list; left/deleted groups excluded |
 | `/join` while signed in | Join preview | yes | toast if expired |
 
 ### 9.2 Push notification presentation

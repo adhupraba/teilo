@@ -9,8 +9,8 @@ import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/account/presentation/account_placeholder.dart';
 import 'package:teilo/features/activity/presentation/activity_placeholder.dart';
-import 'package:teilo/features/friends/presentation/friend_detail_placeholder.dart';
-import 'package:teilo/features/friends/presentation/friends_placeholder.dart';
+import 'package:teilo/features/friends/presentation/friend_detail_screen.dart';
+import 'package:teilo/features/friends/presentation/friends_screen.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
 
@@ -88,7 +88,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Friends'));
       await tester.pumpAndSettle();
-      expect(find.byType(FriendsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(FriendsScreen), findsOneWidget);
       expect(harness.path, '/friends');
 
       await tester.tap(find.bySemanticsLabel('Activity'));
@@ -114,7 +114,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Friends'));
       await tester.pumpAndSettle();
-      expect(find.byType(FriendsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(FriendsScreen), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Account'));
       await tester.pumpAndSettle();
@@ -144,7 +144,7 @@ void main() {
 
       harness.router.go('/friends/u1');
       await tester.pumpAndSettle();
-      expect(find.byType(FriendDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(FriendDetailScreen), findsOneWidget);
       expect(find.byType(AndroidKernBar), findsNothing);
     });
 
@@ -315,7 +315,7 @@ void main() {
 
       harness.router.go('/friends/u1');
       await tester.pumpAndSettle();
-      expect(find.byType(FriendDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(FriendDetailScreen), findsOneWidget);
 
       harness.router.go('/groups');
       await tester.pumpAndSettle();
@@ -325,7 +325,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Friends'));
       await tester.pumpAndSettle();
       expect(harness.path, '/friends/u1');
-      expect(find.byType(FriendDetailPlaceholderScreen), findsOneWidget);
+      expect(find.byType(FriendDetailScreen), findsOneWidget);
       expect(find.byType(IosLiquidGlassNav), findsNothing);
     });
 
