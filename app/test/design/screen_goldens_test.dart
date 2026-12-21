@@ -394,11 +394,15 @@ class _GoldenTestCall {
     required this.file,
     required this.name,
     required this.reducedMotion,
+    required this.scope,
+    required this.firstArgSource,
   });
 
   final String file;
   final String? name;
   final bool reducedMotion;
+  final Object? scope;
+  final String firstArgSource;
 }
 
 class _GoldenCallVisitor extends RecursiveAstVisitor<void> {
@@ -406,21 +410,27 @@ class _GoldenCallVisitor extends RecursiveAstVisitor<void> {
 
   final String file;
   final List<_GoldenTestCall> calls = <_GoldenTestCall>[];
+  final List<ForStatement> _loopStack = <ForStatement>[];
+
+  @override
+  void visitForStatement(ForStatement node) {
+    _loopStack.add(node);
+    super.visitForStatement(node);
+    _loopStack.removeLast();
+  }
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
     if (node.methodName.name == 'goldenTest') {
       final args = node.argumentList.arguments;
-      String? name;
-      if (args.isNotEmpty &&
-          args.first is! NamedArgument &&
-          args.first is Expression) {
-        final expression = args.first;
+      var name = '';
+      var firstArgSource = '';
+      if (args.isNotEmpty && args.first is! NamedArgument) {
+        final expression = args.first.argumentExpression;
+        firstArgSource = expression.toSource();
         if (expression is SimpleStringLiteral) {
           name = expression.value;
         } else if (expression is StringInterpolation) {
-          // Dynamic loop names such as `${entry.key}_reduced` are checked by
-          // the accompanying loop's reduced companion below.
           final buffer = StringBuffer();
           for (final element in expression.elements) {
             if (element is InterpolationString) {
@@ -441,11 +451,99 @@ class _GoldenCallVisitor extends RecursiveAstVisitor<void> {
         }
       }
       calls.add(
-        _GoldenTestCall(file: file, name: name, reducedMotion: reduced),
+        _GoldenTestCall(
+          file: file,
+          name: name.isEmpty ? null : name,
+          reducedMotion: reduced,
+          scope: _loopStack.isEmpty ? null : _loopStack.last,
+          firstArgSource: firstArgSource,
+        ),
       );
     }
     super.visitMethodInvocation(node);
   }
+}
+
+/// Loop-generated auth golden names, mapped explicitly so the manifest checks
+/// them against committed files without accepting arbitrary unnamed calls.
+const Map<String, List<String>> explicitDynamicGoldenNames =
+    <String, List<String>>{
+      'test/features/auth/auth_screens_test.dart': <String>[
+        'auth_welcome',
+        'auth_sign_in',
+        'auth_sign_up',
+        'auth_check_email',
+        'auth_forgot_password',
+        'auth_reset_password',
+        'auth_server',
+        'auth_server_signed_in',
+        'auth_confirm_leave',
+      ],
+    };
+
+String _goldenBaseName(String relativePath) {
+  final filename = relativePath
+      .split('/')
+      .last
+      .replaceFirst(RegExp(r'\.png$'), '');
+  return filename.replaceFirst(RegExp(r'_(?:ios|android)(?:_t[0-9.]+)?$'), '');
+}
+
+List<String> _reducedMotionViolationsInSource(String source, String filePath) {
+  final parsed = parseString(
+    content: source,
+    path: filePath,
+    throwIfDiagnostics: false,
+  );
+  if (parsed.errors.isNotEmpty) {
+    throw StateError('Could not parse $filePath: ${parsed.errors}');
+  }
+  final visitor = _GoldenCallVisitor(filePath);
+  parsed.unit.accept(visitor);
+  bool inSameScope(_GoldenTestCall a, _GoldenTestCall b) {
+    if (a.scope == null || b.scope == null) {
+      return a.scope == null && b.scope == null;
+    }
+    return identical(a.scope, b.scope);
+  }
+
+  final violations = <String>[];
+  for (final call in visitor.calls) {
+    if (call.reducedMotion ||
+        (call.name != null && call.name!.endsWith('_reduced'))) {
+      continue;
+    }
+    final scopeCalls = visitor.calls
+        .where((other) => inSameScope(call, other))
+        .toList();
+    final name = call.name;
+    if (name != null && !name.contains(r'${}')) {
+      final companion = '${name}_reduced';
+      if (scopeCalls.any(
+        (other) => other.reducedMotion && other.name == companion,
+      )) {
+        continue;
+      }
+      violations.add('${call.file}: golden "$name" lacks reduced');
+      continue;
+    }
+    final baseSource = call.firstArgSource;
+    final hasDynamicCompanion =
+        baseSource.isNotEmpty &&
+        scopeCalls.any(
+          (other) =>
+              other.reducedMotion &&
+              other.firstArgSource.contains(baseSource) &&
+              other.firstArgSource.contains('_reduced'),
+        );
+    if (!hasDynamicCompanion) {
+      violations.add(
+        '${call.file}: dynamic golden "$baseSource" lacks a same-loop '
+        'reduced companion',
+      );
+    }
+  }
+  return violations;
 }
 
 void main() {
@@ -578,6 +676,63 @@ void main() {
         if (!source.contains('goldenTest(')) {
           continue;
         }
+        violations.addAll(_reducedMotionViolationsInSource(source, file.path));
+      }
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Feature goldens must pass reducedMotion: true or have a '
+            '_reduced companion in the same scope:\n${violations.join('\n')}',
+      );
+    });
+
+    test('reduced-motion dynamic pairing is scoped to its loop', () {
+      const loopSource = r'''
+void paired(List<String> entries) {
+  for (final entry in entries) {
+    goldenTest(entry.key, (context) => const SizedBox());
+    goldenTest('${entry.key}_reduced', (context) => const SizedBox(),
+        reducedMotion: true);
+  }
+}
+''';
+      expect(
+        _reducedMotionViolationsInSource(loopSource, 'synthetic/paired.dart'),
+        isEmpty,
+      );
+
+      const bypassSource = r'''
+void pairedWithStray(List<String> entries, dynamic stray) {
+  for (final entry in entries) {
+    goldenTest(entry.key, (context) => const SizedBox());
+    goldenTest('${entry.key}_reduced', (context) => const SizedBox(),
+        reducedMotion: true);
+  }
+  goldenTest(stray, (context) => const SizedBox());
+}
+''';
+      final violations = _reducedMotionViolationsInSource(
+        bypassSource,
+        'synthetic/bypass.dart',
+      );
+      expect(violations, hasLength(1));
+      expect(violations.single, contains('dynamic golden "stray"'));
+    });
+
+    test('manifest golden names match current goldenTest invocations', () {
+      final root = Directory('test/features');
+      final files = root
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.path.endsWith('_test.dart'))
+          .toList();
+      final declared = <String>{};
+      for (final file in files) {
+        final source = file.readAsStringSync();
+        if (!source.contains('goldenTest(')) {
+          continue;
+        }
         final parsed = parseString(
           content: source,
           path: file.path,
@@ -585,38 +740,89 @@ void main() {
         );
         final visitor = _GoldenCallVisitor(file.path);
         parsed.unit.accept(visitor);
-        final reducedNames = <String>{
-          for (final call in visitor.calls)
-            if (call.reducedMotion && call.name != null) call.name!,
-        };
-        final dynamicReduced = source.contains(r'${entry.key}_reduced');
         for (final call in visitor.calls) {
-          if (call.reducedMotion ||
-              (call.name != null && call.name!.endsWith('_reduced'))) {
-            continue;
-          }
           final name = call.name;
-          if (name == null) {
-            if (dynamicReduced) {
-              continue;
-            }
-            violations.add('${call.file}: unnamed golden lacks reduced');
+          if (name == null || name.contains(r'${}')) {
             continue;
           }
-          final companion = '${name}_reduced';
-          if (reducedNames.contains(companion) ||
-              (dynamicReduced && name.contains(r'${}'))) {
-            continue;
+          if (name.endsWith('_reduced')) {
+            // Reduced variants are declared via their base pairing; still
+            // record them for direct file-name checks.
+            declared.add(name);
+          } else {
+            declared.add(name);
           }
-          violations.add('${call.file}: golden "$name" lacks reduced');
+        }
+        final dynamicNames = explicitDynamicGoldenNames[file.path];
+        if (dynamicNames != null) {
+          for (final base in dynamicNames) {
+            expect(
+              source.contains("'$base'"),
+              isTrue,
+              reason:
+                  '${file.path} explicit dynamic golden "$base" is not a '
+                  'literal entry in the test source',
+            );
+            expect(
+              source.contains(r'${entry.key}_reduced'),
+              isTrue,
+              reason: '${file.path} must generate ${base}_reduced in its loop',
+            );
+            declared
+              ..add(base)
+              ..add('${base}_reduced');
+          }
+        }
+        final expectedDynamicFiles = explicitDynamicGoldenNames.keys;
+        if (!expectedDynamicFiles.contains(file.path)) {
+          expect(
+            visitor.calls.any(
+              (call) => call.name == null || call.name!.contains(r'${}'),
+            ),
+            isFalse,
+            reason:
+                '${file.path} has dynamic goldenTest names not mapped in '
+                'explicitDynamicGoldenNames',
+          );
         }
       }
+
+      final manifestBases = <String>{
+        for (final files in screenGoldenInventory.values)
+          for (final path in files) _goldenBaseName(path),
+      };
       expect(
-        violations,
+        manifestBases.difference(declared),
         isEmpty,
         reason:
-            'Feature goldens must pass reducedMotion: true or have a '
-            '_reduced companion:\n${violations.join('\n')}',
+            'Manifest lists goldens with no current goldenTest invocation: '
+            '${manifestBases.difference(declared)}',
+      );
+      expect(
+        declared.difference(manifestBases),
+        isEmpty,
+        reason:
+            'goldenTest invocations have no committed golden in the manifest: '
+            '${declared.difference(manifestBases)}',
+      );
+    });
+
+    test('golden base names strip platform and phase suffixes', () {
+      expect(
+        _goldenBaseName('features/auth/goldens/linux/auth_boot_ios_t0.5.png'),
+        'auth_boot',
+      );
+      expect(
+        _goldenBaseName(
+          'features/auth/goldens/linux/auth_welcome_reduced_android.png',
+        ),
+        'auth_welcome_reduced',
+      );
+      expect(
+        _goldenBaseName(
+          'features/groups/goldens/linux/groups_home_content_ios.png',
+        ),
+        'groups_home_content',
       );
     });
   });

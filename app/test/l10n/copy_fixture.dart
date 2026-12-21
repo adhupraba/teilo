@@ -627,6 +627,321 @@ const Map<String, String> copyFixture = <String, String>{
   'retry': 'Retry',
   'pageNotFoundTitle': 'Page not found',
   'pageNotFoundBody': "That link doesn't lead anywhere in Teilo.",
+
+  // Remaining approved §5 screen copy, labels, validation and ARIA text.
+  'aboutDevBuildHost': 'dev build · {host}',
+  'aboutHost': '{host}',
+  'accountDeleteError':
+      "Couldn't delete your account. Check your connection and"
+      ' try again.',
+  'accountDeleteServerError':
+      "Couldn't delete your account. Try again in a moment.",
+  'accountDeletedNotice':
+      'Your account was deleted. Group history stays correct'
+      ' for others.',
+  'accountFooterVersion': 'Teilo 0.1 · MIT',
+  'activityFilterLabel': 'Filter activity by group',
+  'addMemberCandidateAria': 'Add {name}',
+  'addMemberNote':
+      'Adding a known person makes them an active member'
+      ' immediately. They can see the group and its history.',
+  'back': 'Back',
+  'balancesGetsBack': 'Gets back',
+  'balancesNote':
+      'Net per person in {currency}. Positive gets money back,'
+      ' negative pays. Each group settles on its own.',
+  'balancesPaidOutOfPocket': 'Paid out of pocket',
+  'balancesPays': 'Pays',
+  'balancesRowAria': '{name}, {paid}, {label}, {amount} in {currency}',
+  'balancesSpentByYou': 'Spent by you',
+  'balancesSquare': 'Square',
+  'balancesTotalSpent': 'Total spent',
+  'balancesYouTag': 'You',
+  'categoryEntertainment': 'Entertainment',
+  'categoryFees': 'Fees',
+  'categoryFoodDrink': 'Food & drink',
+  'categoryGeneral': 'General',
+  'categoryGroceries': 'Groceries',
+  'categoryHealth': 'Health',
+  'categoryLodging': 'Lodging',
+  'categoryOther': 'Other',
+  'categoryShopping': 'Shopping',
+  'categoryTransport': 'Transport',
+  'categoryTravel': 'Travel',
+  'categoryUtilities': 'Utilities',
+  'checkEmailGenericEmail': 'your email',
+  'checkEmailNote':
+      'The link opens Teilo through a deep link and returns'
+      ' you to your groups. Links expire after 24 hours.',
+  'clearSearch': 'Clear search',
+  'confirmChangeServerBody':
+      'Changing the server signs you out and wipes this'
+      ' device’s local data, including unsynced changes.',
+  'confirmDeleteAccountBody':
+      'This is permanent. Your profile is anonymised to'
+      ' “Deleted user”, your email and devices are removed,'
+      ' and historical expenses stay correct for other'
+      ' members.',
+  'confirmDeleteExpenseBody':
+      'The expense disappears from lists and balances for'
+      ' everyone. Its history entry stays as deleted.',
+  'confirmDeleteGroupBody':
+      'This permanently deletes the group. It is only allowed'
+      ' while the group has no expenses or payments.',
+  'confirmDeleteGroupCta': 'Delete group',
+  'confirmDeleteGroupTitle': 'Delete {group}?',
+  'confirmDeleteSettlementBody':
+      'The payment disappears from lists and balances for'
+      ' everyone. Its history entry stays as deleted.',
+  'confirmPasswordPlaceholder': 'Repeat the password',
+  'confirmRemoveMemberBody':
+      '{name} will be removed from this group. Only'
+      ' zero-balance members can be removed.',
+  'confirmRemoveMemberCta': 'Remove member',
+  'confirmationResentNotice': 'Confirmation email sent again to {email}.',
+  'dateToday': 'Today',
+  'dateYesterday': 'Yesterday',
+  'dismiss': 'Dismiss',
+  'displayNamePlaceholder': 'Your name',
+  'errorEmailInUse':
+      'An account with this email already exists — sign in'
+      ' instead.',
+  'errorEmailNotConfirmed': 'Confirm your email before signing in.',
+  'errorEnterEmail': 'Enter your email.',
+  'errorEnterGroupName': 'Enter a group name.',
+  'errorEnterName': 'Enter your name.',
+  'errorEnterPassword': 'Enter your password.',
+  'errorGroupNameTooLong': 'Use 80 characters or fewer.',
+  'errorInvalidCredentials': 'Email or password is incorrect',
+  'errorInvalidEmail': 'Enter a valid email address.',
+  'errorNameTooLong': 'Use 80 characters or fewer.',
+  'errorNetwork':
+      "Couldn't reach the server. Check your connection and"
+      ' try again.',
+  'errorPasswordLength': 'Use at least 8 characters.',
+  'errorPasswordMismatch': 'Passwords do not match.',
+  'errorRateLimited': 'Too many attempts. Try again in a moment.',
+  'errorUnknown': 'Something went wrong. Try again.',
+  'errorWeakPassword': 'Use a password with at least 8 characters.',
+  'expenseAmountAria': 'Amount, {amount}',
+  'expenseCommentDelete': 'Delete',
+  'expenseCommentEdit': 'Edit',
+  'expenseCommentEditInputLabel': 'Edit comment',
+  'expenseCommentSave': 'Save',
+  'expenseEffectJustYou': 'Just you',
+  'expenseEffectNotInvolved': 'Not involved',
+  'expenseEffectSquare': 'Square',
+  'expenseHistoryDeleteAction': 'Delete expense',
+  'expensePaidByMeta': 'Paid by {names} · {category}',
+  'expenseRowAria': '{title}, {meta}, {amount}, {effect}',
+  'expensesInviteCopied': 'Link copied · valid 7 days',
+  'expensesNoMatches': 'No expenses match “{query}”',
+  'expensesSearchPlaceholder': 'Search in {group}',
+  'forgotPasswordTitle': 'Forgot password',
+  'forgotPasswordTopKicker': 'Sign in',
+  'friendDetailNote':
+      'One row per currency. Nothing is combined across'
+      ' currencies. To add an expense or settle up, open one'
+      ' of the shared groups.',
+  'friendsBalanceOwesYouAria': 'owes you {amount} in {currency}',
+  'friendsBalanceRowAria': '{code}, {name}, {status}, {amount}',
+  'friendsBalanceYouOweAria': 'you owe {amount} in {currency}',
+  'friendsNote':
+      'One chip per currency: positive means they owe you. Tap'
+      ' a person for their shared groups. To settle up, open'
+      ' the group the balance belongs to.',
+  'friendsRowAria': '{name}, {balances}',
+  'friendsRowAriaSettled': '{name}, settled',
+  'groupDeletedNotice': 'Deleted {group}.',
+  'groupHeroAria': '{label}, {amount} in {currency}',
+  'groupLeftNotice': 'You left {group}.',
+  'groupMemberJustYou': '1 member · just you',
+  'groupStatsCategoryRowAria': '{category}, {amount} in {currency}, {percent}',
+  'groupStatsCurrencyOnly': '{currency} only',
+  'groupStatsPaidRowAria': '{name}, paid {amount} in {currency}, {percent}',
+  'groupStatsPercent': '{value}%',
+  'groupStatsShareAria': '{percent} your share, {amount} in {currency}',
+  'groupStatsTotalAria': 'Total spent, {amount} in {currency}',
+  'groupsMonogramFallback': 'NG',
+  'groupsRowAriaOwe': '{name}, you owe {amount}',
+  'groupsRowAriaOwed': '{name}, you are owed {amount}',
+  'groupsRowAriaSquare': '{name}, all square',
+  'inviteCopyError': "Couldn't copy the link. Try again.",
+  'inviteCreateError':
+      "Couldn't create an invite link. Check your connection"
+      ' and try again.',
+  'inviteCreatedOnAnotherDevice': 'Created on another device',
+  'inviteCreating': 'Creating invite link…',
+  'inviteExpiredNote':
+      'Invite links expire after 7 days by default and can be'
+      ' revoked at any time by any member of the group.',
+  'inviteOtherDeviceNote':
+      'This link was created on another device, so its URL'
+      " isn't available here.",
+  'inviteRevokeError':
+      "Couldn't revoke the invite link. Check your connection"
+      ' and try again.',
+  'inviteShareError': "Couldn't open sharing. Try again.",
+  'inviteSheetNote':
+      'Anyone signed in who opens this link can join as a'
+      ' member. Links are multi-use (up to 10) and expire'
+      ' after 7 days by default; revoke any time from Members'
+      ' & invites.',
+  'keypadCentsHint': 'Typed in cents · always exact',
+  'keypadDelete': 'Delete',
+  'keypadWholeHint': 'Typed in yen · no decimals',
+  'leftGroupsLede':
+      'You left these groups. They no longer appear on Groups,'
+      ' Friends or Activity; the history already on this'
+      ' device stays readable.',
+  'leftGroupsNote':
+      'A left group is read-only: no new expenses, payments,'
+      ' comments or invites. The server sends no further'
+      ' changes for it.',
+  'leftGroupsRowAria': '{name}, {last}, {meta}, read-only',
+  'membersErrorBalanceNotZero': 'Settle this balance in this group first.',
+  'membersErrorMemberLimit': 'This group has reached its member limit.',
+  'membersInviteNote':
+      'Invite links are multi-use (up to 10) and expire after'
+      ' 7 days by default. Tokens are stored only as a hash on'
+      ' the server.',
+  'membersInviteRevokedNotice': 'Invite link revoked.',
+  'membersMemberAddedNotice': '{name} added to the group.',
+  'membersMemberRemovedNotice': '{name} removed from the group.',
+  'membersNote':
+      'Any active member can edit any expense. Only the owner'
+      ' can remove a zero-balance member; a member may leave'
+      ' only when their pairwise balance with everyone is'
+      ' zero.',
+  'membersPaidAria': '{name}, paid {amount} in {currency}',
+  'membersRemoveAria': 'Remove {name}',
+  'membersRevokeAria': 'Revoke invite link, {meta}',
+  'newGroupColourAcid': 'Acid',
+  'newGroupColourGraphite': 'Graphite',
+  'newGroupColourPaper': 'Paper',
+  'newGroupColourRose': 'Rose',
+  'newGroupColourSignal': 'Signal',
+  'newGroupCreating': 'Creating…',
+  'newGroupCurrencyHint':
+      'One currency per group. Every expense and payment in it'
+      ' uses this currency, and it locks once the first'
+      ' expense or payment is added.',
+  'newGroupIconAuto': 'Auto',
+  'newGroupIconBriefcase': 'Briefcase',
+  'newGroupIconColour': 'Icon & colour',
+  'newGroupIconFood': 'Food',
+  'newGroupIconGift': 'Gift',
+  'newGroupIconHeart': 'Heart',
+  'newGroupIconHome': 'Home',
+  'newGroupIconMountain': 'Mountain',
+  'newGroupIconPlane': 'Plane',
+  'newGroupIconSparkles': 'Sparkles',
+  'newGroupNamePlaceholder': 'Porto Spring, Flat 12B…',
+  'newGroupNoCurrencyMatches': 'No currency matches “{query}”',
+  'newGroupSaved': 'Saved',
+  'newGroupSearchCurrencies': 'Search ISO 4217 currencies',
+  'notificationsCommentAdded': 'Comments',
+  'notificationsCommentAddedSub': 'Someone comments on an expense',
+  'notificationsExpenseAdded': 'Expenses added',
+  'notificationsExpenseAddedSub': 'Someone adds an expense',
+  'notificationsExpenseDeleted': 'Expenses deleted',
+  'notificationsExpenseDeletedSub': 'Someone deletes an expense',
+  'notificationsExpenseUpdated': 'Expenses updated',
+  'notificationsExpenseUpdatedSub': 'Someone edits an expense',
+  'notificationsKicker': 'Push & alerts',
+  'notificationsMemberJoined': 'Members joining',
+  'notificationsMemberJoinedSub': 'Someone joins a group',
+  'notificationsMuteNote':
+      'Muting a group silences push for it without changing'
+      ' your per-type preferences. Activity is still recorded.',
+  'notificationsNoGroups': 'No groups to mute yet',
+  'notificationsSettlementRecorded': 'Payments recorded',
+  'notificationsSettlementRecordedSub': 'Someone records a settlement',
+  'passwordPlaceholder': '••••••••',
+  'paymentsEditLede':
+      'Edit or delete this payment for {group}. Tap either'
+      ' person to change who paid whom.',
+  'paymentsEditPending': 'Syncing · saved on this device',
+  'paymentsLabelPayment': 'Payment',
+  'paymentsRecordedMeta': '{date} · recorded',
+  'paymentsRowAria': '{title}, {meta}, {amount}',
+  'paymentsRowTitle': '{from} paid {to}',
+  'placeholderComingSoon': 'Coming soon',
+  'profileSavedNotice': 'Profile saved.',
+  'profileSaving': 'Saving…',
+  'recordPaymentAmountPlaceholder': '0.00',
+  'recordPaymentDateAria': '{label} {value}',
+  'resendFailedNotice':
+      "Couldn't resend the email. Check your connection and"
+      ' try again.',
+  'resetNote':
+      'This screen opens from the email deep link. If the link'
+      ' has expired, request a new one from Forgot password.',
+  'resetTopKicker': 'Reset link',
+  'serverUnreachable': "Can't reach the server",
+  'serverUnreachableBody':
+      'Check your connection or enter the server address'
+      ' again.',
+  'settingsCareful': 'Careful',
+  'settingsCurrencyLockedAria': 'Currency locked',
+  'settingsCurrencyNote':
+      'Currency can only change while the group has no'
+      ' expenses or payments at all, soft-deleted ones'
+      ' included.',
+  'settingsCurrencySheetTitle': 'Change currency',
+  'settingsDeleteEnabledHint': 'Permanently deletes the group.',
+  'settingsDeleteNotEmptyHint':
+      'Only available before the first expense or payment.',
+  'settingsDeleteOwnerHint': '{name} is the owner.',
+  'settingsErrorCurrencyLocked':
+      "Currency can't change because expenses or payments"
+      ' exist.',
+  'settingsErrorGroupNotEmpty':
+      "This group still has expenses or payments. It can't be"
+      ' deleted.',
+  'settingsIconMonogram': 'Monogram',
+  'settingsLeaveBalanceHint': 'Settle your balance in this group first.',
+  'settingsLeaveEnabledHint': 'History stays readable under Left groups.',
+  'settingsLeaveOnlyMemberHint':
+      'Delete the group instead — you are the only member.',
+  'settingsNamePlaceholder': 'Group name',
+  'settingsRowAria': '{title}, {subtitle}',
+  'settingsTopbarTitle': '{group} · {currency}',
+  'settleFromLine': 'from {name}',
+  'settleLaneAria': '{from} pays {to} {amount}',
+  'settleNameGetsBack': '{name} gets back',
+  'settleNamePays': '{name} pays',
+  'settleRecordOneCta': 'Record {amount}',
+  'settleRecordOneHintDirect': 'Clears this direct IOU',
+  'settleRecordOneHintSimplify': 'Suggested by Simplify debts',
+  'settleRecordOneNote': 'Records the payment · Teilo never moves money',
+  'settleRecordedOneLine': '{from} → {to} · {amount}',
+  'settleStandAria': '{head}, {amount}',
+  'settleToLine': 'to {name}',
+  'settleTopbarTitle': '{group} · {currency}',
+  'settleYouGetBack': 'You get back',
+  'settleYouPay': 'You pay',
+  'signInLegalNote':
+      'By continuing you agree to the MIT-licensed app’s'
+      ' terms. Teilo has no analytics or tracking.',
+  'signUpJoinKicker': 'Join Teilo',
+  'signUpKicker': 'Email + password',
+  'signoutCleanBody':
+      'Your changes are synced. Signing out clears this'
+      ' device’s local database.',
+  'signoutPendingBody':
+      'These changes have not reached the server yet. Sync'
+      ' now, or sign out and discard them from this device.',
+  'stepperDecrease': 'Decrease',
+  'stepperIncrease': 'Increase',
+  'syncSheetNote':
+      'Sync runs in the background when connected; with SSE'
+      ' connected no polling runs. Manual sync is always safe'
+      ' to retry — every mutation carries an idempotency key.',
+  'syncingPrefix': 'Syncing · ',
+  'tabGroups': 'Groups',
+  'welcomeBentoExactSymbol': '€',
+  'welcomeWordmarkDot': '.',
 };
 
 /// ICU plural keys from the §7 copy catalogue that must carry valid `plural`
@@ -662,6 +977,176 @@ const Set<String> pluralFixtureKeys = <String>{
 };
 
 /// Screen/context -> expected ARB keys (all must exist and match [copyFixture]).
+/// Files/directories that render each screen/context's ARB keys.
+///
+/// Used by the completeness test to prove fixture keys are wired to their
+/// screen's production source, not merely present in the ARB.
+const Map<String, List<String>> screenSourceScopes = <String, List<String>>{
+  'Sync pill and strips': <String>[
+    'lib/features/groups/presentation/groups_screen.dart',
+    'lib/features/account/presentation/account_screen.dart',
+    'lib/features/sync_status/presentation/sync_status_sheet.dart',
+  ],
+  'Conflict toast and notices': <String>[
+    'lib/features/common/presentation/notice_copy.dart',
+    'lib/features/common/presentation/notice_toast_overlay.dart',
+    'lib/features/common/presentation/inapp_banner.dart',
+  ],
+  'Boot': <String>['lib/features/auth/presentation/boot_screen.dart'],
+  'Welcome': <String>['lib/features/auth/presentation/welcome_screen.dart'],
+  'Sign in': <String>[
+    'lib/features/auth/presentation/sign_in_screen.dart',
+    'lib/features/auth/presentation/widgets/auth_scaffold.dart',
+  ],
+  'Sign up': <String>[
+    'lib/features/auth/presentation/sign_up_screen.dart',
+    'lib/features/auth/presentation/widgets/auth_scaffold.dart',
+  ],
+  'Check email': <String>[
+    'lib/features/auth/presentation/check_email_screen.dart',
+  ],
+  'Forgot password': <String>[
+    'lib/features/auth/presentation/forgot_password_screen.dart',
+    'lib/features/auth/presentation/widgets/auth_scaffold.dart',
+  ],
+  'Reset password': <String>[
+    'lib/features/auth/presentation/reset_password_screen.dart',
+    'lib/features/auth/presentation/widgets/auth_scaffold.dart',
+  ],
+  'Server address': <String>[
+    'lib/features/auth/presentation/server_address_screen.dart',
+    'lib/features/common/presentation/notice_copy.dart',
+  ],
+  'Groups': <String>[
+    'lib/features/groups/presentation/groups_screen.dart',
+    'lib/features/groups/presentation/widgets/group_row.dart',
+    'lib/features/groups/data/groups_repository.dart',
+  ],
+  'New group': <String>[
+    'lib/features/groups/presentation/new_group_sheet.dart',
+    'lib/features/groups/presentation/widgets/icon_colour_picker.dart',
+    'lib/features/groups/presentation/widgets/currency_picker.dart',
+  ],
+  'Group detail': <String>[
+    'lib/features/groups/presentation/group_detail_screen.dart',
+    'lib/features/groups/presentation/widgets/group_header.dart',
+    'lib/features/groups/presentation/widgets/balance_hero.dart',
+    'lib/features/groups/presentation/expenses_tab.dart',
+    'lib/features/groups/presentation/widgets/expense_row.dart',
+    'lib/features/groups/presentation/widgets/empty_group_state.dart',
+    'lib/features/groups/data/group_detail_repository.dart',
+    'lib/features/settle/presentation/balances_tab.dart',
+    'lib/features/settle/presentation/payments_tab.dart',
+    'lib/features/settle/presentation/widgets/settlement_row.dart',
+    'lib/features/common/presentation/activity_pager.dart',
+  ],
+  'Group stats': <String>[
+    'lib/features/groups/presentation/group_stats_screen.dart',
+    'lib/features/groups/presentation/widgets/stat_bars.dart',
+    'lib/features/groups/presentation/widgets/expense_row.dart',
+    'lib/features/groups/data/stats_provider.dart',
+  ],
+  'Add and edit expense': <String>[
+    'lib/features/expenses/presentation/add_expense_sheet.dart',
+    'lib/features/expenses/domain/expense_draft.dart',
+    'lib/features/expenses/presentation/widgets/meta_tiles.dart',
+    'lib/features/expenses/presentation/widgets/split_preview_bar.dart',
+    'lib/features/expenses/presentation/widgets/split_list.dart',
+    'lib/features/expenses/presentation/widgets/payer_list.dart',
+    'lib/features/expenses/presentation/widgets/expense_party.dart',
+    'lib/features/groups/presentation/widgets/expense_row.dart',
+  ],
+  'Expense detail': <String>[
+    'lib/features/expenses/presentation/expense_detail_screen.dart',
+    'lib/features/expenses/presentation/widgets/comments_section.dart',
+    'lib/features/expenses/presentation/widgets/history_section.dart',
+    'lib/features/expenses/presentation/widgets/split_breakdown.dart',
+    'lib/features/expenses/presentation/widgets/meta_tiles.dart',
+    'lib/features/expenses/presentation/widgets/expense_party.dart',
+    'lib/features/expenses/presentation/widgets/split_list.dart',
+    'lib/features/expenses/data/expenses_repository.dart',
+    'lib/features/common/presentation/activity_pager.dart',
+    'lib/features/groups/presentation/group_detail_screen.dart',
+  ],
+  'Settle up and payment sheets': <String>['lib/features/settle'],
+  'Friends and friend detail': <String>['lib/features/friends'],
+  'Activity': <String>['lib/features/activity'],
+  'Account and profile': <String>[
+    'lib/features/account/presentation/account_screen.dart',
+    'lib/features/account/presentation/profile_edit_screen.dart',
+    'lib/features/account/presentation/widgets/settings_row.dart',
+    'lib/features/account/data/account_repository.dart',
+  ],
+  'Notifications': <String>[
+    'lib/features/account/presentation/notification_settings_screen.dart',
+  ],
+  'Left groups': <String>[
+    'lib/features/account/presentation/left_groups_screen.dart',
+    'lib/features/account/data/account_repository.dart',
+  ],
+  'Group settings': <String>[
+    'lib/features/groups/presentation/group_settings_screen.dart',
+    'lib/features/groups/presentation/widgets/icon_colour_picker.dart',
+    'lib/features/groups/presentation/widgets/owner_rules.dart',
+    'lib/features/common/presentation/notice_copy.dart',
+  ],
+  'Members and invites': <String>[
+    'lib/features/groups/presentation/members_screen.dart',
+    'lib/features/groups/presentation/widgets/owner_rules.dart',
+    'lib/features/common/presentation/notice_copy.dart',
+  ],
+  'Share sheet': <String>[
+    'lib/features/groups/presentation/share_invite_sheet.dart',
+    'lib/features/groups/presentation/widgets/owner_rules.dart',
+  ],
+  'Add member': <String>[
+    'lib/features/groups/presentation/add_member_sheet.dart',
+    'lib/features/groups/presentation/widgets/owner_rules.dart',
+  ],
+  'Join preview': <String>[
+    'lib/features/invites/presentation/join_preview_screen.dart',
+  ],
+  'Invite expired': <String>[
+    'lib/features/invites/presentation/invite_expired_screen.dart',
+  ],
+  'About': <String>[
+    'lib/features/account/presentation/about_screen.dart',
+    'lib/features/account/presentation/account_screen.dart',
+  ],
+  'Sync status sheet': <String>['lib/features/sync_status'],
+  'Sign out sheet': <String>[
+    'lib/features/account/presentation/signout_sheet.dart',
+    'lib/features/account/presentation/account_screen.dart',
+  ],
+  'Confirm sheet': <String>[
+    'lib/features/common/presentation/confirm_sheet.dart',
+    'lib/design/components/teilo_notice.dart',
+  ],
+  'In-app banner': <String>[
+    'lib/features/common/presentation/inapp_banner.dart',
+    'lib/core/push/notification_router.dart',
+  ],
+  'Empty and error states': <String>[
+    'lib/features/common/presentation/not_found_placeholder.dart',
+    'lib/app/placeholder_scaffold.dart',
+    'lib/features/groups/presentation/groups_screen.dart',
+    'lib/features/groups/presentation/expenses_tab.dart',
+    'lib/features/settle/presentation/payments_tab.dart',
+    'lib/features/friends/presentation/friends_screen.dart',
+    'lib/features/activity/presentation/activity_screen.dart',
+    'lib/features/account/presentation/left_groups_screen.dart',
+    'lib/features/groups/presentation/members_screen.dart',
+    'lib/features/friends/presentation/friend_detail_screen.dart',
+    'lib/features/expenses/presentation/expense_detail_screen.dart',
+  ],
+  'Shared components': <String>['lib/design/components'],
+  'General shell and push': <String>[
+    'lib/app/shell.dart',
+    'lib/app/app.dart',
+    'lib/core/push/notification_router.dart',
+  ],
+};
+
 const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
   'Sync pill and strips': <String>[
     'syncSynced',
@@ -673,6 +1158,7 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'syncRetryStrip',
     'syncActionSemantic',
     'syncPillSemantic',
+    'syncSheetNote',
   ],
   'Conflict toast and notices': <String>[
     'noticeConflict',
@@ -684,6 +1170,13 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'signOutFailedNotice',
     'syncFailedNotice',
     'noticeNotificationTargetUnavailable',
+    'accountDeleteError',
+    'accountDeleteServerError',
+    'accountDeletedNotice',
+    'confirmationResentNotice',
+    'groupDeletedNotice',
+    'groupLeftNotice',
+    'profileSavedNotice',
   ],
   'Boot': <String>['appTitle', 'bootOpening', 'bootPercent'],
   'Welcome': <String>[
@@ -702,6 +1195,10 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'welcomeBentoKicker',
     'welcomeBentoOfflineCaption',
     'welcomeBentoExactCaption',
+    'serverUnreachable',
+    'serverUnreachableBody',
+    'welcomeBentoExactSymbol',
+    'welcomeWordmarkDot',
   ],
   'Sign in': <String>[
     'welcomeBack',
@@ -717,6 +1214,19 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'createAccount',
     'emailPlaceholder',
     'signingIn',
+    'back',
+    'errorEmailInUse',
+    'errorEmailNotConfirmed',
+    'errorEnterEmail',
+    'errorEnterPassword',
+    'errorInvalidCredentials',
+    'errorInvalidEmail',
+    'errorNetwork',
+    'errorRateLimited',
+    'errorUnknown',
+    'errorWeakPassword',
+    'passwordPlaceholder',
+    'signInLegalNote',
   ],
   'Sign up': <String>[
     'signUpTitle',
@@ -725,10 +1235,14 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'passwordLabel',
     'passwordHelper',
     'signUpVerificationHint',
-    'createAccount',
     'alreadyHaveAccount',
     'signIn',
     'creatingAccount',
+    'errorEnterName',
+    'errorNameTooLong',
+    'errorPasswordLength',
+    'signUpJoinKicker',
+    'signUpKicker',
   ],
   'Check email': <String>[
     'checkEmailTitle',
@@ -738,6 +1252,9 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'useDifferentEmail',
     'checkEmailLinkExpiredError',
     'resendingEmail',
+    'checkEmailGenericEmail',
+    'checkEmailNote',
+    'resendFailedNotice',
   ],
   'Forgot password': <String>[
     'forgotPasswordKicker',
@@ -748,6 +1265,8 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'checkInboxBody',
     'backToSignIn',
     'sendingResetLink',
+    'forgotPasswordTitle',
+    'forgotPasswordTopKicker',
   ],
   'Reset password': <String>[
     'resetKicker',
@@ -760,6 +1279,10 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'passwordUpdatedTitle',
     'passwordUpdatedBody',
     'updatingPassword',
+    'confirmPasswordPlaceholder',
+    'errorPasswordMismatch',
+    'resetNote',
+    'resetTopKicker',
   ],
   'Server address': <String>[
     'serverAddressTitle',
@@ -807,6 +1330,9 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'groupsUnknownMember',
     'groupsFooterLeft',
     'groupsFooterRight',
+    'groupsRowAriaOwe',
+    'groupsRowAriaOwed',
+    'groupsRowAriaSquare',
   ],
   'New group': <String>[
     'newGroupTitle',
@@ -816,6 +1342,30 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'newGroupSimplifySubtitle',
     'newGroupCreateCta',
     'cancel',
+    'dismiss',
+    'errorEnterGroupName',
+    'errorGroupNameTooLong',
+    'newGroupColourAcid',
+    'newGroupColourGraphite',
+    'newGroupColourPaper',
+    'newGroupColourRose',
+    'newGroupColourSignal',
+    'newGroupCreating',
+    'newGroupCurrencyHint',
+    'newGroupIconAuto',
+    'newGroupIconBriefcase',
+    'newGroupIconColour',
+    'newGroupIconFood',
+    'newGroupIconGift',
+    'newGroupIconHeart',
+    'newGroupIconHome',
+    'newGroupIconMountain',
+    'newGroupIconPlane',
+    'newGroupIconSparkles',
+    'newGroupNamePlaceholder',
+    'newGroupNoCurrencyMatches',
+    'newGroupSaved',
+    'newGroupSearchCurrencies',
   ],
   'Group detail': <String>[
     'groupTopbarTitle',
@@ -843,6 +1393,41 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'groupAddExpense',
     'groupBalanceEmpty',
     'groupBalanceLeft',
+    'balancesGetsBack',
+    'balancesNote',
+    'balancesPaidOutOfPocket',
+    'balancesPays',
+    'balancesRowAria',
+    'balancesSpentByYou',
+    'balancesSquare',
+    'balancesTotalSpent',
+    'balancesYouTag',
+    'categoryEntertainment',
+    'categoryFees',
+    'categoryFoodDrink',
+    'categoryGeneral',
+    'categoryGroceries',
+    'categoryHealth',
+    'categoryLodging',
+    'categoryOther',
+    'categoryShopping',
+    'categoryTransport',
+    'categoryTravel',
+    'categoryUtilities',
+    'clearSearch',
+    'expenseEffectJustYou',
+    'expenseEffectNotInvolved',
+    'expenseEffectSquare',
+    'expensePaidByMeta',
+    'expenseRowAria',
+    'expensesInviteCopied',
+    'expensesNoMatches',
+    'expensesSearchPlaceholder',
+    'groupHeroAria',
+    'groupMemberJustYou',
+    'paymentsRecordedMeta',
+    'paymentsRowAria',
+    'paymentsRowTitle',
   ],
   'Group stats': <String>[
     'groupStatsTitle',
@@ -856,6 +1441,12 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'groupStatsEmpty',
     'groupStatsCurrencyNote',
     'groupStatsCategoryCount',
+    'groupStatsCategoryRowAria',
+    'groupStatsCurrencyOnly',
+    'groupStatsPaidRowAria',
+    'groupStatsPercent',
+    'groupStatsShareAria',
+    'groupStatsTotalAria',
   ],
   'Add and edit expense': <String>[
     'expenseNewTitle',
@@ -900,6 +1491,7 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'expenseParticipantIncAria',
     'expenseSaving',
     'expenseSaved',
+    'expenseAmountAria',
   ],
   'Expense detail': <String>[
     'expenseDetailTitle',
@@ -934,6 +1526,11 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'expenseDeletedNotice',
     'activityLoadingOlder',
     'activityLoadOlderError',
+    'expenseCommentDelete',
+    'expenseCommentEdit',
+    'expenseCommentEditInputLabel',
+    'expenseCommentSave',
+    'expenseHistoryDeleteAction',
   ],
   'Settle up and payment sheets': <String>[
     'settleUpTitle',
@@ -971,6 +1568,26 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'recordPaymentErrorSamePerson',
     'balancesRecordPayment',
     'balancesPaidMeta',
+    'paymentsEditLede',
+    'paymentsEditPending',
+    'paymentsLabelPayment',
+    'recordPaymentAmountPlaceholder',
+    'recordPaymentDateAria',
+    'settleFromLine',
+    'settleLaneAria',
+    'settleNameGetsBack',
+    'settleNamePays',
+    'settleRecordOneCta',
+    'settleRecordOneHintDirect',
+    'settleRecordOneHintSimplify',
+    'settleRecordOneNote',
+    'settleRecordedOneLine',
+    'settleStandAria',
+    'settleToLine',
+    'settleTopbarTitle',
+    'settleYouGetBack',
+    'settleYouPay',
+    'syncingPrefix',
   ],
   'Friends and friend detail': <String>[
     'friendsKicker',
@@ -990,6 +1607,13 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'tabFriends',
     'friendDetailTitle',
     'friendDetailSharedGroupCount',
+    'friendDetailNote',
+    'friendsBalanceOwesYouAria',
+    'friendsBalanceRowAria',
+    'friendsBalanceYouOweAria',
+    'friendsNote',
+    'friendsRowAria',
+    'friendsRowAriaSettled',
   ],
   'Activity': <String>[
     'activityAllGroups',
@@ -1011,6 +1635,9 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'activityExpenseDeleted',
     'activityMemberLeft',
     'activitySettingsSimplifyOff',
+    'activityFilterLabel',
+    'dateToday',
+    'dateYesterday',
   ],
   'Account and profile': <String>[
     'accountKicker',
@@ -1041,6 +1668,10 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'profileSave',
     'tabAccount',
     'accountNotificationsSummary',
+    'accountFooterVersion',
+    'displayNamePlaceholder',
+    'profileSaving',
+    'settingsRowAria',
   ],
   'Notifications': <String>[
     'notificationsTitle',
@@ -1052,6 +1683,21 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'notificationsMuteGroupSub',
     'notificationsPermissionDenied',
     'notificationsOpenSettings',
+    'notificationsCommentAdded',
+    'notificationsCommentAddedSub',
+    'notificationsExpenseAdded',
+    'notificationsExpenseAddedSub',
+    'notificationsExpenseDeleted',
+    'notificationsExpenseDeletedSub',
+    'notificationsExpenseUpdated',
+    'notificationsExpenseUpdatedSub',
+    'notificationsKicker',
+    'notificationsMemberJoined',
+    'notificationsMemberJoinedSub',
+    'notificationsMuteNote',
+    'notificationsNoGroups',
+    'notificationsSettlementRecorded',
+    'notificationsSettlementRecordedSub',
   ],
   'Left groups': <String>[
     'leftGroupsTitle',
@@ -1060,6 +1706,10 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'leftGroupsLeft',
     'leftGroupsEmptyTitle',
     'leftGroupsEmptyBody',
+    'groupsMonogramFallback',
+    'leftGroupsLede',
+    'leftGroupsNote',
+    'leftGroupsRowAria',
   ],
   'Group settings': <String>[
     'groupSettingsTitle',
@@ -1079,6 +1729,21 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'settingsDeleteTitle',
     'settingsCurrencyChange',
     'settingsMembersMeta',
+    'settingsCareful',
+    'settingsCurrencyLockedAria',
+    'settingsCurrencyNote',
+    'settingsCurrencySheetTitle',
+    'settingsDeleteEnabledHint',
+    'settingsDeleteNotEmptyHint',
+    'settingsDeleteOwnerHint',
+    'settingsErrorCurrencyLocked',
+    'settingsErrorGroupNotEmpty',
+    'settingsIconMonogram',
+    'settingsLeaveBalanceHint',
+    'settingsLeaveEnabledHint',
+    'settingsLeaveOnlyMemberHint',
+    'settingsNamePlaceholder',
+    'settingsTopbarTitle',
   ],
   'Members and invites': <String>[
     'membersInvitesTitle',
@@ -1096,6 +1761,17 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'membersRevokeKey',
     'inviteExpiryMeta',
     'membersSectionMeta',
+    'inviteRevokeError',
+    'membersErrorBalanceNotZero',
+    'membersErrorMemberLimit',
+    'membersInviteNote',
+    'membersInviteRevokedNotice',
+    'membersMemberAddedNotice',
+    'membersMemberRemovedNotice',
+    'membersNote',
+    'membersPaidAria',
+    'membersRemoveAria',
+    'membersRevokeAria',
   ],
   'Share sheet': <String>[
     'inviteSheetTitle',
@@ -1104,6 +1780,13 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'inviteLinkCopied',
     'inviteShareLink',
     'inviteExpiryMeta',
+    'inviteCopyError',
+    'inviteCreateError',
+    'inviteCreatedOnAnotherDevice',
+    'inviteCreating',
+    'inviteOtherDeviceNote',
+    'inviteShareError',
+    'inviteSheetNote',
   ],
   'Add member': <String>[
     'addMemberTitle',
@@ -1112,6 +1795,8 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'addMemberSharesGroupWithYou',
     'membersAddKey',
     'addMemberLede',
+    'addMemberCandidateAria',
+    'addMemberNote',
   ],
   'Join preview': <String>[
     'joinInvitedTitle',
@@ -1137,6 +1822,7 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'inviteInvalidBody',
     'inviteBackToGroups',
     'retry',
+    'inviteExpiredNote',
   ],
   'About': <String>[
     'aboutTitle',
@@ -1151,6 +1837,8 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'aboutThirdPartySub',
     'aboutFontsSub',
     'aboutPrivacySub',
+    'aboutDevBuildHost',
+    'aboutHost',
   ],
   'Sync status sheet': <String>[
     'syncStatusTitle',
@@ -1180,6 +1868,8 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'cancel',
     'accountSigningOut',
     'signoutKickerClean',
+    'signoutCleanBody',
+    'signoutPendingBody',
   ],
   'Confirm sheet': <String>[
     'confirmKicker',
@@ -1197,6 +1887,15 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'confirmChangeServerCta',
     'cancel',
     'ok',
+    'confirmChangeServerBody',
+    'confirmDeleteAccountBody',
+    'confirmDeleteExpenseBody',
+    'confirmDeleteGroupBody',
+    'confirmDeleteGroupCta',
+    'confirmDeleteGroupTitle',
+    'confirmDeleteSettlementBody',
+    'confirmRemoveMemberBody',
+    'confirmRemoveMemberCta',
   ],
   'In-app banner': <String>[
     'bannerTimeNow',
@@ -1220,5 +1919,14 @@ const Map<String, List<String>> screenCopyFixture = <String, List<String>>{
     'expenseNotFound',
     'pageNotFoundTitle',
     'pageNotFoundBody',
+    'placeholderComingSoon',
   ],
+  'Shared components': <String>[
+    'keypadCentsHint',
+    'keypadDelete',
+    'keypadWholeHint',
+    'stepperDecrease',
+    'stepperIncrease',
+  ],
+  'General shell and push': <String>['tabGroups'],
 };

@@ -26,6 +26,11 @@ const Map<String, String> hardcodedLiteralAllowlist = <String, String>{
 const Set<String> _userFacingNamedParams = <String>{
   'label',
   'semanticLabel',
+  'semanticValue',
+  'increasedValue',
+  'decreasedValue',
+  'onTapHint',
+  'onLongPressHint',
   'tooltip',
   'tooltipMessage',
   'message',
@@ -104,15 +109,163 @@ class _HardcodedLiteral {
   }
 }
 
+/// Collects string-like initializers for simple variables and constants in a
+/// compilation unit so UI calls passing them can be checked.
+class _DeclaredStringCollector extends RecursiveAstVisitor<void> {
+  new(this.declared, this.nonLiteralNames);
+
+  final Map<String, Set<String>> declared;
+  final Set<String> nonLiteralNames;
+
+  @override
+  void visitVariableDeclaration(VariableDeclaration node) {
+    final initializer = node.initializer;
+    if (initializer != null) {
+      final name = node.name.lexeme;
+      final text = _singleLiteralText(initializer, declared, nonLiteralNames);
+      if (text == null) {
+        if (initializer is! SimpleIdentifier) {
+          nonLiteralNames.add(name);
+        }
+      } else {
+        declared.putIfAbsent(name, () => <String>{}).add(text);
+      }
+    }
+    super.visitVariableDeclaration(node);
+  }
+}
+
+/// Extracts literal text from a single expression, or `null` when the
+/// expression does not carry a statically known string fragment.
+String? _singleLiteralText(
+  Expression expression,
+  Map<String, Set<String>> declared,
+  Set<String> nonLiteralNames,
+) {
+  if (expression is SimpleStringLiteral) {
+    return expression.value;
+  }
+  if (expression is StringInterpolation) {
+    final buffer = StringBuffer();
+    for (final element in expression.elements) {
+      if (element is InterpolationString) {
+        buffer.write(element.value);
+      }
+    }
+    return buffer.toString();
+  }
+  if (expression is AdjacentStrings) {
+    final buffer = StringBuffer();
+    for (final string in expression.strings) {
+      final text = _singleLiteralText(string, declared, nonLiteralNames);
+      if (text != null) {
+        buffer.write(text);
+      }
+    }
+    return buffer.toString();
+  }
+  if (expression is ParenthesizedExpression) {
+    return _singleLiteralText(expression.expression, declared, nonLiteralNames);
+  }
+  if (expression is BinaryExpression && expression.operator.lexeme == '+') {
+    final left = _singleLiteralText(
+      expression.leftOperand,
+      declared,
+      nonLiteralNames,
+    );
+    final right = _singleLiteralText(
+      expression.rightOperand,
+      declared,
+      nonLiteralNames,
+    );
+    if (left == null && right == null) {
+      return null;
+    }
+    return '${left ?? ''}${right ?? ''}';
+  }
+  if (expression is SimpleIdentifier) {
+    final name = expression.name;
+    if (nonLiteralNames.contains(name)) {
+      return null;
+    }
+    final values = declared[name];
+    if (values != null && values.length == 1) {
+      return values.single;
+    }
+  }
+  return null;
+}
+
+/// Returns all static string fragments reachable from [expression], unwrapping
+/// ternaries, concatenation, parentheses, identifiers and collection literals.
+List<String> _literalTexts(
+  Expression expression,
+  Map<String, Set<String>> declared,
+  Set<String> nonLiteralNames,
+) {
+  if (expression is ParenthesizedExpression) {
+    return _literalTexts(expression.expression, declared, nonLiteralNames);
+  }
+  if (expression is ConditionalExpression) {
+    return <String>[
+      ..._literalTexts(expression.thenExpression, declared, nonLiteralNames),
+      ..._literalTexts(expression.elseExpression, declared, nonLiteralNames),
+    ];
+  }
+  if (expression is ListLiteral) {
+    return <String>[
+      for (final element in expression.elements)
+        if (element is Expression)
+          ..._literalTexts(element, declared, nonLiteralNames),
+    ];
+  }
+  if (expression is SetOrMapLiteral) {
+    return <String>[
+      for (final element in expression.elements)
+        ...switch (element) {
+          Expression() => _literalTexts(element, declared, nonLiteralNames),
+          MapLiteralEntry() => <String>[
+            ..._literalTexts(element.key, declared, nonLiteralNames),
+            ..._literalTexts(element.value, declared, nonLiteralNames),
+          ],
+          _ => const <String>[],
+        },
+    ];
+  }
+  if (expression is IndexExpression && expression.target != null) {
+    return _literalTexts(expression.target!, declared, nonLiteralNames);
+  }
+  if (expression is SimpleIdentifier) {
+    final name = expression.name;
+    if (!nonLiteralNames.contains(name)) {
+      final values = declared[name];
+      if (values != null && values.isNotEmpty) {
+        return values.toList(growable: false);
+      }
+    }
+  }
+  final single = _singleLiteralText(expression, declared, nonLiteralNames);
+  return single == null ? const <String>[] : <String>[single];
+}
+
 /// Collects user-facing calls and l10n key accesses from one compilation unit.
 class _SourceScanner extends RecursiveAstVisitor<void> {
-  new({required this.path, required this.lineInfo, required this.l10nNames});
+  new({
+    required this.path,
+    required this.lineInfo,
+    required this.l10nNames,
+    required this.declaredStrings,
+    required this.nonLiteralNames,
+  });
 
   final String path;
   final LineInfo lineInfo;
   final Set<String> l10nNames;
+  final Map<String, Set<String>> declaredStrings;
+  final Set<String> nonLiteralNames;
   final List<_HardcodedLiteral> violations = <_HardcodedLiteral>[];
   final Set<String> usedKeys = <String>{};
+  final Set<String> allowedKeysSeen = <String>{};
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
@@ -145,6 +298,13 @@ class _SourceScanner extends RecursiveAstVisitor<void> {
     super.visitMethodInvocation(node);
   }
 
+  bool _isUserFacingNamedParam(String callName, String name) {
+    if (_userFacingNamedParams.contains(name)) {
+      return true;
+    }
+    return callName == 'Semantics' && name == 'value';
+  }
+
   void _inspectArguments({
     required String callName,
     required String typeName,
@@ -155,7 +315,7 @@ class _SourceScanner extends RecursiveAstVisitor<void> {
     for (final argument in arguments) {
       if (argument is NamedArgument) {
         final name = argument.name.lexeme;
-        if (_userFacingNamedParams.contains(name)) {
+        if (_isUserFacingNamedParam(callName, name)) {
           _checkExpression(
             argument.argumentExpression,
             callName: callName,
@@ -185,52 +345,29 @@ class _SourceScanner extends RecursiveAstVisitor<void> {
     required String param,
     required int offset,
   }) {
-    final literal = _literalText(expression);
-    if (literal == null) {
-      return;
-    }
-    if (!_hasLetter.hasMatch(literal)) {
-      return;
-    }
-    final allowKey = '$path::$literal';
-    if (hardcodedLiteralAllowlist.containsKey(allowKey)) {
-      return;
-    }
-    violations.add(
-      _HardcodedLiteral(
-        path: path,
-        line: lineInfo.getLocation(offset).lineNumber,
-        literal: literal,
-        call: callName,
-        param: param,
-      ),
-    );
-  }
-
-  String? _literalText(Expression expression) {
-    if (expression is SimpleStringLiteral) {
-      return expression.value;
-    }
-    if (expression is StringInterpolation) {
-      final buffer = StringBuffer();
-      for (final element in expression.elements) {
-        if (element is InterpolationString) {
-          buffer.write(element.value);
-        }
+    for (final literal in _literalTexts(
+      expression,
+      declaredStrings,
+      nonLiteralNames,
+    )) {
+      if (!_hasLetter.hasMatch(literal)) {
+        continue;
       }
-      return buffer.toString();
-    }
-    if (expression is AdjacentStrings) {
-      final buffer = StringBuffer();
-      for (final string in expression.strings) {
-        final text = _literalText(string);
-        if (text != null) {
-          buffer.write(text);
-        }
+      final allowKey = '$path::$literal';
+      if (hardcodedLiteralAllowlist.containsKey(allowKey)) {
+        allowedKeysSeen.add(allowKey);
+        continue;
       }
-      return buffer.toString();
+      violations.add(
+        _HardcodedLiteral(
+          path: path,
+          line: lineInfo.getLocation(offset).lineNumber,
+          literal: literal,
+          call: callName,
+          param: param,
+        ),
+      );
     }
-    return null;
   }
 
   bool _isL10nTarget(String source) {
@@ -586,15 +723,25 @@ void main() {
       }
     });
 
-    test('copy-vs-spec fixture matches every expected ARB key and copy', () {
+    test('copy-vs-spec fixture matches every ARB key bidirectionally', () {
+      final diff = _copyFixtureDiff(arbKeys, copyFixture);
+      expect(
+        diff.missing,
+        isEmpty,
+        reason:
+            'Every ARB key must be covered by copyFixture (or added to the '
+            'reasoned allowlist): ${diff.missing}',
+      );
+      expect(
+        diff.extra,
+        isEmpty,
+        reason: 'copyFixture keys missing from app_en.arb: ${diff.extra}',
+      );
+
       final failures = <String>[];
       for (final entry in copyFixture.entries) {
         final key = entry.key;
         final expected = entry.value;
-        if (!arbKeys.contains(key)) {
-          failures.add('Missing ARB key "$key"');
-          continue;
-        }
         final actual = arb[key] as String;
         if (actual != expected) {
           failures.add(
@@ -628,12 +775,41 @@ void main() {
       final screenKeys = <String>{
         for (final keys in screenCopyFixture.values) ...keys,
       };
-      final unreferenced = copyFixture.keys.toSet().difference(screenKeys);
       expect(
-        unreferenced,
-        isEmpty,
-        reason: 'Fixture keys must belong to a screen/context: $unreferenced',
+        screenKeys,
+        copyFixture.keys.toSet(),
+        reason:
+            'Every fixture key must belong to a screen/context and vice '
+            'versa',
       );
+      expect(
+        screenSourceScopes.keys.toSet(),
+        screenCopyFixture.keys.toSet(),
+        reason: 'Every screen/context needs a production source scope',
+      );
+      for (final entry in screenSourceScopes.entries) {
+        for (final prefix in entry.value) {
+          expect(
+            FileSystemEntity.typeSync(prefix),
+            isNot(FileSystemEntityType.notFound),
+            reason: '${entry.key} scope path "$prefix" does not exist',
+          );
+        }
+      }
+    });
+
+    test('fixture diff detects new or removed ARB keys', () {
+      const fixture = <String, String>{'a': 'A'};
+      final added = _copyFixtureDiff(<String>{'a', 'newKey'}, fixture);
+      expect(added.missing, <String>{'newKey'});
+      expect(added.extra, isEmpty);
+
+      final removed = _copyFixtureDiff(
+        <String>{'a'},
+        <String, String>{'a': 'A', 'removed': 'X'},
+      );
+      expect(removed.missing, isEmpty);
+      expect(removed.extra, <String>{'removed'});
     });
 
     test('core typed notice events map through ARB with no raw copy', () {
@@ -749,30 +925,29 @@ void main() {
   });
 
   group('production source scan', () {
-    test('finds no hardcoded user-facing copy', () {
-      final violations = <_HardcodedLiteral>[];
-      for (final file in _productionFiles()) {
-        final source = file.readAsStringSync();
-        final parsed = parseString(
-          content: source,
-          path: file.path,
-          throwIfDiagnostics: false,
-        );
-        expect(parsed.errors, isEmpty, reason: 'Could not parse ${file.path}');
-        final scanner = _SourceScanner(
-          path: file.path,
-          lineInfo: parsed.lineInfo,
-          l10nNames: _l10nNamesFor(source),
-        );
-        parsed.unit.accept(scanner);
-        violations.addAll(scanner.violations);
-      }
+    test('finds no hardcoded user-facing copy and no stale allowlist', () {
+      final sources = _scanProductionSources();
+      final violations = <_HardcodedLiteral>[
+        for (final source in sources) ...source.violations,
+      ];
       expect(
         violations,
         isEmpty,
         reason:
             'Hardcoded user-facing copy found (move to app_en.arb or add a '
             'reasoned technical allowlist entry):\n${violations.join('\n')}',
+      );
+      final seenAllowlist = <String>{
+        for (final source in sources) ...source.allowedKeysSeen,
+      };
+      final stale = _staleAllowlistEntries(
+        hardcodedLiteralAllowlist,
+        seenAllowlist,
+      );
+      expect(
+        stale,
+        isEmpty,
+        reason: 'Stale hardcoded-literal allowlist entries: $stale',
       );
       for (final entry in hardcodedLiteralAllowlist.entries) {
         expect(
@@ -783,25 +958,95 @@ void main() {
       }
     });
 
-    test('every ARB key is used and every used key exists', () {
-      final used = <String>{};
-      final files = _productionFiles();
-      for (final file in files) {
-        final source = file.readAsStringSync();
-        final parsed = parseString(
-          content: source,
-          path: file.path,
-          throwIfDiagnostics: false,
-        );
-        final scanner = _SourceScanner(
-          path: file.path,
-          lineInfo: parsed.lineInfo,
-          l10nNames: _l10nNamesFor(source),
-        );
-        parsed.unit.accept(scanner);
-        used.addAll(scanner.usedKeys);
-      }
+    test('scanner self-test catches literals in ternaries, concatenation, '
+        'variables, collections and semantic values', () {
+      const source = r'''
+void demo(bool flag, String prefix) {
+  const declaredCopy = 'constant copy';
+  Text('hardcoded copy');
+  Text(flag ? 'yes copy' : 'no copy');
+  Text(('parenthesized copy'));
+  Text('concatenated ' + 'copy');
+  Text(prefix + ' suffix copy');
+  Text(declaredCopy);
+  Text(['first copy', 'second copy'][0]);
+  TextSpan(text: 'span copy');
+  Semantics(value: 'semantic value');
+  Semantics(semanticValue: 'semantic value two');
+  Semantics(label: ['collection copy', 'other copy']);
+  Text(l10n.dynamicCopy);
+  Text('${l10n.dynamicCopy} $prefix');
+  Text(''.toUpperCase());
+}
+''';
+      final parsed = parseString(
+        content: source,
+        path: 'synthetic/example.dart',
+        throwIfDiagnostics: false,
+      );
+      expect(parsed.errors, isEmpty);
+      final declared = <String, Set<String>>{};
+      final nonLiteral = <String>{};
+      parsed.unit.accept(_DeclaredStringCollector(declared, nonLiteral));
+      final scanner = _SourceScanner(
+        path: 'synthetic/example.dart',
+        lineInfo: parsed.lineInfo,
+        l10nNames: const <String>{'l10n'},
+        declaredStrings: declared,
+        nonLiteralNames: nonLiteral,
+      );
+      parsed.unit.accept(scanner);
+      final literals = scanner.violations.map((v) => v.literal).toSet();
+      expect(
+        literals,
+        containsAll(<String>{
+          'hardcoded copy',
+          'yes copy',
+          'no copy',
+          'parenthesized copy',
+          'concatenated copy',
+          ' suffix copy',
+          'constant copy',
+          'first copy',
+          'second copy',
+          'span copy',
+          'semantic value',
+          'semantic value two',
+          'collection copy',
+          'other copy',
+        }),
+      );
+      expect(scanner.violations, isNotEmpty);
+      expect(
+        literals,
+        isNot(contains('dynamicCopy')),
+        reason: 'l10n key getters are not hardcoded copy',
+      );
+      expect(
+        scanner.allowedKeysSeen,
+        isEmpty,
+        reason: 'synthetic source should not hit the production allowlist',
+      );
+    });
 
+    test('stale allowlist helper detects entries that matched no literal', () {
+      const allowlist = <String, String>{
+        'lib/example.dart::technical': 'Non-UI technical constant',
+      };
+      expect(_staleAllowlistEntries(allowlist, const <String>{}), <String>{
+        'lib/example.dart::technical',
+      });
+      expect(
+        _staleAllowlistEntries(allowlist, const <String>{
+          'lib/example.dart::technical',
+        }),
+        isEmpty,
+      );
+    });
+
+    test('every ARB key is used and every used key exists', () {
+      final sources = _scanProductionSources();
+      final used = <String>{for (final source in sources) ...source.usedKeys};
       final missing = used.difference(arbKeys);
       expect(
         missing,
@@ -816,10 +1061,106 @@ void main() {
         reason: 'Unused ARB keys (remove or use them): $unused',
       );
 
-      // Sanity check: the scan must have found the bulk of the catalogue.
+      // Sanity check: the scan must have found the whole catalogue.
       expect(used.length, greaterThan(600));
     });
+
+    test('every screen fixture key is rendered by its mapped source scope', () {
+      final sources = _scanProductionSources();
+      final failures = <String>[];
+      for (final entry in screenCopyFixture.entries) {
+        final screen = entry.key;
+        final scopes = screenSourceScopes[screen];
+        if (scopes == null || scopes.isEmpty) {
+          failures.add('$screen: missing source scope');
+          continue;
+        }
+        for (final key in entry.value) {
+          final used = sources.any(
+            (source) =>
+                source.usedKeys.contains(key) &&
+                scopes.any((scope) => _matchesScope(source.path, scope)),
+          );
+          if (!used) {
+            failures.add('$screen: "$key" is not used in $scopes');
+          }
+        }
+      }
+      expect(failures, isEmpty, reason: failures.join('\n'));
+    });
   });
+}
+
+/// Returns allowlist entries that did not match any scanned literal.
+Set<String> _staleAllowlistEntries(
+  Map<String, String> allowlist,
+  Set<String> seen,
+) {
+  return allowlist.keys.toSet().difference(seen);
+}
+
+/// Compares ARB keys and fixture entries in both directions.
+({Set<String> missing, Set<String> extra}) _copyFixtureDiff(
+  Set<String> arbKeys,
+  Map<String, String> fixture,
+) {
+  return (
+    missing: arbKeys.difference(fixture.keys.toSet()),
+    extra: fixture.keys.toSet().difference(arbKeys),
+  );
+}
+
+bool _matchesScope(String path, String prefix) {
+  return path == prefix || path.startsWith('$prefix/');
+}
+
+class _ScannedSource {
+  const new({
+    required this.path,
+    required this.usedKeys,
+    required this.violations,
+    required this.allowedKeysSeen,
+  });
+
+  final String path;
+  final Set<String> usedKeys;
+  final List<_HardcodedLiteral> violations;
+  final Set<String> allowedKeysSeen;
+}
+
+List<_ScannedSource> _scanProductionSources() {
+  final results = <_ScannedSource>[];
+  for (final file in _productionFiles()) {
+    final source = file.readAsStringSync();
+    final parsed = parseString(
+      content: source,
+      path: file.path,
+      throwIfDiagnostics: false,
+    );
+    if (parsed.errors.isNotEmpty) {
+      throw StateError('Could not parse ${file.path}: ${parsed.errors}');
+    }
+    final declared = <String, Set<String>>{};
+    final nonLiteral = <String>{};
+    parsed.unit.accept(_DeclaredStringCollector(declared, nonLiteral));
+    final scanner = _SourceScanner(
+      path: file.path,
+      lineInfo: parsed.lineInfo,
+      l10nNames: _l10nNamesFor(source),
+      declaredStrings: declared,
+      nonLiteralNames: nonLiteral,
+    );
+    parsed.unit.accept(scanner);
+    results.add(
+      _ScannedSource(
+        path: file.path,
+        usedKeys: scanner.usedKeys,
+        violations: scanner.violations,
+        allowedKeysSeen: scanner.allowedKeysSeen,
+      ),
+    );
+  }
+  return results;
 }
 
 class _LiteralCollector extends RecursiveAstVisitor<void> {
