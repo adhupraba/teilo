@@ -15,6 +15,7 @@ import 'package:teilo/core/api/models/models.dart'
         UpdateMeRequest,
         UpdateSettlementRequest;
 import 'package:teilo/core/database/app_database.dart';
+import 'package:teilo/core/sync/group_snapshot_refresher.dart';
 import 'package:teilo/core/sync/outbox.dart';
 import 'package:teilo/core/sync/sync_policy.dart';
 import 'package:teilo/core/time/clock.dart';
@@ -278,6 +279,7 @@ class MutationWriter {
         );
       }
       if (userId == _userId) {
+        await removeResyncGroupId(_db, groupId);
         await _db.localInvitesDao.deleteForGroup(groupId);
       }
       return true;

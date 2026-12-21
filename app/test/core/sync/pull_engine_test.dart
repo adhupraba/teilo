@@ -492,6 +492,7 @@ void main() {
           groupId: 'g1',
           baseVersion: 1,
         );
+        await addResyncGroupId(db, 'g1');
         fakeApi.enqueueResult(
           'pullSync',
           api.SyncPullResponse(
@@ -541,6 +542,11 @@ void main() {
         expect(await db.expensesDao.getExpense('e1'), isNotNull);
         expect(await db.expensesDao.getExpense('e3'), isNull);
         expect(await db.localMetaDao.get(LocalMetaKeys.cursor), '4');
+        expect(await readResyncGroupIds(db), isEmpty);
+        expect(
+          fakeApi.calls.where((call) => call.operation == 'groupSnapshot'),
+          isEmpty,
+        );
       },
     );
 
@@ -785,6 +791,32 @@ void main() {
         userId: 'u1',
       );
     }
+
+    test(
+      'skips locally left group without fetching or changing history',
+      () async {
+        await seedBase();
+        await db.groupMembersDao.markLeft(
+          'g1',
+          'u1',
+          leftAt: testNow,
+          updatedAt: testNow,
+        );
+        await addResyncGroupId(db, 'g1');
+
+        await makeRefresher().refresh('g1');
+
+        expect(
+          fakeApi.calls.where((call) => call.operation == 'groupSnapshot'),
+          isEmpty,
+        );
+        expect(await readResyncGroupIds(db), isEmpty);
+        final own = await db.groupMembersDao.getMember('g1', 'u1');
+        expect(own!.leftAt, isNotNull);
+        expect(await db.groupsDao.getGroup('g1'), isNotNull);
+        expect(await db.expensesDao.getExpense('e1'), isNotNull);
+      },
+    );
 
     test('snapshot apply is idempotent and never advances cursor', () async {
       await seedBase();

@@ -736,6 +736,27 @@ void main() {
       expect(await readResyncGroupIds(h.db), isEmpty);
       expect(h.pullCalls, 1);
     });
+
+    test('skips resync for locally left group and clears queue', () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      await h.build();
+      await seedGroup(h.db);
+      await seedMember(h.db, leftAt: testNow);
+      await seedExpense(h.db);
+      await addResyncGroupId(h.db, 'g1');
+      h.queuePull();
+
+      await h.controller.syncNow();
+
+      expect(h.refresher.calls, isEmpty);
+      expect(await readResyncGroupIds(h.db), isEmpty);
+      final own = await h.db.groupMembersDao.getMember('g1', 'u1');
+      expect(own!.leftAt, isNotNull);
+      expect(await h.db.groupsDao.getGroup('g1'), isNotNull);
+      expect(await h.db.expensesDao.getExpense('e1'), isNotNull);
+      expect(h.pullCalls, 1);
+    });
   });
 
   group('SyncController provider lifecycle and races', () {

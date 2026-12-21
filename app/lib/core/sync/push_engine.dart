@@ -221,6 +221,7 @@ class PushEngine {
         await _db.outboxDao.deleteByScopeKey(row.scopeKey);
       }
       if (rejection.restore == RestoreTarget.markGroupLeft && groupId != null) {
+        await removeResyncGroupId(_db, groupId);
         final existing = await _db.groupMembersDao.getMember(groupId, _userId);
         if (existing != null) {
           final now = _now();
@@ -234,14 +235,13 @@ class PushEngine {
       }
     });
     final notice = rejection.notice;
-    _onNotice?.call(notice);
     switch (rejection.restore) {
       case RestoreTarget.none:
       case RestoreTarget.markGroupLeft:
-        return;
+        break;
       case RestoreTarget.groupSnapshot:
         if (groupId == null) {
-          return;
+          break;
         }
         try {
           await _refresher.refresh(groupId);
@@ -270,9 +270,10 @@ class PushEngine {
           final profile = await _api.getMe();
           await _applyProfile(profile, replaceFields: true);
         } on Object {
-          return;
+          // Keep the rejected row dropped; the next sync can refresh again.
         }
     }
+    _onNotice?.call(notice);
   }
 
   String? _scopeGroupIdOrNull(OutboxEntry row) {

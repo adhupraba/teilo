@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:teilo/core/api/api.dart' as api;
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/sync/conflict.dart';
+import 'package:teilo/core/sync/group_snapshot_refresher.dart';
 import 'package:teilo/core/sync/mutation_writer.dart';
 import 'package:teilo/core/sync/push_engine.dart';
 import 'package:teilo/core/sync/snapshot_loader.dart';
@@ -1520,6 +1521,7 @@ void main() {
       () async {
         await seedGroup(db, id: 'g2', version: 2);
         await seedMember(db, groupId: 'g2', version: 2);
+        await addResyncGroupId(db, 'g1');
         await writer.updateGroup('g1', _updateGroupReq());
         await writer.setMuted('g1', true);
         await writer.updateGroup('g2', _updateGroupReq());
@@ -1531,7 +1533,7 @@ void main() {
         await makeEngine().drain();
 
         expect(await db.outboxDao.getAll(), isEmpty);
-        expect(refresher.calls, isEmpty);
+        expect(refresher.calls, ['g1']);
         final g1Own = await db.groupMembersDao.getMember('g1', 'u1');
         expect(g1Own!.leftAt!.toUtc(), testNow);
         final g1Other = await db.groupMembersDao.getMember('g1', 'u2');
@@ -1542,10 +1544,48 @@ void main() {
         expect(notice.groupId, 'g1');
         expect(notice.entityType, 'group');
         expect(notice.entityId, 'g1');
+        expect(await readResyncGroupIdsForTest(db), isEmpty);
         expect(fakeApi.calls.map((call) => call.operation), [
           'updateGroup',
           'updateGroup',
         ]);
+      },
+    );
+
+    test(
+      'local leaveGroup clears queued resync id and keeps history',
+      () async {
+        await addResyncGroupId(db, 'g1');
+
+        await writer.leaveGroup('g1');
+
+        expect(await readResyncGroupIdsForTest(db), isEmpty);
+        final own = await db.groupMembersDao.getMember('g1', 'u1');
+        expect(own!.leftAt, isNotNull);
+        expect(await db.groupsDao.getGroup('g1'), isNotNull);
+        expect(await db.expensesDao.getExpense('e1'), isNotNull);
+      },
+    );
+
+    test(
+      'drainResyncGroups skips locally left group and clears queue',
+      () async {
+        await db.groupMembersDao.markLeft(
+          'g1',
+          'u1',
+          leftAt: testNow,
+          updatedAt: testNow,
+        );
+        await addResyncGroupId(db, 'g1');
+
+        await makeEngine().drainResyncGroups();
+
+        expect(refresher.calls, isEmpty);
+        expect(await readResyncGroupIdsForTest(db), isEmpty);
+        final own = await db.groupMembersDao.getMember('g1', 'u1');
+        expect(own!.leftAt, isNotNull);
+        expect(await db.groupsDao.getGroup('g1'), isNotNull);
+        expect(await db.expensesDao.getExpense('e1'), isNotNull);
       },
     );
 

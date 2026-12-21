@@ -605,10 +605,15 @@ class SyncController extends Notifier<SyncState> {
     final db = ref.read(appDatabaseProvider);
     final refresher = ref.read(groupSnapshotRefresherProvider);
     final ids = await readResyncGroupIds(db);
+    final leftGroups = await readLocallyLeftGroupIds(db, _userId);
     final now = (_clock ?? const SystemClock()).now().toUtc();
     for (final groupId in ids) {
       if (!_isCurrent(generation)) {
         return;
+      }
+      if (leftGroups.contains(groupId)) {
+        await removeResyncGroupId(db, groupId);
+        continue;
       }
       try {
         await refresher.refresh(groupId);
