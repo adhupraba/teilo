@@ -1,10 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/router.dart';
+import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
+import 'package:teilo/core/push/notification_router.dart';
+import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/common/presentation/notice_toast_overlay.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
@@ -75,9 +79,12 @@ class TeiloApp extends ConsumerStatefulWidget {
 }
 
 class _TeiloAppState extends ConsumerState<TeiloApp> {
+  AppLifecycleListener? _lifecycleListener;
+
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(onStateChange: _onLifecycleState);
     if (widget.autoBoot && widget.home == null && widget.router == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) {
@@ -85,6 +92,26 @@ class _TeiloAppState extends ConsumerState<TeiloApp> {
         }
         unawaited(ref.read(bootControllerProvider.notifier).boot());
       });
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener?.dispose();
+    _lifecycleListener = null;
+    super.dispose();
+  }
+
+  void _onLifecycleState(AppLifecycleState state) {
+    if (ref.read(authControllerProvider) is! AuthSignedIn) {
+      return;
+    }
+    try {
+      ref.read(syncControllerProvider.notifier).handleAppLifecycleState(state);
+    } on Object catch (error) {
+      if (kDebugMode) {
+        debugPrint('app: lifecycle hook failed (${error.runtimeType})');
+      }
     }
   }
 
@@ -104,8 +131,9 @@ class _TeiloAppState extends ConsumerState<TeiloApp> {
         darkTheme: theme,
         localizationsDelegates: delegates,
         supportedLocales: widget.supportedLocales,
-        builder: (context, child) =>
-            NoticeToastOverlay(child: child ?? const SizedBox.shrink()),
+        builder: (context, child) => _PushLifecycleHost(
+          child: NoticeToastOverlay(child: child ?? const SizedBox.shrink()),
+        ),
         home: legacyHome,
       );
     }
@@ -145,9 +173,26 @@ class _TeiloAppState extends ConsumerState<TeiloApp> {
       darkTheme: theme,
       localizationsDelegates: delegates,
       supportedLocales: supportedLocales,
-      builder: (context, child) =>
-          NoticeToastOverlay(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => _PushLifecycleHost(
+        child: NoticeToastOverlay(child: child ?? const SizedBox.shrink()),
+      ),
       routerConfig: appRouter,
     );
+  }
+}
+
+/// Starts the notification router and device registration once signed in.
+class _PushLifecycleHost extends ConsumerWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authControllerProvider);
+    if (auth is AuthSignedIn) {
+      ref.watch(notificationRouterProvider);
+    }
+    return child;
   }
 }

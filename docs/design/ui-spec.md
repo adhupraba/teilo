@@ -218,10 +218,17 @@ membership no longer valid):
 ### 3.4 In-app banner (foreground push)
 
 - Foreground FCM messages show a glass banner at the top of the app (below the status bar; iOS
-  top 56, Android 42) with the actor avatar, bold title (actor · group), timestamp "now", body
+  top 56, Android 42) with the actor avatar, bold title (`actor · group`), timestamp "now", body
   ("Commented on Dinner at Time Out Market" etc.), and tap target to open the item after sync.
-  It slides in with spring 650 ms, stays ~4 s, slides out 360 ms. No system notification is shown
-  in the foreground.
+  Normal payloads carry `actor_id`; when it resolves to a cached profile the avatar uses the actor
+  and the title is `actor · group`. If `actor_id` is absent or unresolved (legacy/self-hosted
+  payloads), the avatar falls back to group initials and the title falls back to the server
+  notification title (group name) or app name. Body uses the visible server notification body
+  when present; when absent it builds localized ARB fallback copy from the notification type and
+  locally cached expense description (`an expense` when unknown; never raw ids). It slides in
+  with spring 650 ms, stays ~4 s, slides out 360 ms. No system notification is shown in the
+  foreground. Existing banner/notice mock-up surfaces cover these fallback copies (no new visual
+  state).
 - One banner at a time; a new message replaces the current one. Dismiss by tapping or after
   timeout; the swipe-up gesture dismisses too **[Call]**.
 - Deep links from notification/background taps open the group/expense after sync.
@@ -1002,9 +1009,10 @@ are from `theme-tokens.md`.
   (version-gated per design spec §6.3; a 409 refreshes the profile via `GET /v1/me` with a typed
   notice and restores server state), while group mute writes the non-version-gated group-member
   mute command; server applies preferences at push send time; account summary row reflects count.
-  Push permission is requested at a deliberate onboarding moment, never at cold start (design
-  source §5.1; mock-up assumes granted). If OS notifications are denied show an inline hint to
-  open system settings **[Call]**.
+  Push permission is requested at a deliberate onboarding moment after the user creates or joins
+  their first group, at most once per installation (persisted in `local_meta` even when denied),
+  never at cold start (design source §5.1; mock-up assumes granted). If OS notifications are
+  denied show an inline hint to open system settings **[Call]**.
 - **States:** toggles on/off, muted groups list vs no groups empty line "No groups to mute yet",
   offline local pending, left groups excluded.
 - **Motion:** switches spring 400 ms; tab/row press feedback; push/pop transitions.
@@ -1306,9 +1314,12 @@ dismiss.
 ### 5.35 Additional states & flows
 
 - **Notification deep links:** background/terminated FCM notification tap launches app,
-  restores session, syncs (pull → Drift), then routes to `/groups/{groupId}` or expense detail;
-  if target is a left group, show Left groups read-only detail or notice "You left this group"
-  **[Call]**.
+  restores session, syncs (pull → Drift), then routes to `/groups/{groupId}`, expense detail,
+  or `/groups/{groupId}/payments` for settlements. Left-group or removed-membership targets open
+  the read-only Left groups detail (`/account/left-groups/{groupId}`) and enqueue the notice
+  "You left this group.". Unknown, malformed, expired or missing targets fall back to Groups and
+  enqueue the notice "This item is no longer available." without leaking group data. Signed-out
+  taps never route before a session is active.
 - **Device notification permission:** requested at a deliberate onboarding moment after first
   group/expense context, never at cold start; denial leaves in-app banner/sync unaffected.
   System notification permission state shown in Notification settings if denied.
@@ -1409,12 +1420,13 @@ implementation):
 | Members | `Members & invites`, `Add`, `Members`, `{n} members · roles`, `Paid {amount}`, `Owner`, `Member`, `Remove`, `Invite links`, `Revocable`, `No active invite links` / `Create a link and share it. Anyone signed in who opens it can join this group until it expires or is revoked.`, `Create invite link`, `Create another invite link`, `Expires in 7 days · 0 of 10 uses`, `Revoke` |
 | Share sheet | `Invite to group`, `Invite link`, `Copy link`, `Link copied`, `Share link`, `Expires in 7 days · 0 of 10 uses` |
 | Join | `You're invited`, `Loading invite…`, `{name} invited you to join this group.`, `Members`, `{n} members after you join`, `Currency`, `{code} · one currency for this group`, `Signed in as`, `your account`, `Join {group}`, `Joining…`, `Not now`, `Joining makes you an active member. You’ll see expenses, balances and payments in {currency} only.`, `Couldn't load this invite. Check your connection and try again.`, `Couldn't join the group. Check your connection and try again.`, `This invite has expired` / `The link is expired, revoked or has reached its maximum number of uses. Ask a group member for a new link.`, `This invite link doesn't work` / `The link is invalid or no longer available. Ask a group member for a new link.`, `Back to Groups`, `Retry` |
-| Notifications | `Push types`, `All on by default`, 6 labels + descriptions, `Push is optional. If this server has no push configured, Teilo still syncs when you open it.`, `Muted groups`, `{n} muted`, `Mute this group’s notifications` |
+| Notifications | `Push types`, `All on by default`, 6 labels + descriptions, `Push is optional. If this server has no push configured, Teilo still syncs when you open it.`, `Muted groups`, `{n} muted`, `Mute this group’s notifications`, `Notifications are turned off in system settings. Open settings to allow push alerts.`, `Open settings` |
+| Banner (foreground push) | Server visible `notification.title`/`notification.body`; fallback title actor · group / group; ARB fallback bodies: `Added {description}`, `Updated {description}`, `Deleted {description}`, `Recorded a payment`, `Commented on {description}`, `Joined the group`, `an expense`; time `now` |
 | Profile | `How you appear to groups`, `Display name`, `Avatar colour`, `Deterministic if untouched`, `Email · read-only`, `Email is managed by your sign-in provider. Changing it happens in Supabase Auth, not in Teilo.`, `Save profile` |
 | Left groups | `Read-only history`, `Left groups`, lede, `No left groups` / `When you leave a group it appears here, read-only.`, `Read-only`, `Left`, read-only notes |
 | Auth | `Teilo · expense splitting`, `Split expenses with friends, offline-first, in each group’s own currency. Money that is always right.`, `Sign in`, `Create an account`, `Welcome back`, `Your groups are on this device`, `Email`, `Password`, `Forgot password?`, `or continue with`, `Continue with Google`, `Continue with Apple`, `New to Teilo?`, `Already have an account?`, `Check your email`, `Check your inbox`, `Send reset link`, `Reset password`, `Password updated`, `Server address`, `Before you change the server`, `Use this server`, `Change server`, `Open source · MIT`, `No telemetry` |
 | Confirm/sheets | `Please confirm`, `Please confirm` variants §5.33, `Sync status`, `Done`, `Status`, `Everything is up to date.`, `Pushing and draining the outbox, then pulling changes…`, `Could not reach the server. Retrying automatically.`, `Last synced`, `Not synced yet`, `just now`, `{n} min ago`, `{n} hours ago`, `Pending`, `{n} change(s) waiting`, `Waiting to sync`, `Outbox`, `{from} → {to}`, `Sync now`, `Couldn't sync. Your changes are safe on this device.`, `Signing out…`, `Sign out`, `Sign out?`, `Unsynced changes`, `Account`, `{n} unsynced change(s)`, `{n} change(s) · Sync now`, `Sign out and discard {n} changes`, `Cancel`, `Add to {group}`, `Nobody new to add`, `Shares a group with you`, `Add` |
-| Notices | `{item} was changed by {actor}; your edit was not applied.`, `This item`, `You left this group.`, `You left this group; your edit was not applied.`, `This device was refreshed from the server to stay in sync.`, `Signed out. Unsynced changes were discarded.`, `Couldn't sign out. Your session and data are still on this device.`, `now` |
+| Notices | `{item} was changed by {actor}; your edit was not applied.`, `This item`, `You left this group.`, `You left this group; your edit was not applied.`, `This device was refreshed from the server to stay in sync.`, `Signed out. Unsynced changes were discarded.`, `Couldn't sign out. Your session and data are still on this device.`, `This item is no longer available.`, `now` |
 | Empty/error | `No expenses yet`, `No payments yet`, `No friends yet`, `No groups yet`, `No activity yet`, `No left groups`, `No active invite links`, `No open balance`, `Nobody matches “…”`, `No currency matches “…”`, `Expense not found in this group`, `Can’t reach the server` |
 
 ---
@@ -1455,7 +1467,7 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
 | Sync status sheet | live | n/a | Offline sentence | Syncing/pending rows | Retrying sentence | status + pending |
 | Sign out sheet | live | clean state | remains pending, discard enabled | syncing state | sync failure returns pending | pending/clean |
 | Confirm / Add member | local | Nobody new to add | command error notice | pending via sync | error notice | form/list |
-| Banner/notice | n/a | n/a | n/a | pending/sync notice variants | retry/conflict notice | content |
+| Banner/notice | n/a | n/a | n/a | pending/sync notice variants | retry/conflict/unavailable-target notice | content + fallback copy |
 
 ---
 
@@ -1485,11 +1497,21 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
   presentation options set to none; Android FCM foreground callback suppresses system display).
 - Background/terminated: OS displays notification from FCM `notification {title, body}` payload
   (Android channel `teilo_default`, high priority; APNs default sound, `thread-id` = group id);
-  data payload `{type, group_id, expense_id?, settlement_id?, seq?}`. Tap launches app, restores
-  session, syncs, deep-links after sync.
+  data payload `{type, group_id, actor_id, expense_id?, settlement_id?, comment_id?, seq?}`
+  where `actor_id` is the acting user (for `member_joined`, the joined user from the payload).
+  Tap launches app, restores session, syncs, deep-links after sync; missing/deleted expense or
+  unknown/expired targets fall back to Groups with the unavailable notice.
 - Notification text is keyed by type and built per recipient locale from templates using actor
   display name, amount and group/expense title (no PII in payload beyond the visible text;
-  never log descriptions/tokens/amounts).
+  never log descriptions/tokens/amounts). Foreground fallback templates (type + local cached
+  names) live in ARB and are used only when the visible server notification text is absent.
+- Platform FCM configuration (Phase 5 build follow-up): release Android/iOS builds must supply
+  Firebase project config (`google-services.json` / `GoogleService-Info.plist` or Dart
+  `FirebaseOptions`) and the Google Services Gradle plugin when using config files, plus the iOS
+  Push Notifications capability/APNs key and `aps-environment` entitlement. Config files are
+  gitignored and never committed; builds without them initialize push disabled and continue
+  syncing through other triggers. The Android `teilo_default` channel label uses a string
+  resource (`notification_channel_default`).
 - Types: `expense_added`, `expense_updated`, `expense_deleted`, `settlement_recorded`,
   `comment_added`, `member_joined`; no push for settings changes. Recipients: active members
   except actor, respecting per-type pref + group mute. Push is optional on self-hosted servers
@@ -1497,9 +1519,10 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
 
 ### 9.3 Permissions
 
-- Push permission requested at a deliberate onboarding moment after context (not cold start).
-  If denied, in-app banner and sync still work; Notification settings offers a hint/link to OS
-  settings. Camera/contacts/location are never requested (no features use them).
+- Push permission requested at a deliberate onboarding moment after first-group create or join
+  context, once per installation (not cold start). If denied, in-app banner and sync still work;
+  Notification settings offers a hint/link to OS settings. Camera/contacts/location are never
+  requested (no features use them).
 
 ---
 

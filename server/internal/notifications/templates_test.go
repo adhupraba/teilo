@@ -59,6 +59,7 @@ func TestBuildMessageAllTypes(t *testing.T) {
 			wantData: map[string]string{
 				"type": "expense_added", "group_id": groupID.String(),
 				"expense_id": expenseID.String(), "seq": "17",
+				"actor_id": userID.String(),
 			},
 		},
 		{
@@ -75,6 +76,7 @@ func TestBuildMessageAllTypes(t *testing.T) {
 			wantData: map[string]string{
 				"type": "expense_updated", "group_id": groupID.String(),
 				"expense_id": expenseID.String(), "seq": "18",
+				"actor_id": userID.String(),
 			},
 		},
 		{
@@ -91,6 +93,7 @@ func TestBuildMessageAllTypes(t *testing.T) {
 			wantData: map[string]string{
 				"type": "expense_deleted", "group_id": groupID.String(),
 				"expense_id": expenseID.String(), "seq": "19",
+				"actor_id": userID.String(),
 			},
 		},
 		{
@@ -107,6 +110,7 @@ func TestBuildMessageAllTypes(t *testing.T) {
 			wantData: map[string]string{
 				"type": "settlement_recorded", "group_id": groupID.String(),
 				"settlement_id": settlementID.String(), "seq": "20",
+				"actor_id": userID.String(),
 			},
 		},
 		{
@@ -122,6 +126,7 @@ func TestBuildMessageAllTypes(t *testing.T) {
 			wantData: map[string]string{
 				"type": "comment_added", "group_id": groupID.String(),
 				"comment_id": commentID.String(), "expense_id": expenseID.String(), "seq": "21",
+				"actor_id": userID.String(),
 			},
 		},
 		{
@@ -135,13 +140,14 @@ func TestBuildMessageAllTypes(t *testing.T) {
 			wantBody:  "Bob joined the group",
 			wantData: map[string]string{
 				"type": "member_joined", "group_id": groupID.String(), "seq": "22",
+				"actor_id": userID.String(),
 			},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			msg, err := BuildMessage(tc.typ, mustJSON(t, tc.payload), tc.actor, tc.group, tc.locale)
+			msg, err := BuildMessage(tc.typ, mustJSON(t, tc.payload), userID, tc.actor, tc.group, tc.locale)
 			if err != nil {
 				t.Fatalf("BuildMessage(%s): %v", tc.typ, err)
 			}
@@ -159,6 +165,7 @@ func TestBuildMessageAllTypes(t *testing.T) {
 func TestBuildMessageMoneyFormats(t *testing.T) {
 	groupID := uuid.New()
 	expenseID := uuid.New()
+	actorID := uuid.New()
 	cases := []struct {
 		name     string
 		amount   int64
@@ -176,7 +183,7 @@ func TestBuildMessageMoneyFormats(t *testing.T) {
 				"description": "Ramen", "amount_minor": tc.amount, "currency": tc.currency,
 				"split_mode": "equal", "seq": 3,
 			}
-			msg, err := BuildMessage("expense_added", mustJSON(t, payload), "Alice", "Trip", "en")
+			msg, err := BuildMessage("expense_added", mustJSON(t, payload), actorID, "Alice", "Trip", "en")
 			if err != nil {
 				t.Fatalf("BuildMessage: %v", err)
 			}
@@ -190,6 +197,7 @@ func TestBuildMessageMoneyFormats(t *testing.T) {
 func TestBuildMessageActorFallbackAndLocale(t *testing.T) {
 	groupID := uuid.New()
 	expenseID := uuid.New()
+	actorID := uuid.New()
 	payload := mustJSON(t, map[string]any{
 		"expense_id": expenseID.String(), "group_id": groupID.String(),
 		"description": "Dinner", "amount_minor": 4500, "currency": "EUR",
@@ -211,7 +219,7 @@ func TestBuildMessageActorFallbackAndLocale(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			msg, err := BuildMessage("expense_added", payload, tc.actor, tc.group, tc.locale)
+			msg, err := BuildMessage("expense_added", payload, actorID, tc.actor, tc.group, tc.locale)
 			if err != nil {
 				t.Fatalf("BuildMessage: %v", err)
 			}
@@ -227,6 +235,7 @@ func TestBuildMessageValidationErrorsAreSafe(t *testing.T) {
 	expenseID := uuid.New()
 	commentID := uuid.New()
 	userID := uuid.New()
+	actorID := uuid.New()
 	secretDescription := "TopSecretDinnerDescription"
 	secretAmount := 987654
 
@@ -300,7 +309,7 @@ func TestBuildMessageValidationErrorsAreSafe(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := BuildMessage(tc.typ, tc.payload, "Alice", "Trip", "en")
+			_, err := BuildMessage(tc.typ, tc.payload, actorID, "Alice", "Trip", "en")
 			if err == nil {
 				t.Fatal("BuildMessage error = nil, want error")
 			}
@@ -344,7 +353,7 @@ func TestTemplateEdgeCases(t *testing.T) {
 	}
 	for _, tc := range cases {
 		raw, _ := jsonMarshal(tc.payload)
-		if _, err := BuildMessage(tc.typ, raw, "Alice", "Trip", "en"); !errors.Is(err, errInvalidPayload) {
+		if _, err := BuildMessage(tc.typ, raw, userID, "Alice", "Trip", "en"); !errors.Is(err, errInvalidPayload) {
 			t.Errorf("BuildMessage(%s missing refs) error = %v, want errInvalidPayload", tc.typ, err)
 		}
 	}
@@ -355,11 +364,28 @@ func TestTemplateEdgeCases(t *testing.T) {
 		"expense_description": "Dinner", "amount_minor": 100, "currency": "EUR", "seq": 2,
 	}
 	raw, _ := jsonMarshal(valid)
-	if msg, err := BuildMessage("member_joined", raw, "Deleted user", "Trip", "en"); err != nil || msg.Body != "Someone joined the group" {
+	if msg, err := BuildMessage("member_joined", raw, userID, "Deleted user", "Trip", "en"); err != nil || msg.Body != "Someone joined the group" {
 		t.Fatalf("BuildMessage(member_joined deleted actor) = %+v, %v", msg, err)
 	}
 }
 
 func jsonMarshal(v any) ([]byte, error) {
 	return json.Marshal(v)
+}
+
+func TestBuildMessageOmitsNilActorID(t *testing.T) {
+	groupID := uuid.New()
+	expenseID := uuid.New()
+	payload := mustJSON(t, map[string]any{
+		"expense_id": expenseID.String(), "group_id": groupID.String(),
+		"description": "Dinner", "amount_minor": 4500, "currency": "EUR",
+		"split_mode": "equal", "seq": 5,
+	})
+	msg, err := BuildMessage("expense_added", payload, uuid.Nil, "Alice", "Trip", "en")
+	if err != nil {
+		t.Fatalf("BuildMessage: %v", err)
+	}
+	if _, ok := msg.Data["actor_id"]; ok {
+		t.Fatalf("actor_id present for nil actor: %#v", msg.Data)
+	}
 }

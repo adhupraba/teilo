@@ -16,6 +16,7 @@ import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/money/currency.dart';
+import 'package:teilo/core/push/push_service.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/core/sync/triggers.dart';
@@ -23,6 +24,7 @@ import 'package:teilo/features/groups/data/groups_repository.dart';
 
 import '../core/database/database_test_utils.dart';
 import '../support/fake_clock.dart';
+import '../support/fake_push_service.dart';
 
 /// Mutable auth controller used by router and shell widget tests.
 class TestAuthController extends AuthController {
@@ -195,6 +197,7 @@ Future<RouterHarness> pumpTeiloRouter(
   AppDatabase? database,
   SyncState syncState = const SyncState(),
   SyncController? syncController,
+  PushService? pushService,
   bool reducedMotion = false,
   double textScale = 1,
 }) async {
@@ -227,6 +230,11 @@ Future<RouterHarness> pumpTeiloRouter(
   final catalog = _routerTestCatalog;
   final auth = TestAuthController(authState);
   final boot = TestBootController(bootState);
+  final activePush =
+      pushService ?? FakePushService(initializeResult: false, enabled: false);
+  if (pushService == null) {
+    addTearDown(() => (activePush as FakePushService).dispose());
+  }
   final container = ProviderContainer(
     overrides: [
       authControllerProvider.overrideWith(() => auth),
@@ -238,6 +246,7 @@ Future<RouterHarness> pumpTeiloRouter(
         () => syncController ?? RouterTestSyncController(syncState),
       ),
       currencyCatalogProvider.overrideWith((ref) => catalog),
+      pushServiceProvider.overrideWithValue(activePush),
       appLinksServiceProvider.overrideWith(
         (ref) => AppLinksService(platform: const _NoopAppLinksPlatform()),
       ),

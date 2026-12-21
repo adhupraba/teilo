@@ -504,6 +504,7 @@ func TestWorkerDeliversOutboxToRecipientDevices(t *testing.T) {
 	wantData := map[string]string{
 		"type": "expense_added", "group_id": groupID.String(),
 		"expense_id": expenseID.String(), "seq": "42",
+		"actor_id": alice.String(),
 	}
 	for _, call := range calls {
 		tokens[call.Token] = true
@@ -607,6 +608,7 @@ func TestWorkerMemberJoinedUsesJoinedUserFromPayload(t *testing.T) {
 		}
 		assertMessageData(t, call.Msg.Data, map[string]string{
 			"type": "member_joined", "group_id": groupID.String(), "seq": "31",
+			"actor_id": bob.String(),
 		})
 	}
 	if tokens["bob-token"] {
@@ -1427,6 +1429,7 @@ func TestActivityToOutboxToFCMDataEndToEnd(t *testing.T) {
 	wantData := map[string]string{
 		"type": "expense_added", "group_id": groupID.String(),
 		"expense_id": expenseID.String(), "seq": strconv.FormatInt(seq, 10),
+		"actor_id": alice.String(),
 	}
 	assertMessageData(t, msg.Data, wantData)
 
@@ -1494,6 +1497,7 @@ func TestActivityMemberJoinedExcludesJoinedUserEndToEnd(t *testing.T) {
 	}
 	assertMessageData(t, calls[0].Msg.Data, map[string]string{
 		"type": "member_joined", "group_id": groupID.String(), "seq": strconv.FormatInt(seq, 10),
+		"actor_id": bob.String(),
 	})
 }
 

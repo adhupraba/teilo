@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:teilo/core/push/notification_router.dart';
 
 /// One foreground push message surfaced as the in-app banner.
 @immutable
@@ -43,8 +44,9 @@ class ForegroundPushEvent {
 
 /// Stream of foreground push events consumed by the in-app banner.
 ///
-/// Task 14 provides the production push implementation and overrides this
-/// provider in the app container.
-final foregroundPushStreamProvider = Provider<Stream<ForegroundPushEvent>>(
-  (ref) => const Stream<ForegroundPushEvent>.empty(),
-);
+/// Auto-disposes with the signed-in shell so the notification router and its
+/// push listeners are released on sign-out. Tests override this provider.
+final Provider<Stream<ForegroundPushEvent>> foregroundPushStreamProvider =
+    Provider.autoDispose<Stream<ForegroundPushEvent>>(
+      (ref) => ref.watch(notificationRouterProvider).foregroundEvents,
+    );

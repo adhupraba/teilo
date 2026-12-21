@@ -925,11 +925,6 @@ int get hashCode {
   return Object.hash(runtimeType,_this.id,_this.userId,_this.platform,_this.pushToken,_this.createdAt,_this.updatedAt);
 }
 
-@override
-String toString() {
-  final _this = this as Device;
-  return 'Device(id: ${_this.id}, userId: ${_this.userId}, platform: ${_this.platform}, pushToken: ${_this.pushToken}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt})';
-}
 
 
 }
@@ -1137,10 +1132,6 @@ int get hashCode {
     return Object.hash(runtimeType,id,userId,platform,pushToken,createdAt,updatedAt);
 }
 
-@override
-String toString() {
-    return 'Device(id: $id, userId: $userId, platform: $platform, pushToken: $pushToken, createdAt: $createdAt, updatedAt: $updatedAt)';
-}
 
 
 }
@@ -1210,11 +1201,6 @@ int get hashCode {
   return Object.hash(runtimeType,_this.platform,_this.pushToken);
 }
 
-@override
-String toString() {
-  final _this = this as RegisterDeviceRequest;
-  return 'RegisterDeviceRequest(platform: ${_this.platform}, pushToken: ${_this.pushToken})';
-}
 
 
 }
@@ -1414,10 +1400,6 @@ int get hashCode {
     return Object.hash(runtimeType,platform,pushToken);
 }
 
-@override
-String toString() {
-    return 'RegisterDeviceRequest(platform: $platform, pushToken: $pushToken)';
-}
 
 
 }

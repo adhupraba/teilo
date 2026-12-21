@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:teilo/core/api/api.dart' as api;
@@ -63,6 +64,21 @@ final Provider<api.SseConnection> syncSseConnectionProvider =
         unawaited(connection.dispose());
       });
       return connection;
+    });
+
+/// Creates a fresh SSE connection when returning from background.
+///
+/// The background lifecycle disposes the live SSE stream; foreground resume
+/// asks this factory for a new connection over the current authenticated API
+/// client. Tests override it with a fake connection factory.
+typedef SyncSseConnectionFactory = api.SseConnection Function(
+  api.ApiClient client,
+);
+
+/// Provides the factory used to create a new SSE connection on resume.
+final Provider<SyncSseConnectionFactory> syncSseConnectionFactoryProvider =
+    Provider<SyncSseConnectionFactory>((ref) {
+      return (client) => client.watchSync();
     });
 
 /// Provides the group snapshot loader.
@@ -206,14 +222,7 @@ class SyncController extends Notifier<SyncState> {
     );
 
     if (_signedIn) {
-      final sse = ref.watch(syncSseConnectionProvider);
-      _sseConnection = sse;
-      _cursorSubscription = sse.cursorEvents.listen((_) {
-        unawaited(kick());
-      });
-      _sseConnectedSubscription = sse.connected.listen(
-        handleSseConnectionChanged,
-      );
+      _attachSseConnection(ref.watch(syncSseConnectionProvider));
     }
 
     ref.listen<AuthState>(syncAuthStateProvider, (previous, next) {
@@ -312,16 +321,72 @@ class SyncController extends Notifier<SyncState> {
     _updateFallbackTimer();
   }
 
+  void _attachSseConnection(api.SseConnection sse) {
+    _sseConnection = sse;
+    _sseStarted = false;
+    _sseConnected = false;
+    _cursorSubscription = sse.cursorEvents.listen(
+      (_) {
+        unawaited(kick());
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        _debugLog('sse cursor stream error (${error.runtimeType})');
+      },
+    );
+    _sseConnectedSubscription = sse.connected.listen(
+      handleSseConnectionChanged,
+      onError: (Object error, StackTrace stackTrace) {
+        _debugLog('sse connection stream error (${error.runtimeType})');
+      },
+    );
+  }
+
+  void _stopSse() {
+    final cursor = _cursorSubscription;
+    _cursorSubscription = null;
+    if (cursor != null) {
+      unawaited(cursor.cancel());
+    }
+    final connected = _sseConnectedSubscription;
+    _sseConnectedSubscription = null;
+    if (connected != null) {
+      unawaited(connected.cancel());
+    }
+    final connection = _sseConnection;
+    _sseConnection = null;
+    _sseStarted = false;
+    _sseConnected = false;
+    if (connection != null) {
+      unawaited(connection.dispose());
+    }
+  }
+
   void _startSseIfReady() {
     if (_disposed ||
         !_signedIn ||
         !_bootstrapped ||
+        !_appResumed ||
         _sseStarted ||
         _sseConnection == null) {
       return;
     }
     _sseStarted = true;
     unawaited(_sseConnection!.start().catchError((Object _) {}));
+  }
+
+  void _ensureSseConnectionForResume() {
+    if (_disposed || !_signedIn || _sseConnection != null) {
+      return;
+    }
+    try {
+      final client = ref.read(syncApiClientProvider);
+      final factory = ref.read(syncSseConnectionFactoryProvider);
+      _attachSseConnection(factory(client));
+    } on Object catch (error) {
+      _debugLog('sse reconnect unavailable (${error.runtimeType})');
+      return;
+    }
+    _startSseIfReady();
   }
 
   void _onPendingCount(int count) {
@@ -369,6 +434,7 @@ class SyncController extends Notifier<SyncState> {
     switch (lifecycleState) {
       case AppLifecycleState.resumed:
         _appResumed = true;
+        _ensureSseConnectionForResume();
         _updateFallbackTimer();
         if (_signedIn) {
           unawaited(kick());
@@ -378,6 +444,7 @@ class SyncController extends Notifier<SyncState> {
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
         _appResumed = false;
+        _stopSse();
         _updateFallbackTimer();
     }
   }
@@ -629,28 +696,20 @@ class SyncController extends Notifier<SyncState> {
     if (connectivity != null) {
       unawaited(connectivity.cancel());
     }
-    final cursor = _cursorSubscription;
-    _cursorSubscription = null;
-    if (cursor != null) {
-      unawaited(cursor.cancel());
-    }
-    final sse = _sseConnectedSubscription;
-    _sseConnectedSubscription = null;
-    if (sse != null) {
-      unawaited(sse.cancel());
-    }
     final pending = _pendingSubscription;
     _pendingSubscription = null;
     if (pending != null) {
       unawaited(pending.cancel());
     }
-    final sseConnection = _sseConnection;
-    _sseConnection = null;
-    if (sseConnection != null) {
-      unawaited(sseConnection.dispose());
-    }
+    _stopSse();
     _fallbackTimer?.cancel();
     _fallbackTimer = null;
+  }
+
+  void _debugLog(String message) {
+    if (kDebugMode) {
+      debugPrint('sync: $message');
+    }
   }
 }
 

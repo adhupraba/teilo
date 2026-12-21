@@ -75,6 +75,12 @@ abstract class Device with _$Device {
 
   /// Parses a device from JSON.
   factory fromJson(Map<String, dynamic> json) => _$DeviceFromJson(json);
+
+  @override
+  String toString() {
+    return 'Device(id: $id, userId: $userId, platform: $platform, '
+        'pushToken: <redacted>, createdAt: $createdAt, updatedAt: $updatedAt)';
+  }
 }
 
 /// Request body for registering or reassigning a device installation.
@@ -89,6 +95,11 @@ abstract class RegisterDeviceRequest with _$RegisterDeviceRequest {
   /// Parses a device registration request from JSON.
   factory fromJson(Map<String, dynamic> json) =>
       _$RegisterDeviceRequestFromJson(json);
+
+  @override
+  String toString() {
+    return 'RegisterDeviceRequest(platform: $platform, pushToken: <redacted>)';
+  }
 }
 
 /// Request body for replacing the caller's editable profile fields.

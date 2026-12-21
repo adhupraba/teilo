@@ -2649,4 +2649,37 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get signedOutDiscardedNotice =>
       'Signed out. Unsynced changes were discarded.';
+
+  @override
+  String get noticeNotificationTargetUnavailable =>
+      'This item is no longer available.';
+
+  @override
+  String get pushBannerFallbackExpense => 'an expense';
+
+  @override
+  String pushBannerExpenseAdded(String description) {
+    return 'Added $description';
+  }
+
+  @override
+  String pushBannerExpenseUpdated(String description) {
+    return 'Updated $description';
+  }
+
+  @override
+  String pushBannerExpenseDeleted(String description) {
+    return 'Deleted $description';
+  }
+
+  @override
+  String get pushBannerSettlementRecorded => 'Recorded a payment';
+
+  @override
+  String pushBannerCommentAdded(String description) {
+    return 'Commented on $description';
+  }
+
+  @override
+  String get pushBannerMemberJoined => 'Joined the group';
 }

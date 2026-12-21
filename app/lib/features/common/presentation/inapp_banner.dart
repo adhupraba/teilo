@@ -70,6 +70,7 @@ class _InAppBannerState extends ConsumerState<InAppBanner>
   // Cancelled in dispose() before the widget is unmounted.
   // ignore: cancel_subscriptions
   StreamSubscription<ForegroundPushEvent>? _subscription;
+  Stream<ForegroundPushEvent>? _sourceStream;
   late final AnimationController _exitController;
   Timer? _holdTimer;
   ForegroundPushEvent? _event;
@@ -84,15 +85,26 @@ class _InAppBannerState extends ConsumerState<InAppBanner>
   void initState() {
     super.initState();
     _exitController = AnimationController(vsync: this, value: 0);
-    _subscription = ref
-        .read(foregroundPushStreamProvider)
-        .listen(_onEvent, onError: (Object _) {});
+    _subscribeTo(ref.read(foregroundPushStreamProvider));
+  }
+
+  void _subscribeTo(Stream<ForegroundPushEvent> stream) {
+    if (identical(stream, _sourceStream)) {
+      return;
+    }
+    final previous = _subscription;
+    if (previous != null) {
+      unawaited(previous.cancel());
+    }
+    _sourceStream = stream;
+    _subscription = stream.listen(_onEvent, onError: (Object _) {});
   }
 
   @override
   void dispose() {
     final subscription = _subscription;
     _subscription = null;
+    _sourceStream = null;
     if (subscription != null) {
       unawaited(subscription.cancel());
     }
@@ -260,6 +272,7 @@ class _InAppBannerState extends ConsumerState<InAppBanner>
 
   @override
   Widget build(BuildContext context) {
+    _subscribeTo(ref.watch(foregroundPushStreamProvider));
     final event = _event;
     if (event == null) {
       return const SizedBox.shrink();

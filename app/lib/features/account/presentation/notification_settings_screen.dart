@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/routes.dart';
 import 'package:teilo/core/api/models/models.dart' show NotificationPrefs;
+import 'package:teilo/core/push/push_service.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
@@ -17,43 +17,13 @@ import 'package:teilo/features/groups/presentation/widgets/icon_colour_picker.da
 import 'package:teilo/l10n/generated/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Current OS notification permission state for push alerts.
-enum PushPermissionStatus {
-  /// Notifications are allowed.
-  granted,
-
-  /// Notifications were denied in system settings.
-  denied,
-
-  /// The user has not yet decided.
-  notDetermined,
-
-  /// The permission state could not be determined.
-  unknown,
-}
+export 'package:teilo/core/push/push_service.dart' show PushPermissionStatus;
 
 /// Reads the current OS push permission status.
 typedef PushPermissionStatusReader = Future<PushPermissionStatus> Function();
 
 /// Opens the OS notification settings page.
 typedef SystemSettingsOpener = Future<bool> Function();
-
-/// Reads OS notification permission through Firebase Messaging, returning
-/// [PushPermissionStatus.unknown] when Firebase is unavailable or unconfigured.
-Future<PushPermissionStatus> readPushPermissionStatus() async {
-  try {
-    final settings = await FirebaseMessaging.instance.getNotificationSettings();
-    return switch (settings.authorizationStatus) {
-      AuthorizationStatus.authorized ||
-      AuthorizationStatus.provisional => PushPermissionStatus.granted,
-      AuthorizationStatus.denied ||
-      AuthorizationStatus.deniedPermanently => PushPermissionStatus.denied,
-      AuthorizationStatus.notDetermined => PushPermissionStatus.notDetermined,
-    };
-  } on Object {
-    return PushPermissionStatus.unknown;
-  }
-}
 
 /// Opens the platform notification settings via `url_launcher`.
 Future<bool> openSystemNotificationSettings() async {
@@ -66,7 +36,10 @@ Future<bool> openSystemNotificationSettings() async {
 
 /// Provides the injectable OS push permission reader.
 final Provider<PushPermissionStatusReader> pushPermissionStatusReaderProvider =
-    Provider<PushPermissionStatusReader>((ref) => readPushPermissionStatus);
+    Provider<PushPermissionStatusReader>(
+      (ref) =>
+          () => ref.read(pushServiceProvider).permissionStatus(),
+    );
 
 /// Resolves the current OS push permission status.
 final FutureProvider<PushPermissionStatus> pushPermissionStatusProvider =

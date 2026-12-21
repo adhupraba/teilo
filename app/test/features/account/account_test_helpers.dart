@@ -109,6 +109,7 @@ List<Override> accountOverrides({
   bool devBuild = true,
   List<ThirdPartyNotice>? notices,
   bool overlayHosted = false,
+  bool useDefaultPermissionReader = false,
   List<Override> extra = const <Override>[],
 }) {
   return <Override>[
@@ -120,9 +121,10 @@ List<Override> accountOverrides({
       () => syncController ?? TestSyncController(syncState),
     ),
     currencyCatalogProvider.overrideWith((ref) => catalog),
-    pushPermissionStatusReaderProvider.overrideWithValue(
-      () async => permission,
-    ),
+    if (!useDefaultPermissionReader)
+      pushPermissionStatusReaderProvider.overrideWithValue(
+        () async => permission,
+      ),
     systemSettingsOpenerProvider.overrideWithValue(
       settingsOpener ?? () async => true,
     ),
@@ -160,6 +162,7 @@ Future<ProviderContainer> pumpAccountScreen(
   bool devBuild = true,
   List<ThirdPartyNotice>? notices,
   bool overlayHosted = false,
+  bool useDefaultPermissionReader = false,
   List<Override> extra = const <Override>[],
   TargetPlatform platform = TargetPlatform.iOS,
   bool reducedMotion = false,
@@ -181,6 +184,7 @@ Future<ProviderContainer> pumpAccountScreen(
       devBuild: devBuild,
       notices: notices,
       overlayHosted: overlayHosted,
+      useDefaultPermissionReader: useDefaultPermissionReader,
       extra: extra,
     ),
   );

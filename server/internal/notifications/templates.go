@@ -47,8 +47,10 @@ func parseOutboxPayload(raw []byte) (outboxPayload, error) {
 
 // BuildMessage renders the notification title, body and FCM data map for one
 // outbox payload. locale is accepted for future localisation; English is the
-// only supported language at launch. Errors never include payload values.
-func BuildMessage(typ string, payload []byte, actorName, groupName, locale string) (Message, error) {
+// only supported language at launch. actorID is included in the data map when
+// non-nil so foreground banners can resolve the actor avatar and title without
+// relying on visible text. Errors never include payload values.
+func BuildMessage(typ string, payload []byte, actorID uuid.UUID, actorName, groupName, locale string) (Message, error) {
 	parsed, err := parseOutboxPayload(payload)
 	if err != nil {
 		return Message{}, err
@@ -64,6 +66,9 @@ func BuildMessage(typ string, payload []byte, actorName, groupName, locale strin
 		"type":     typ,
 		"group_id": parsed.GroupID.String(),
 		"seq":      strconv.FormatInt(parsed.Seq, 10),
+	}
+	if actorID != uuid.Nil {
+		data["actor_id"] = actorID.String()
 	}
 
 	var body string

@@ -77,6 +77,13 @@ void main() {
     });
   });
 
+  test('formats unavailable notification target fallback notice', () {
+    expect(
+      noticeCopyForEvent(l10n, const NotificationTargetUnavailableNotice()),
+      'This item is no longer available.',
+    );
+  });
+
   group('groupLifecycleNoticeCopy', () {
     test('localizes left and deleted confirmations', () {
       expect(
