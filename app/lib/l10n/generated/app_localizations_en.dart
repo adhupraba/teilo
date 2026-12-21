@@ -2065,4 +2065,86 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '$code, $name, $status, $amount';
   }
+
+  @override
+  String get activityAllGroups => 'All groups';
+
+  @override
+  String get activityFilterAll => 'All';
+
+  @override
+  String get activityFilterLabel => 'Filter activity by group';
+
+  @override
+  String get activityEmptyTitle => 'No activity yet';
+
+  @override
+  String get activityEmptyBody =>
+      'Expenses, payments, comments and group changes appear here as they happen, across all your groups.';
+
+  @override
+  String get activityNoEventsInGroup => 'Nothing in this group yet';
+
+  @override
+  String activityExpenseAdded(String name, String description) {
+    return '$name added $description';
+  }
+
+  @override
+  String activityExpenseUpdated(String name, String description) {
+    return '$name updated $description';
+  }
+
+  @override
+  String activityExpenseDeleted(String name, String description) {
+    return '$name deleted $description';
+  }
+
+  @override
+  String activitySettlementRecorded(String from, String to) {
+    return '$from paid $to';
+  }
+
+  @override
+  String activityMetaPayment(String group) {
+    return '$group · payment';
+  }
+
+  @override
+  String activityCommentAdded(String name, String description) {
+    return '$name commented on $description';
+  }
+
+  @override
+  String activityCommentMeta(String group, String body) {
+    return '$group · “$body”';
+  }
+
+  @override
+  String get activityUnknownExpense => 'an expense';
+
+  @override
+  String activityMemberJoined(String name, String group) {
+    return '$name joined $group';
+  }
+
+  @override
+  String activityMemberLeft(String name, String group) {
+    return '$name left $group';
+  }
+
+  @override
+  String activitySettingsSimplifyOn(String name) {
+    return '$name turned on Simplify debts';
+  }
+
+  @override
+  String activitySettingsSimplifyOff(String name) {
+    return '$name turned off Simplify debts';
+  }
+
+  @override
+  String activitySettingsCurrency(String name, String currency) {
+    return '$name changed the currency to $currency';
+  }
 }

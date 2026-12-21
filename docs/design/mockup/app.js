@@ -1193,7 +1193,12 @@ class Component extends DCLogic {
           e.comments.forEach((cm, ci) => acts.push({ groupId: x.id, date: e.date, seq: e.seq + 0.5 + ci * 0.01, ini: P[cm.who].ini, tone: P[cm.who].tone, text: this.who(cm.who) + ' commented on ' + e.title, meta: x.name + ' · “' + cm.text + '”', amt: '', sub: '', subCls: 'muted', open: () => this.setState(Object.assign({ stack: [root, 'group', 'expense'], anim: 'a-push', gid: x.id, gtab: 'expenses', sel: e.id, q: '' }, this.resetScroll())) }));
         } else {
           const y = it.x;
-          acts.push({ groupId: x.id, date: y.date, seq: y.seq, ini: P[y.from].ini, tone: P[y.from].tone, text: this.who(y.from) + ' paid ' + this.who(y.to, true), meta: x.name + ' · payment', amt: this.fmt(y.amt, x.cur), sub: y.pending ? 'Syncing' : 'Recorded', subCls: y.pending ? 'pend' : 'pos', open: () => this.setState(Object.assign({ stack: [root, 'group'], anim: 'a-push', gid: x.id, gtab: 'settlements', q: '' }, this.resetScroll())) });
+          let paySub, paySubCls;
+          if (y.pending) { paySub = 'Syncing'; paySubCls = 'pend'; }
+          else if (y.from === 'a') { paySub = this.fmt(y.amt, x.cur, true); paySubCls = 'pos'; }
+          else if (y.to === 'a') { paySub = this.fmt(-y.amt, x.cur); paySubCls = 'neg'; }
+          else { paySub = 'Not involved'; paySubCls = 'muted'; }
+          acts.push({ groupId: x.id, date: y.date, seq: y.seq, ini: P[y.from].ini, tone: P[y.from].tone, text: this.who(y.from) + ' paid ' + this.who(y.to, true), meta: x.name + ' · payment', amt: this.fmt(y.amt, x.cur), sub: paySub, subCls: paySubCls, open: () => this.setState(Object.assign({ stack: [root, 'group'], anim: 'a-push', gid: x.id, gtab: 'settlements', q: '' }, this.resetScroll())) });
         }
       });
     });

@@ -901,14 +901,22 @@ are from `theme-tokens.md`.
   actor avatar sm, primary text event sentence, mono meta group name (+ quoted comment text for
   comments; `· payment` for settlements), right amount + signed subline for your effect
   (`+€30.00` acid / `−€18.00` rose / `Square` / `Not involved`) or blank for comments/member
-  events; pending settlement sub `Syncing` signal.
-- **Event types & row copy:** expense added ("Alice added Dinner at Time Out Market"), expense
-  updated ("Bob updated …"), expense deleted ("Bob deleted …"), settlement recorded ("Alice paid
-  Bob €25.70" / meta `· payment`), comment added ("Bob commented on …" / meta includes
-  `· “Same table on Sunday? I can book it.”`), member joined ("Bob joined Lisbon Weekend"),
-  member left ("David left Lisbon Weekend"), group settings changed only for simplify/currency
-  ("Alice turned on Simplify debts" / "Alice changed the currency to EUR"); group created and
-  name/icon/colour edits sync without an event **[Call]**.
+  events; pending settlement sub `Syncing` signal. Settlement rows show `{from} paid {to}` as the
+  sentence with the amount on the right; the effect subline is `+amount` when you paid,
+  `−amount` when you received and `Not involved` otherwise, replaced by `Syncing` while a local
+  settlement is still pending in the outbox. Pending local settlements are shown optimistically
+  until the server activity row arrives and replaces them (no duplicate row).
+- **Event types & row copy:** actor names resolve from cached `PublicProfile`s (`You` for the
+  viewer; fallback `Someone` when the profile is missing). Expense added ("Alice added Dinner at
+  Time Out Market"), expense updated ("Bob updated …"), expense deleted ("Bob deleted …"),
+  settlement recorded ("Alice paid Bob" + amount / meta `· payment`), comment added ("Bob
+  commented on …" / meta includes `· “Same table on Sunday? I can book it.”`; the local expense
+  description is used, falling back to `an expense`), member joined ("Bob joined Lisbon
+  Weekend"), member left ("David left Lisbon Weekend", named from the payload `user_id` even
+  when an owner removed them), group settings changed only for simplify/currency ("Alice turned
+  on/off Simplify debts" / "Alice changed the currency to EUR"; if both change in one event the
+  currency sentence is shown); group created, name/icon/colour edits and unknown activity types
+  do not render a feed row **[Call]**.
 - **Empty states:** fresh activity blank: `.emptyc` **No activity yet** — "Expenses, payments,
   comments and group changes appear here as they happen, across all your groups."; filter
   no-events line `Nothing in this group yet`.
@@ -1340,7 +1348,7 @@ implementation):
 | Activity pagination (shared with Task 10) | `Loading older activity…`, `Couldn't load older activity.`, `Retry` |
 | Friends | `People you share groups with`, `Search friends`, `Your friends · {n}`, `Per currency`, `Settled`, `Nobody matches “{query}”`, `No friends yet` / `Friends are everyone you share an active group with. Create a group and invite someone to get started.` |
 | Friend detail | `Pairwise balances`, `Owes you`, `You owe`, `No open balance` / `You are all square with {name} across every shared currency.`, `Shared groups` |
-| Activity | `All groups`, `All`, `No activity yet` / `Expenses, payments, comments and group changes appear here as they happen, across all your groups.`, `Nothing in this group yet` |
+| Activity | `All groups`, `All`, `No activity yet` / `Expenses, payments, comments and group changes appear here as they happen, across all your groups.`, `Nothing in this group yet`, `{name} added/updated/deleted {description}`, `{from} paid {to}`, `{name} commented on {description}`, `{name} joined/left {group}`, `{name} turned on/off Simplify debts`, `{name} changed the currency to {currency}`, `{group} · payment`, `{group} · “{body}”`, `an expense` |
 | Account | `Settings`, `Profile`, `Name, avatar colour`, `Notifications`, `{n} of 6 types on · {m} muted groups`, `Sync status`, `Up to date · last synced just now`, `Syncing now…`, `{n} changes waiting to sync`, `Offline · saved on this device`, `Retrying · connection issue`, `Server`, `{host} · change to self-host`, `Left groups`, `Read-only history`, `About`, `Version, licences, source`, `Sign out`, `Unsynced changes are checked first`, `Delete account`, `Anonymises you · group history stays correct` |
 | Group settings | `Group settings`, `You are the owner` / `{name} is the owner`, `Icon`, `Curated set or monogram`, `Colour`, `Currency · {code}`, `Locked · expenses exist`, `Change`, `Simplify debts`, `Fewest payments when settling up`, `Mute notifications`, `Silence push for this group only`, `Members & invites`, `{n} members · {m} active links`, `Danger zone`, `Leave group`, `Delete group`, hints as §5.25 |
 | Members | `Members & invites`, `Add`, `Members`, `{n} members · roles`, `Paid {amount}`, `Owner`, `Member`, `Remove`, `Invite links`, `Revocable`, `No active invite links` / `Create a link and share it. Anyone signed in who opens it can join this group until it expires or is revoked.`, `Create invite link`, `Create another invite link`, `Expires in 7 days · 0 of 10 uses`, `Revoke` |
