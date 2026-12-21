@@ -1193,11 +1193,17 @@ class Component extends DCLogic {
           e.comments.forEach((cm, ci) => acts.push({ groupId: x.id, date: e.date, seq: e.seq + 0.5 + ci * 0.01, ini: P[cm.who].ini, tone: P[cm.who].tone, text: this.who(cm.who) + ' commented on ' + e.title, meta: x.name + ' · “' + cm.text + '”', amt: '', sub: '', subCls: 'muted', open: () => this.setState(Object.assign({ stack: [root, 'group', 'expense'], anim: 'a-push', gid: x.id, gtab: 'expenses', sel: e.id, q: '' }, this.resetScroll())) }));
         } else {
           const y = it.x;
-          acts.push({ groupId: x.id, date: y.date, seq: y.seq, ini: P[y.from].ini, tone: P[y.from].tone, text: this.who(y.from) + ' paid ' + this.who(y.to, true), meta: x.name + ' · payment', amt: this.fmt(y.amt, x.cur), sub: y.pending ? 'Syncing' : 'Recorded', subCls: y.pending ? 'pend' : 'pos', open: () => this.setState(Object.assign({ stack: [root, 'group'], anim: 'a-push', gid: x.id, gtab: 'settlements', q: '' }, this.resetScroll())) });
+          let paySub, paySubCls;
+          if (y.pending) { paySub = 'Syncing'; paySubCls = 'pend'; }
+          else if (y.from === 'a') { paySub = this.fmt(y.amt, x.cur, true); paySubCls = 'pos'; }
+          else if (y.to === 'a') { paySub = this.fmt(-y.amt, x.cur); paySubCls = 'neg'; }
+          else { paySub = 'Not involved'; paySubCls = 'muted'; }
+          acts.push({ groupId: x.id, date: y.date, seq: y.seq, ini: P[y.from].ini, tone: P[y.from].tone, text: this.who(y.from) + ' paid ' + this.who(y.to, true), meta: x.name + ' · payment', amt: this.fmt(y.amt, x.cur), sub: paySub, subCls: paySubCls, open: () => this.setState(Object.assign({ stack: [root, 'group'], anim: 'a-push', gid: x.id, gtab: 'settlements', q: '' }, this.resetScroll())) });
         }
       });
     });
-    const actFilter = st.actGroup || 'all';
+    const actFilterRaw = st.actGroup || 'all';
+    const actFilter = actFilterRaw === 'all' || active.some((x) => x.id === actFilterRaw) ? actFilterRaw : 'all';
     const actScope = actFilter === 'all' ? 'All groups' : ((active.find((x) => x.id === actFilter) || {}).name || 'All groups');
     const actsShown = actFilter === 'all' ? acts : acts.filter((a) => a.groupId === actFilter);
     actsShown.sort((p, q) => (p.date < q.date ? 1 : p.date > q.date ? -1 : q.seq - p.seq));
@@ -1440,7 +1446,9 @@ class Component extends DCLogic {
 
       fq: st.fq, onFq: (e) => this.setState({ fq: e.target.value }), friendCount: pad2(Object.keys(F).length), friends: friends, noFriends: friends.length === 0,
       friendsBlank: Object.keys(F).length === 0, hasFriends: friends.length > 0, noMatches: Object.keys(F).length > 0 && friends.length === 0,
-      actDays: actDays, actChips: actChips, actScope: actScope, noActs: active.length > 0 && actDays.length === 0, activityBlank: active.length === 0,
+      actDays: actDays, actChips: actChips, actScope: actScope,
+      noActs: actFilter !== 'all' && actDays.length === 0,
+      activityBlank: actFilter === 'all' && acts.length === 0,
 
       gName: g.name, gCur: g.cur, gCurLbl: g.left ? 'Left · read-only' : 'Group · ' + g.cur, gTone: g.tone, gCode: g.code,
       gHasIcon: gHasIcon, gNoIcon: !gHasIcon, gIconPath: gIconPath, gLeft: !!g.left, gActive: !g.left,

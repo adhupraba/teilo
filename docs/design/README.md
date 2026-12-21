@@ -129,7 +129,10 @@ URL parameters for deep-linking a review state (used by the still generator):
 ## Stills (`screens/`)
 
 Generated from the mock-up with headless Chrome at 2× (`780×1688` PNG per device). Regenerate
-them whenever the mock-up changes; keep the filenames stable.
+them whenever the mock-up changes; keep the filenames stable. No still-generator script is
+checked in: capture `#device` at 390×844 CSS px with `deviceScaleFactor` 2 from
+`mockup/index.html?platform=ios|android&jump=<key>&rm=1` (hide `.pg-notes`, `.pg-switch` and
+`.pg-hint` and remove page padding around `#device` before capturing).
 
 **iPhone (`screens/ios/`, 45):**
 `boot`, `welcome`, `signin`, `signup`, `checkemail`, `forgot`, `reset`, `server`, `groups`,

@@ -8,7 +8,7 @@ import 'package:teilo/features/account/presentation/left_group_detail_placeholde
 import 'package:teilo/features/account/presentation/left_groups_placeholder.dart';
 import 'package:teilo/features/account/presentation/notifications_placeholder.dart';
 import 'package:teilo/features/account/presentation/profile_placeholder.dart';
-import 'package:teilo/features/activity/presentation/activity_placeholder.dart';
+import 'package:teilo/features/activity/presentation/activity_screen.dart';
 import 'package:teilo/features/auth/presentation/boot_screen.dart';
 import 'package:teilo/features/auth/presentation/check_email_screen.dart';
 import 'package:teilo/features/auth/presentation/forgot_password_screen.dart';
@@ -390,7 +390,7 @@ List<RouteBase> buildTeiloRoutes() {
               path: '/activity',
               pageBuilder: (context, state) => _teiloRoutePage(
                 state,
-                const ActivityPlaceholderScreen(),
+                const ActivityScreen(),
                 kind: TeiloTransitionKind.root,
               ),
             ),

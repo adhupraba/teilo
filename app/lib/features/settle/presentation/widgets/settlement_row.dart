@@ -125,6 +125,7 @@ class _SettlementPendingDotState extends State<SettlementPendingDot>
     final motion = TeiloMotion.resolve(context);
     _reduced = motion.reducedMotion;
     if (_reduced) {
+      _configured = false;
       _controller
         ..stop()
         ..value = 0;

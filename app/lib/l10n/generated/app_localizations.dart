@@ -3344,6 +3344,120 @@ abstract class AppLocalizations {
     String status,
     String amount,
   );
+
+  /// Mono scope kicker on the Activity tab when no group filter is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'All groups'**
+  String get activityAllGroups;
+
+  /// Filter chip label showing events across every active group.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get activityFilterAll;
+
+  /// Accessibility label for the Activity filter chips row.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter activity by group'**
+  String get activityFilterLabel;
+
+  /// Empty-state card kicker on the Activity tab when there are no events.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity yet'**
+  String get activityEmptyTitle;
+
+  /// Empty-state card body copy on the Activity tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses, payments, comments and group changes appear here as they happen, across all your groups.'**
+  String get activityEmptyBody;
+
+  /// Filter no-events line when the selected group has no activity.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in this group yet'**
+  String get activityNoEventsInGroup;
+
+  /// Activity row sentence for an added expense.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added {description}'**
+  String activityExpenseAdded(String name, String description);
+
+  /// Activity row sentence for an updated expense.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} updated {description}'**
+  String activityExpenseUpdated(String name, String description);
+
+  /// Activity row sentence for a deleted expense.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted {description}'**
+  String activityExpenseDeleted(String name, String description);
+
+  /// Activity row sentence for a recorded settlement; the amount is shown on the right.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} paid {to}'**
+  String activitySettlementRecorded(String from, String to);
+
+  /// Activity row meta line for a settlement payment.
+  ///
+  /// In en, this message translates to:
+  /// **'{group} · payment'**
+  String activityMetaPayment(String group);
+
+  /// Activity row sentence for a comment.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} commented on {description}'**
+  String activityCommentAdded(String name, String description);
+
+  /// Activity row meta line for a comment including the quoted body.
+  ///
+  /// In en, this message translates to:
+  /// **'{group} · “{body}”'**
+  String activityCommentMeta(String group, String body);
+
+  /// Fallback expense description in Activity copy when the local expense is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'an expense'**
+  String get activityUnknownExpense;
+
+  /// Activity row sentence when a member joins a group.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} joined {group}'**
+  String activityMemberJoined(String name, String group);
+
+  /// Activity row sentence when a member leaves or is removed from a group.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} left {group}'**
+  String activityMemberLeft(String name, String group);
+
+  /// Activity row sentence when Simplify debts is turned on.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} turned on Simplify debts'**
+  String activitySettingsSimplifyOn(String name);
+
+  /// Activity row sentence when Simplify debts is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} turned off Simplify debts'**
+  String activitySettingsSimplifyOff(String name);
+
+  /// Activity row sentence when the group currency changes.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed the currency to {currency}'**
+  String activitySettingsCurrency(String name, String currency);
 }
 
 class _AppLocalizationsDelegate
