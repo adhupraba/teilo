@@ -80,7 +80,7 @@ class PullEngine {
       final pending = PendingOutboxSnapshot.fromRows(
         await db.select(db.outbox).get(),
       );
-      final leftGroups = <String>{};
+      final leftGroups = await _localLeftGroupIds(db);
       for (final change in response.changes) {
         if (leftGroups.contains(change.groupId)) {
           continue;
@@ -128,6 +128,7 @@ class PullEngine {
       }
     }
     final leftGroups = <String>{
+      ...await _localLeftGroupIds(_db),
       for (final change in changes)
         if (change.type == 'group_member' &&
             _isDeleteChange(change) &&
@@ -151,6 +152,15 @@ class PullEngine {
       }
     }
     return needed;
+  }
+
+  Future<Set<String>> _localLeftGroupIds(AppDatabase db) async {
+    final rows =
+        await (db.select(db.groupMembers)..where(
+              (row) => row.userId.equals(_userId) & row.leftAt.isNotNull(),
+            ))
+            .get();
+    return <String>{for (final row in rows) row.groupId};
   }
 
   bool _isDeleteChange(api.SyncChange change) {
