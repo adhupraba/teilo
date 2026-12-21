@@ -26,8 +26,8 @@ import 'package:teilo/features/groups/presentation/group_settings_screen.dart';
 import 'package:teilo/features/groups/presentation/group_stats_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
 import 'package:teilo/features/groups/presentation/members_screen.dart';
-import 'package:teilo/features/invites/presentation/invite_join_placeholder.dart';
-import 'package:teilo/features/invites/presentation/join_error_placeholder.dart';
+import 'package:teilo/features/invites/presentation/invite_expired_screen.dart';
+import 'package:teilo/features/invites/presentation/join_preview_screen.dart';
 import 'package:teilo/features/settle/presentation/settle_up_screen.dart';
 
 /// Canonical route paths and builders shared by the router and features.
@@ -248,7 +248,7 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/invite/:token',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        InviteJoinPlaceholderScreen(token: state.pathParameters['token']!),
+        JoinPreviewScreen(token: state.pathParameters['token']!),
         kind: TeiloTransitionKind.push,
       ),
     ),
@@ -256,17 +256,22 @@ List<RouteBase> buildTeiloRoutes() {
       path: '/join/:token',
       pageBuilder: (context, state) => _teiloRoutePage(
         state,
-        InviteJoinPlaceholderScreen(token: state.pathParameters['token']!),
+        JoinPreviewScreen(token: state.pathParameters['token']!),
         kind: TeiloTransitionKind.push,
       ),
     ),
     GoRoute(
       path: '/join-error',
-      pageBuilder: (context, state) => _teiloRoutePage(
-        state,
-        const JoinErrorPlaceholderScreen(),
-        kind: TeiloTransitionKind.push,
-      ),
+      pageBuilder: (context, state) {
+        final invalid = state.uri.queryParameters['reason'] == 'invalid';
+        return _teiloRoutePage(
+          state,
+          InviteExpiredScreen(
+            kind: invalid ? InviteErrorKind.invalid : InviteErrorKind.expired,
+          ),
+          kind: TeiloTransitionKind.push,
+        );
+      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {

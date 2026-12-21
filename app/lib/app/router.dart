@@ -63,6 +63,27 @@ class _TeiloModalObserver extends NavigatorObserver {
   }
 }
 
+String? _safeInternalRedirect(String? raw) {
+  if (raw == null || raw.isEmpty) {
+    return null;
+  }
+  final parsed = Uri.tryParse(raw);
+  if (parsed == null || parsed.hasScheme || parsed.host.isNotEmpty) {
+    return null;
+  }
+  if (!parsed.path.startsWith('/')) {
+    return null;
+  }
+  var path = parsed.path;
+  if (path.length > 1 && path.endsWith('/')) {
+    path = path.substring(0, path.length - 1);
+  }
+  if (path == '/' || path == '/boot' || AuthGuard.authRoutes.contains(path)) {
+    return null;
+  }
+  return parsed.toString();
+}
+
 /// Creates the application router with auth/boot redirects and deep-link hooks.
 ///
 /// The returned [GoRouter] refreshes its redirects whenever [AuthController],
@@ -95,13 +116,22 @@ GoRouter createTeiloRouter({required Ref ref}) {
   }
 
   Future<void> exchangeAuthLink(AppLinkTarget target, Uri uri) async {
+    final pendingRedirect = target is AuthCallbackAppLinkTarget
+        ? _safeInternalRedirect(
+            router
+                .routerDelegate
+                .currentConfiguration
+                .uri
+                .queryParameters['redirect'],
+          )
+        : null;
     try {
       if (target is AuthCallbackAppLinkTarget) {
         await ref.read(authRepositoryProvider).handleAuthCallback(uri);
         if (disposed) {
           return;
         }
-        router.go(TeiloRoutes.authCallback);
+        router.go(pendingRedirect ?? TeiloRoutes.authCallback);
       } else {
         await ref.read(authRepositoryProvider).handlePasswordRecovery(uri);
         if (disposed) {

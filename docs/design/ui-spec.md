@@ -233,7 +233,7 @@ membership no longer valid):
   and summarised in §8.
 - Network-dependent errors (auth/config fetch, invite preview, snapshot fetch, sync) show
   inline retry cards or the notice toast; never blank screens.
-- Invite errors have a dedicated full screen (§5.31). Server errors during boot show a retryable
+- Invite errors have a dedicated full screen (§5.29). Server errors during boot show a retryable
   "Can't reach the server" variant of the Welcome/Boot error with Server address access
   **[Call]**; once the local DB exists the app opens offline to local data.
 
@@ -1148,33 +1148,46 @@ are from `theme-tokens.md`.
 
 ### 5.28 Join group preview
 
-- **Entry:** authenticated deep link `/invite/{token}` (App Link/Universal Link) while signed in;
-  not-now returns Groups. If signed out, auth flow runs first then returns here.
+- **Entry:** authenticated deep link `/invite/{token}` (App Link/Universal Link) or signed-in
+  `/join/{token}`; not-now returns Groups. If signed out, auth flow runs first then returns here.
 - **Layout:** auth-style centered screen: brand row `T` + mono `You're invited`; xl group tile;
   group name 42 px; lede "Bob invited you to join this group."; info tile: row `Members` with
-  avatar stack + `3 members after you join`; row `Currency` `EUR · one currency for this
-  group`; row `Signed in as` email; CTA `Join <group name>`; tall key **Not now**; note "Joining
-  makes you an active member. You’ll see expenses, balances and payments in EUR only."
+  capped avatar stack (inviter + preview members) + `3 members after you join`; row `Currency`
+  `EUR · one currency for this group`; row `Signed in as` email (fallback "your account" when no
+  email is available); CTA `Join <group name>`; tall key **Not now**; note "Joining makes you an
+  active member. You’ll see expenses, balances and payments in EUR only."
 - **Behaviour:** preview fetched via authenticated GET /v1/invites/{token}; join POST
   /v1/invites/{token}/accept adds membership (respects member limit 64, expiry, max uses,
   revocation); on join app fetches group snapshot if unknown, caches, opens Group detail
-  Expenses with invite empty state; not now returns Groups; expired/revoked/exhausted goes to
-  Invite expired (§5.29); errors show retry.
-- **States:** loading preview (small skeleton/inline spinner allowed while network fetch; no
-  blocking if cached?), content, joining (CTA busy), error/invite expired, offline error card
-  with retry; reduced motion instant.
-- **Deep link:** `/invite/{token}`.
+  Expenses with invite empty state; joining never persists a `local_invites` row (only links
+  created on this device are cached there); not now returns Groups; expired/revoked/exhausted
+  goes to Invite expired (§5.29) with generic copy and no group/inviter data; unknown token
+  (`not_found`) opens the invalid-link variant with Retry; `member_limit_reached` keeps the
+  preview open and shows the typed notice; preview fetch/offline failures show the inline error
+  card "Couldn't load this invite. Check your connection and try again." with Retry; join
+  failures keep the preview and show the inline error card "Couldn't join the group. Check your
+  connection and try again." while the Join CTA can be retried.
+- **States:** loading preview (`Loading invite…` with a small skeleton/inline spinner allowed
+  while network fetch; no blocking if cached?), content, joining (CTA busy label `Joining…`,
+  double-tap guarded), error/invite expired, offline error card with retry; reduced motion
+  instant.
+- **Deep link:** `/invite/{token}`; signed-in `/join/{token}`.
 
 ### 5.29 Invite expired / error
 
 - **Layout:** auth-style centered screen: paper icon tile with warning circle; heading "This
   invite has expired"; copy "The link is expired, revoked or has reached its maximum number of
-  uses. Ask Bob for a new one."; CTA **Back to Groups**; note "Invite links expire after 7 days
-  by default and can be revoked at any time by any member of the group."
-- **Variants:** network/invalid link error uses same layout with heading "This invite link
-  doesn't work" and retry **[Call]**; fallback page `/join/{token}` unauthenticated is static
-  and generic (no group name/inviter/member data), only links to the app.
-- **States:** error; no group data leaked.
+  uses. Ask a group member for a new link."; CTA **Back to Groups**; note "Invite links expire
+  after 7 days by default and can be revoked at any time by any member of the group."
+- **Generic expired copy:** expired, revoked and exhausted responses (410 and 404 variants)
+  return no group, inviter or member data, so the screen never shows an inviter or group name;
+  copy always says "Ask a group member for a new link." (`/join-error` renders this variant).
+- **Variants:** invalid link (`not_found`) uses the same layout with heading "This invite link
+  doesn't work", copy "The link is invalid or no longer available. Ask a group member for a new
+  link." and Retry **[Call]** plus Back to Groups; preview network errors keep the inline error
+  card with Retry on §5.28. Fallback page `/join/{token}` unauthenticated is static and generic
+  (no group name/inviter/member data), only links to the app.
+- **States:** error; no group data leaked; token never shown or logged.
 
 ### 5.30 About
 
@@ -1395,7 +1408,7 @@ implementation):
 | Group settings | `Group settings`, `You are the owner` / `{name} is the owner`, `Icon`, `Curated set or monogram`, `Colour`, `Currency · {code}`, `Locked · expenses exist`, `Change`, `Simplify debts`, `Fewest payments when settling up`, `Mute notifications`, `Silence push for this group only`, `Members & invites`, `{n} members · {m} active links`, `Danger zone`, `Leave group`, `Delete group`, hints as §5.25 |
 | Members | `Members & invites`, `Add`, `Members`, `{n} members · roles`, `Paid {amount}`, `Owner`, `Member`, `Remove`, `Invite links`, `Revocable`, `No active invite links` / `Create a link and share it. Anyone signed in who opens it can join this group until it expires or is revoked.`, `Create invite link`, `Create another invite link`, `Expires in 7 days · 0 of 10 uses`, `Revoke` |
 | Share sheet | `Invite to group`, `Invite link`, `Copy link`, `Link copied`, `Share link`, `Expires in 7 days · 0 of 10 uses` |
-| Join | `You're invited`, `{name} invited you to join this group.`, `Members`, `{n} members after you join`, `Currency`, `{code} · one currency for this group`, `Signed in as`, `Join {group}`, `Not now`, `This invite has expired` / `The link is expired, revoked or has reached its maximum number of uses. Ask {name} for a new one.`, `Back to Groups` |
+| Join | `You're invited`, `Loading invite…`, `{name} invited you to join this group.`, `Members`, `{n} members after you join`, `Currency`, `{code} · one currency for this group`, `Signed in as`, `your account`, `Join {group}`, `Joining…`, `Not now`, `Joining makes you an active member. You’ll see expenses, balances and payments in {currency} only.`, `Couldn't load this invite. Check your connection and try again.`, `Couldn't join the group. Check your connection and try again.`, `This invite has expired` / `The link is expired, revoked or has reached its maximum number of uses. Ask a group member for a new link.`, `This invite link doesn't work` / `The link is invalid or no longer available. Ask a group member for a new link.`, `Back to Groups`, `Retry` |
 | Notifications | `Push types`, `All on by default`, 6 labels + descriptions, `Push is optional. If this server has no push configured, Teilo still syncs when you open it.`, `Muted groups`, `{n} muted`, `Mute this group’s notifications` |
 | Profile | `How you appear to groups`, `Display name`, `Avatar colour`, `Deterministic if untouched`, `Email · read-only`, `Email is managed by your sign-in provider. Changing it happens in Supabase Auth, not in Teilo.`, `Save profile` |
 | Left groups | `Read-only history`, `Left groups`, lede, `No left groups` / `When you leave a group it appears here, read-only.`, `Read-only`, `Left`, read-only notes |
@@ -1436,8 +1449,8 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
 | Group settings | local instant | n/a | local pending | pending via sync | locked currency/leave/delete disabled; conflict notice | settings |
 | Members & invites | invite list local; invite create network | No active invite links | invite create offline error notice | invite create busy | revoke/create errors notice | members + links |
 | Share sheet | create if none | n/a | offline notice | created/copied | expired/revoked elsewhere | link sheet |
-| Join preview | preview fetch inline loading | n/a | offline error card + Retry | joining CTA busy | expired/revoked/exhausted → §5.29 | preview |
-| Invite expired | n/a | n/a | n/a | n/a | error screen | n/a |
+| Join preview | preview fetch inline loading | n/a | offline error card + Retry | joining CTA busy | expired/revoked/exhausted → §5.29; invalid link Retry; member limit notice | preview |
+| Invite expired | n/a | n/a | n/a | n/a | expired/revoked/exhausted generic copy (no group data); invalid link Retry + Back to Groups | n/a |
 | About | static | n/a | n/a | n/a | n/a | static |
 | Sync status sheet | live | n/a | Offline sentence | Syncing/pending rows | Retrying sentence | status + pending |
 | Sign out sheet | live | clean state | remains pending, discard enabled | syncing state | sync failure returns pending | pending/clean |
@@ -1454,7 +1467,8 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
 |---|---|---|---|
 | `teilo://` / app scheme `/` | Boot → Welcome or Groups | no | Universal/App Link for `api.teilo.app` / join domain |
 | `/invite/{token}` | Join group preview | yes (sign in first if signed out, then resume) | token never logged |
-| `/join/{token}` fallback web page | Static generic page | no | no group/inviter data; links to app |
+| `/join/{token}` (in-app route) | Join group preview | yes (sign in first if signed out, then resume) | same preview as `/invite/{token}`; token never logged |
+| `/join/{token}` (server fallback web page) | Static generic page | no | unauthenticated server page; no group/inviter data; links to app |
 | `/auth/callback` | Supabase email confirm | no | returns to app/Groups or Check email flow |
 | `/reset-password` | Reset password | no | from Supabase recovery link |
 | `/groups/{groupId}` | Group detail (Expenses) | yes | from activity/notification |
@@ -1463,7 +1477,7 @@ Columns: **Loading** (only before first bootstrap / network-dependent snapshots)
 | `/groups/{groupId}/stats` | Group stats | yes | from group detail stats key |
 | `/groups/{groupId}/settings` | Group settings | yes (active member) | from group menu |
 | `/friends/{userId}` | Friend detail | yes | from Friends list; left/deleted groups excluded |
-| `/join` while signed in | Join preview | yes | toast if expired |
+| `/join/{token}` while signed in | Join group preview | yes | opens the same preview as `/invite/{token}`; expired/invalid use §5.29; token never logged |
 
 ### 9.2 Push notification presentation
 

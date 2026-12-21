@@ -24,10 +24,12 @@ import 'package:teilo/features/friends/presentation/friend_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/group_stats_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
-import 'package:teilo/features/invites/presentation/invite_join_placeholder.dart';
-import 'package:teilo/features/invites/presentation/join_error_placeholder.dart';
+import 'package:teilo/features/invites/data/invite_flow_repository.dart';
+import 'package:teilo/features/invites/presentation/invite_expired_screen.dart';
+import 'package:teilo/features/invites/presentation/join_preview_screen.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
+import '../features/invites/invite_test_helpers.dart';
 import 'router_test_helpers.dart';
 
 void main() {
@@ -162,6 +164,11 @@ void main() {
         tester,
         authState: const AuthState.bootstrapping(),
         bootState: const BootState.loading(),
+        extraOverrides: [
+          inviteFlowRepositoryProvider.overrideWithValue(
+            FakeInviteFlowRepository(previewResult: fixtureInvitePreview()),
+          ),
+        ],
       );
       expect(harness.path, '/boot');
 
@@ -174,7 +181,8 @@ void main() {
       harness.boot.emit(const BootState.readyAuthenticated(testAuthUser));
       await tester.pumpAndSettle();
       expect(harness.path, '/invite/tok-splash');
-      expect(find.byType(InviteJoinPlaceholderScreen), findsOneWidget);
+      expect(find.byType(JoinPreviewScreen), findsOneWidget);
+      expect(find.text('Porto Spring'), findsOneWidget);
     });
 
     testWidgets('boot preserves recovery deep link query until ready', (
@@ -209,6 +217,11 @@ void main() {
         tester,
         authState: const AuthState.signedOut(),
         bootState: const BootState.readySignedOut(),
+        extraOverrides: [
+          inviteFlowRepositoryProvider.overrideWithValue(
+            FakeInviteFlowRepository(previewResult: fixtureInvitePreview()),
+          ),
+        ],
       );
 
       harness.router.go('/invite/invite-token-1');
@@ -225,7 +238,7 @@ void main() {
       harness.boot.emit(const BootState.readyAuthenticated(testAuthUser));
       await tester.pumpAndSettle();
       expect(harness.path, '/invite/invite-token-1');
-      expect(find.byType(InviteJoinPlaceholderScreen), findsOneWidget);
+      expect(find.byType(JoinPreviewScreen), findsOneWidget);
     });
 
     testWidgets('/join/:token preserves redirect through sign-in', (
@@ -235,6 +248,11 @@ void main() {
         tester,
         authState: const AuthState.signedOut(),
         bootState: const BootState.readySignedOut(),
+        extraOverrides: [
+          inviteFlowRepositoryProvider.overrideWithValue(
+            FakeInviteFlowRepository(previewResult: fixtureInvitePreview()),
+          ),
+        ],
       );
 
       harness.router.go('/join/join-token-2');
@@ -246,10 +264,10 @@ void main() {
       harness.boot.emit(const BootState.readyAuthenticated(testAuthUser));
       await tester.pumpAndSettle();
       expect(harness.path, '/join/join-token-2');
-      expect(find.byType(InviteJoinPlaceholderScreen), findsOneWidget);
+      expect(find.byType(JoinPreviewScreen), findsOneWidget);
     });
 
-    testWidgets('auth routes expose all placeholder screens', (tester) async {
+    testWidgets('auth routes expose all auth screens', (tester) async {
       final harness = await pumpTeiloRouter(
         tester,
         authState: const AuthState.signedOut(),
@@ -270,10 +288,7 @@ void main() {
         ),
         '/server': (path: '/server', screen: ServerAddressScreen),
         '/auth/callback': (path: '/check-email', screen: CheckEmailScreen),
-        '/join-error': (
-          path: '/join-error',
-          screen: JoinErrorPlaceholderScreen,
-        ),
+        '/join-error': (path: '/join-error', screen: InviteExpiredScreen),
       };
       for (final entry in routes.entries) {
         harness.router.go(entry.key);
@@ -283,7 +298,7 @@ void main() {
       }
     });
 
-    testWidgets('route params and query tabs propagate to placeholders', (
+    testWidgets('route params and query tabs propagate to screens', (
       tester,
     ) async {
       final harness = await pumpTeiloRouter(
