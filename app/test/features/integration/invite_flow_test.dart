@@ -500,6 +500,8 @@ void main() {
       expect(joinedLogs, isNot(contains(_expiredToken)));
       expect(joinedLogs, isNot(contains(_revokedToken)));
       expect(joinedLogs, isNot(contains(_missingToken)));
+      expect(joinedLogs, isNot(contains(_orchardGroupName)));
+      expect(joinedLogs, isNot(contains('Bob')));
       expect(server.handlerErrors, isEmpty);
     },
   );

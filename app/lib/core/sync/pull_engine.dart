@@ -174,6 +174,7 @@ class PullEngine {
   ) async {
     final groupId = change.groupId;
     final now = _now();
+    await removeResyncGroupId(db, groupId);
     final existing = await db.groupMembersDao.getMember(groupId, _userId);
     if (existing != null) {
       await db.groupMembersDao.markLeft(

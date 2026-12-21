@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -187,6 +188,142 @@ void main() {
       });
     },
   );
+
+  test('409 conflict holds notice until snapshot restores and resolves names '
+      'at publication', () async {
+    await runWithFakeBackend(restoredSession: _session, (backend) async {
+      final fixture = seedGroupWithPlan();
+      const local = 'Rejected local title';
+      final snapshotStarted = Completer<void>();
+      final releaseSnapshot = Completer<void>();
+      addTearDown(() {
+        if (!releaseSnapshot.isCompleted) {
+          releaseSnapshot.complete();
+        }
+      });
+      final server = backend.server
+        ..onRequest(
+          'GET',
+          '/v1/sync/bootstrap',
+          (_) => ScriptedHttpResponse.json(fixture.bootstrap().toJson()),
+        )
+        ..onRequest('PATCH', '/v1/expenses/$seedGroceriesId', (_) async {
+          return ScriptedHttpResponse.problem(<String, dynamic>{
+            'type': 'https://teilo.example.com/problems/conflict',
+            'title': 'Conflict',
+            'status': 409,
+            'code': 'conflict_version',
+            'actor_id': seedBobId,
+            'current_version': 4,
+            'current_deleted': false,
+          }, statusCode: 409);
+        })
+        ..onRequest('GET', '/v1/groups/$seedGroupId/snapshot', (_) async {
+          if (!snapshotStarted.isCompleted) {
+            snapshotStarted.complete();
+          }
+          await releaseSnapshot.future;
+          return ScriptedHttpResponse.json(
+            fixture
+                .snapshot(
+                  expenseList: fixture.expenses(
+                    versionOverride: 4,
+                    groceriesDescription: 'Server groceries',
+                  ),
+                )
+                .toJson(),
+          );
+        })
+        ..onRequest(
+          'GET',
+          '/v1/sync',
+          (_) => ScriptedHttpResponse.json(_emptyPull().toJson()),
+        );
+
+      await backend.boot();
+      await waitFor(
+        () => backend.bootState is BootReadyAuthenticated,
+        description: 'signed-in boot ready',
+      );
+      backend
+        ..keepAlive(expensesRepositoryProvider)
+        ..keepAlive(syncControllerProvider)
+        ..keepAlive(noticeControllerProvider);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final published = <({NoticeEvent event, NoticeNames names})>[];
+      final captureFutures = <Future<void>>[];
+      final subscription = backend.container.listen(noticeControllerProvider, (
+        previous,
+        next,
+      ) {
+        final current = next.current;
+        if (current == null || current == previous?.current) {
+          return;
+        }
+        captureFutures.add(
+          resolveNoticeNames(db: backend.db, event: current, l10n: l10n).then((
+            names,
+          ) {
+            published.add((event: current, names: names));
+          }),
+        );
+      });
+      addTearDown(subscription.close);
+
+      final draft = await _localDraft(backend, title: local);
+      await backend.container
+          .read(expensesRepositoryProvider)
+          .update(seedGroceriesId, draft, 1);
+      await snapshotStarted.future.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(
+        backend.container.read(noticeControllerProvider).current,
+        isNull,
+        reason: 'notice must wait for snapshot restoration',
+      );
+      expect(published, isEmpty);
+
+      releaseSnapshot.complete();
+      const expectedNotice = ConflictNotice(
+        entityType: 'expense',
+        actorUserId: seedBobId,
+        currentVersion: 4,
+        currentDeleted: false,
+        groupId: seedGroupId,
+        entityId: seedGroceriesId,
+        problemCode: 'conflict_version',
+      );
+      await waitFor(() async {
+        final notice = backend.container.read(noticeControllerProvider).current;
+        final rows = await backend.db.outboxDao.getAll();
+        return rows.isEmpty &&
+            notice == expectedNotice &&
+            backend.syncState.status == const SyncStatus.idle() &&
+            backend.syncState.lastSyncedAt != null;
+      }, description: 'conflict notice published after restore');
+      await waitFor(
+        () => published.isNotEmpty,
+        description: 'notice names resolved at publication',
+      );
+      await Future.wait(captureFutures);
+
+      final captured = published.single;
+      expect(captured.event, expectedNotice);
+      expect(captured.names.actorName, 'Bob');
+      expect(captured.names.itemName, 'Server groceries');
+      final copy = noticeCopyForEvent(
+        l10n,
+        captured.event,
+        names: captured.names,
+      );
+      expect(
+        copy,
+        'Server groceries was changed by Bob; your edit was not applied.',
+      );
+      expect(copy, isNot(contains(local)));
+      expect(server.handlerErrors, isEmpty);
+    });
+  });
 
   test('409 conflict with unknown actor falls back to Someone', () async {
     await runWithFakeBackend(restoredSession: _session, (backend) async {

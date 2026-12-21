@@ -7,15 +7,20 @@ import 'package:teilo/core/api/api.dart' as api;
 import 'package:teilo/core/auth/auth_gateway.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
+import 'package:teilo/core/ledger/balance_calculator.dart'
+    show ExpenseLedgerRow;
 import 'package:teilo/core/ledger/debt_simplifier.dart';
+import 'package:teilo/core/ledger/group_ledger.dart';
 import 'package:teilo/core/sync/outbox.dart';
 import 'package:teilo/core/sync/sync_state.dart';
+import 'package:teilo/core/time/operational_timings.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/settle/data/settle_repository.dart';
 import 'package:teilo/features/settle/presentation/settle_up_screen.dart';
 import 'package:teilo/features/settle/presentation/widgets/payment_lane.dart';
 import 'package:teilo/features/settle/presentation/widgets/settlement_row.dart';
 
+import '../../core/database/database_test_utils.dart';
 import '../../support/fake_backend.dart';
 import '../../support/scripted_api_server.dart';
 import '../../support/seed.dart';
@@ -213,13 +218,20 @@ void main() {
       expect(find.byKey(const Key('record-all-overlay')), findsOneWidget);
       expect(find.byKey(const Key('record-all-check')), findsOneWidget);
       expect(find.text('2 payments · Cabin Weekend'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 1400));
-      for (var i = 0; i < 40; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 2)),
-        );
-        await tester.pump(const Duration(milliseconds: 10));
-      }
+      await tester.pump(
+        OperationalTimings.settleRecordedOverlayHold +
+            const Duration(milliseconds: 1),
+      );
+      await pumpBackendUntil(
+        tester,
+        () =>
+            backendRouterPath(backend) == '/groups/$seedGroupId' &&
+            backendRouterUri(backend).queryParameters['tab'] == 'payments' &&
+            find.byType(SettlementRow).evaluate().length == 2 &&
+            find.text('Syncing · ').evaluate().length == 2,
+        timeout: const Duration(seconds: 10),
+        description: 'record all writes rows and returns to Payments',
+      );
       final recordedSettlements = await tester.runAsync(
         () => backend.db.settlementsDao.getSettlements(seedGroupId),
       );
@@ -228,30 +240,22 @@ void main() {
         () => backend.db.outboxDao.getAll(),
       );
       expect(recordedOutbox, hasLength(3));
-      await pumpFrames(tester, frames: 12);
-      expect(find.byType(SettlementRow), findsNWidgets(2));
-      expect(find.text('Syncing · '), findsNWidgets(2));
       expect(find.byKey(const Key('group-fab')), findsNothing);
-      expect(backendRouterPath(backend), '/groups/$seedGroupId');
-      expect(backendRouterUri(backend).queryParameters['tab'], 'payments');
 
-      final pendingBefore = await backend.db.outboxDao.getAll();
-      expect(pendingBefore.map((row) => row.scopeKey).toList(), <String>[
-        OutboxScopeKeys.group(seedGroupId),
-        for (final row in pendingBefore.skip(1)) row.scopeKey,
-      ]);
+      final pendingBefore = (await tester.runAsync(
+        () => backend.db.outboxDao.getAll(),
+      ))!;
       expect(pendingBefore, hasLength(3));
-      expect(pendingBefore[0].entityType, OutboxEntityTypes.group);
-      expect(
-        pendingBefore
-            .skip(1)
-            .every(
-              (row) =>
-                  row.entityType == OutboxEntityTypes.settlement &&
-                  row.op == OutboxOps.create,
-            ),
-        isTrue,
-      );
+      expect(pendingBefore.first.scopeKey, OutboxScopeKeys.group(seedGroupId));
+      expect(pendingBefore.first.entityType, OutboxEntityTypes.group);
+      for (final row in pendingBefore.skip(1)) {
+        expect(row.entityType, OutboxEntityTypes.settlement);
+        expect(row.op, OutboxOps.create);
+        expect(
+          row.scopeKey,
+          OutboxScopeKeys.settlement(seedGroupId, row.entityId),
+        );
+      }
       final opIds = <String>[for (final row in pendingBefore) row.opId];
       final settlementIds = <String>[
         for (final row in pendingBefore.skip(1)) row.entityId,
@@ -349,6 +353,50 @@ void main() {
       expect(finalBalances.plan, isEmpty);
       expect(finalBalances.netRows.every((row) => row.netMinor == 0), isTrue);
       expect(server.handlerErrors, isEmpty);
+    },
+  );
+
+  test(
+    'seedGroupWithPlan seeds a three-member simplified/direct fixture',
+    () async {
+      final db = openTestDatabase();
+      addTearDown(db.close);
+      final fixture = seedGroupWithPlan();
+      await fixture.seed(db);
+
+      final group = await db.groupsDao.getGroup(seedGroupId);
+      expect(group, isNotNull);
+      expect(group!.name, seedGroupName);
+      expect(group.simplifyDebts, isTrue);
+      expect(await db.profilesDao.getProfile(seedSelfId), isNotNull);
+      expect(await db.profilesDao.getProfile(seedBobId), isNotNull);
+      expect(await db.profilesDao.getProfile(seedCaraId), isNotNull);
+      expect(await db.groupMembersDao.getMembers(seedGroupId), hasLength(3));
+      expect(await db.activitiesDao.getActivities(seedGroupId), hasLength(1));
+      final expenses = await db.expensesDao.getExpenses(seedGroupId);
+      expect(expenses, hasLength(2));
+      final ledgerRows = <ExpenseLedgerRow>[];
+      for (final expense in expenses) {
+        final payers = <String, int>{
+          for (final payer in await db.expensesDao.getPayers(expense.id))
+            payer.userId: payer.amountMinor,
+        };
+        final splits = <String, int>{
+          for (final split in await db.expensesDao.getSplits(expense.id))
+            split.userId: split.amountMinor,
+        };
+        ledgerRows.add(ExpenseLedgerRow(payers: payers, splits: splits));
+      }
+      final ledger = GroupLedger(
+        members: const <String>[seedSelfId, seedBobId, seedCaraId],
+        expenses: ledgerRows,
+        currentUserId: seedSelfId,
+      );
+      expect(ledger.standWhere(seedSelfId), 1200);
+      expect(ledger.standWhere(seedBobId), 600);
+      expect(ledger.standWhere(seedCaraId), -1800);
+      expect(ledger.plan(true), hasLength(2));
+      expect(ledger.plan(false), hasLength(3));
     },
   );
 

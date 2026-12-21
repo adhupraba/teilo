@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart';
 import 'package:teilo/core/api/failures.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/time/clock.dart';
@@ -136,11 +137,46 @@ Future<bool> hasPendingOutboxForGroup(AppDatabase db, String groupId) async {
   return (await query.get()).isNotEmpty;
 }
 
+/// Returns group ids where [userId] is already marked left locally.
+Future<Set<String>> readLocallyLeftGroupIds(
+  AppDatabase db,
+  String? userId,
+) async {
+  if (userId == null || userId.isEmpty) {
+    return <String>{};
+  }
+  final rows = await (db.select(
+    db.groupMembers,
+  )..where((row) => row.userId.equals(userId) & row.leftAt.isNotNull())).get();
+  return <String>{for (final row in rows) row.groupId};
+}
+
+/// Whether [groupId] is already marked left locally for [userId].
+Future<bool> isLocallyLeftGroup(
+  AppDatabase db,
+  String groupId,
+  String? userId,
+) async {
+  if (userId == null || userId.isEmpty) {
+    return false;
+  }
+  final row =
+      await (db.select(db.groupMembers)..where(
+            (row) =>
+                row.groupId.equals(groupId) &
+                row.userId.equals(userId) &
+                row.leftAt.isNotNull(),
+          ))
+          .getSingleOrNull();
+  return row != null;
+}
+
 /// Refreshes every queued group id, removing each id that succeeds.
 ///
-/// Transient failures and ids with pending outbox rows stay queued for the
-/// next sync run; terminal failures clear the queue entry and reconcile local
-/// state.
+/// Locally left groups are dropped from the queue without fetching a snapshot
+/// so read-only history cannot be rewritten or deleted. Transient failures and
+/// ids with pending outbox rows stay queued for the next sync run; terminal
+/// failures clear the queue entry and reconcile local state.
 Future<void> drainResyncGroupIds({
   required AppDatabase db,
   required GroupSnapshotRefresher refresher,
@@ -148,8 +184,13 @@ Future<void> drainResyncGroupIds({
   TeiloClock? clock,
 }) async {
   final ids = await readResyncGroupIds(db);
+  final leftGroups = await readLocallyLeftGroupIds(db, userId);
   final now = (clock ?? const SystemClock()).now().toUtc();
   for (final groupId in ids) {
+    if (leftGroups.contains(groupId)) {
+      await removeResyncGroupId(db, groupId);
+      continue;
+    }
     try {
       await refresher.refresh(groupId);
       if (!await hasPendingOutboxForGroup(db, groupId)) {

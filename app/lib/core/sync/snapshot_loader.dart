@@ -35,6 +35,10 @@ class ApiGroupSnapshotRefresher implements GroupSnapshotRefresher {
 
   @override
   Future<void> refresh(String groupId) async {
+    if (await isLocallyLeftGroup(_db, groupId, _userId)) {
+      await removeResyncGroupId(_db, groupId);
+      return;
+    }
     final SnapshotResponse snapshot;
     try {
       snapshot = await _loader.fetchGroupSnapshot(groupId);

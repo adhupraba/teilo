@@ -399,6 +399,23 @@ void main() {
       expect(await readResyncGroupIds(db), isEmpty);
     });
 
+    test('drain skips locally left groups and keeps history intact', () async {
+      await seedGroup(db);
+      await seedMember(db, leftAt: testNow);
+      await seedExpense(db);
+      await addResyncGroupId(db, 'g1');
+      final refresher = FakeGroupSnapshotRefresher();
+
+      await drainResyncGroupIds(db: db, refresher: refresher, userId: 'u1');
+
+      expect(refresher.calls, isEmpty);
+      expect(await readResyncGroupIds(db), isEmpty);
+      final own = await db.groupMembersDao.getMember('g1', 'u1');
+      expect(own!.leftAt, isNotNull);
+      expect(await db.groupsDao.getGroup('g1'), isNotNull);
+      expect(await db.expensesDao.getExpense('e1'), isNotNull);
+    });
+
     test(
       'drain clears terminal failures and keeps transient ones queued',
       () async {

@@ -1,15 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/core/api/api.dart' as api;
 import 'package:teilo/core/auth/auth_gateway.dart';
 import 'package:teilo/core/config/boot_controller.dart';
+import 'package:teilo/core/sync/group_snapshot_refresher.dart';
 import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/features/expenses/data/expenses_repository.dart';
 import 'package:teilo/features/expenses/domain/expense_draft.dart';
+import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/groups_screen.dart';
 
@@ -297,4 +300,91 @@ void main() {
       expect(server.handlerErrors, isEmpty);
     },
   );
+
+  test('local leave clears resync queue and queued resync never snapshots left '
+      'group history', () async {
+    final previousOverrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() {
+      HttpOverrides.global = previousOverrides;
+    });
+    await runWithFakeBackend(restoredSession: _session, (backend) async {
+      final fixture = seedGroupWithPlan();
+      final server = backend.server
+        ..onRequest(
+          'GET',
+          '/v1/sync/bootstrap',
+          (_) => ScriptedHttpResponse.json(fixture.bootstrap().toJson()),
+        )
+        ..onRequest(
+          'DELETE',
+          '/v1/groups/$seedGroupId/members/$seedSelfId',
+          (_) => ScriptedHttpResponse.json(
+            const api.DeletedEntity(
+              id: seedSelfId,
+              deleted: true,
+              version: 2,
+            ).toJson(),
+          ),
+        )
+        ..onRequest(
+          'GET',
+          '/v1/groups/$seedGroupId/snapshot',
+          (_) => ScriptedHttpResponse.json(fixture.snapshot().toJson()),
+        )
+        ..onRequest(
+          'GET',
+          '/v1/sync',
+          (_) => ScriptedHttpResponse.json(
+            const api.SyncPullResponse(
+              cursor: 11,
+              hasMore: false,
+              changes: <api.SyncChange>[],
+            ).toJson(),
+          ),
+        );
+
+      await backend.boot();
+      await waitFor(
+        () => backend.bootState is BootReadyAuthenticated,
+        description: 'signed-in boot ready',
+      );
+      backend.keepAlive(groupsRepositoryProvider);
+      await addResyncGroupId(backend.db, seedGroupId);
+      await backend.container
+          .read(groupsRepositoryProvider)
+          .leaveGroup(seedGroupId);
+      expect(await readResyncGroupIds(backend.db), isEmpty);
+      await waitFor(() async {
+        final rows = await backend.db.outboxDao.getAll();
+        return rows.isEmpty &&
+            backend.syncState.status == const SyncStatus.idle();
+      }, description: 'leave request drains');
+
+      await addResyncGroupId(backend.db, seedGroupId);
+      await backend.syncNow();
+      expect(await readResyncGroupIds(backend.db), isEmpty);
+      expect(
+        server.recordedRequests.where(
+          (request) =>
+              request.method == 'GET' &&
+              request.path == '/v1/groups/$seedGroupId/snapshot',
+        ),
+        isEmpty,
+      );
+      final membership = await backend.db.groupMembersDao.getMember(
+        seedGroupId,
+        seedSelfId,
+      );
+      expect(membership, isNotNull);
+      expect(membership!.leftAt, isNotNull);
+      expect(await backend.db.groupsDao.getGroup(seedGroupId), isNotNull);
+      expect(
+        await backend.db.expensesDao.getExpenses(seedGroupId),
+        hasLength(2),
+      );
+      expect(await readResyncGroupIds(backend.db), isEmpty);
+      expect(server.handlerErrors, isEmpty);
+    });
+  });
 }

@@ -221,6 +221,7 @@ class PushEngine {
         await _db.outboxDao.deleteByScopeKey(row.scopeKey);
       }
       if (rejection.restore == RestoreTarget.markGroupLeft && groupId != null) {
+        await removeResyncGroupId(_db, groupId);
         final existing = await _db.groupMembersDao.getMember(groupId, _userId);
         if (existing != null) {
           final now = _now();
