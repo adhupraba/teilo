@@ -50,7 +50,7 @@ docs/design/
 │   └── app.js           small template runtime + prototype logic (data, ledger, screens)
 └── screens/
     ├── ios/             45 stills (iPhone · iOS 27 Liquid Glass), 780×1688 @2x
-    └── android/         15 stills (Android Kern bar), 780×1688 @2x
+    └── android/         16 stills (Android Kern bar), 780×1688 @2x
 ```
 
 Mock-up source notes:
@@ -144,9 +144,9 @@ checked in: capture `#device` at 390×844 CSS px with `deviceScaleFactor` 2 from
 `account`, `profile`, `notifications`, `sync-sheet`, `signout-sheet`, `left-groups`,
 `left-group-readonly`, `about`.
 
-**Android (`screens/android/`, 15):**
+**Android (`screens/android/`, 16):**
 `welcome`, `signin`, `groups`, `group-expenses`, `group-balances`, `add-expense`, `settle-up`, `edit-payment`, `confirm-delete-payment`,
-`group-settings`, `members-invites`, `share-invite`, `activity`, `account`, `notifications`.
+`group-settings`, `members-invites`, `share-invite`, `invite-expired`, `activity`, `account`, `notifications`.
 
 Notable state stills: `boot` (branded loading), `groups-empty` (`empty-account` jump),
 `group-empty` (invite empty state), `groups-offline`, `groups-retrying`, `group-conflict`

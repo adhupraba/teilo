@@ -33,11 +33,14 @@ class PlatformAppLinks implements AppLinksPlatform {
 /// Application link listener implementing Phase 3's [AppLinkListener].
 ///
 /// Owns the platform `app_links` stream subscription and initial-link read,
-/// forwards links to the router (which parses auth callback, password reset
-/// and later invite/join targets) and releases resources exactly once.
+/// forwards links to the router (which parses auth callback, password reset,
+/// invite and join targets) and releases resources exactly once. Invite/join
+/// authentication redirects, token retention and generic error routing are
+/// owned by the router and invite flow screens; FCM data taps are routed by
+/// Task 14's `NotificationRouter`.
 ///
-/// Link URIs are never logged because invite and auth query parameters are
-/// sensitive. Only error runtime types are logged in debug builds.
+/// Link URIs are never logged because invite tokens and auth query parameters
+/// are sensitive. Only error runtime types are logged in debug builds.
 class AppLinksService implements AppLinkListener {
   /// Creates an app-links service, optionally with an injected [platform] and
   /// debug log sink.

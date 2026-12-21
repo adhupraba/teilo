@@ -132,7 +132,85 @@ class AppLocalizationsEn extends AppLocalizations {
   String get joinInvitedTitle => 'You\'re invited';
 
   @override
+  String get joinLoading => 'Loading invite…';
+
+  @override
+  String joinLede(String name) {
+    return '$name invited you to join this group.';
+  }
+
+  @override
+  String get joinMembersLabel => 'Members';
+
+  @override
+  String joinMembersAfterJoin(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members after you join',
+      one: '1 member after you join',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get joinCurrencyLabel => 'Currency';
+
+  @override
+  String joinCurrencyValue(String code) {
+    return '$code · one currency for this group';
+  }
+
+  @override
+  String get joinSignedInAs => 'Signed in as';
+
+  @override
+  String get joinSignedInFallback => 'your account';
+
+  @override
+  String joinCta(String group) {
+    return 'Join $group';
+  }
+
+  @override
+  String get joinJoining => 'Joining…';
+
+  @override
+  String get joinNotNow => 'Not now';
+
+  @override
+  String joinNote(String currency) {
+    return 'Joining makes you an active member. You’ll see expenses, balances and payments in $currency only.';
+  }
+
+  @override
+  String get joinNetworkError =>
+      'Couldn\'t load this invite. Check your connection and try again.';
+
+  @override
+  String get joinJoinError =>
+      'Couldn\'t join the group. Check your connection and try again.';
+
+  @override
   String get inviteExpiredTitle => 'This invite has expired';
+
+  @override
+  String get inviteExpiredBody =>
+      'The link is expired, revoked or has reached its maximum number of uses. Ask a group member for a new link.';
+
+  @override
+  String get inviteExpiredNote =>
+      'Invite links expire after 7 days by default and can be revoked at any time by any member of the group.';
+
+  @override
+  String get inviteInvalidTitle => 'This invite link doesn\'t work';
+
+  @override
+  String get inviteInvalidBody =>
+      'The link is invalid or no longer available. Ask a group member for a new link.';
+
+  @override
+  String get inviteBackToGroups => 'Back to Groups';
 
   @override
   String get authCallbackTitle => 'Confirming your email';

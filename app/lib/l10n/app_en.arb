@@ -158,11 +158,102 @@
   },
   "joinInvitedTitle": "You're invited",
   "@joinInvitedTitle": {
-    "description": "Placeholder title for the Join group preview route."
+    "description": "Mono brand label on the Join group preview screen."
+  },
+  "joinLoading": "Loading invite…",
+  "@joinLoading": {
+    "description": "Inline loading label while the invite preview is fetched."
+  },
+  "joinLede": "{name} invited you to join this group.",
+  "@joinLede": {
+    "description": "Centered lede under the group name on Join group preview.",
+    "placeholders": {
+      "name": {"type": "String", "example": "Bob"}
+    }
+  },
+  "joinMembersLabel": "Members",
+  "@joinMembersLabel": {
+    "description": "Left label on the Members row of the Join preview info tile."
+  },
+  "joinMembersAfterJoin": "{count, plural, =1{1 member after you join} other{{count} members after you join}}",
+  "@joinMembersAfterJoin": {
+    "description": "Member count after accepting the invite, shown beside the avatar stack.",
+    "placeholders": {
+      "count": {"type": "int", "example": "3"}
+    }
+  },
+  "joinCurrencyLabel": "Currency",
+  "@joinCurrencyLabel": {
+    "description": "Left label on the Currency row of the Join preview info tile."
+  },
+  "joinCurrencyValue": "{code} · one currency for this group",
+  "@joinCurrencyValue": {
+    "description": "Currency row value naming the group's single currency.",
+    "placeholders": {
+      "code": {"type": "String", "example": "EUR"}
+    }
+  },
+  "joinSignedInAs": "Signed in as",
+  "@joinSignedInAs": {
+    "description": "Left label on the Signed in as row of the Join preview info tile."
+  },
+  "joinSignedInFallback": "your account",
+  "@joinSignedInFallback": {
+    "description": "Fallback for the signed-in email when the session has no email available."
+  },
+  "joinCta": "Join {group}",
+  "@joinCta": {
+    "description": "Primary CTA on Join group preview naming the target group.",
+    "placeholders": {
+      "group": {"type": "String", "example": "Porto Spring"}
+    }
+  },
+  "joinJoining": "Joining…",
+  "@joinJoining": {
+    "description": "Busy CTA label while accepting an invite."
+  },
+  "joinNotNow": "Not now",
+  "@joinNotNow": {
+    "description": "Tall secondary key on Join group preview that returns to Groups."
+  },
+  "joinNote": "Joining makes you an active member. You’ll see expenses, balances and payments in {currency} only.",
+  "@joinNote": {
+    "description": "Centered note at the bottom of Join group preview.",
+    "placeholders": {
+      "currency": {"type": "String", "example": "EUR"}
+    }
+  },
+  "joinNetworkError": "Couldn't load this invite. Check your connection and try again.",
+  "@joinNetworkError": {
+    "description": "Inline error card when the invite preview cannot be fetched offline or on the network."
+  },
+  "joinJoinError": "Couldn't join the group. Check your connection and try again.",
+  "@joinJoinError": {
+    "description": "Inline error card when accepting the invite fails offline or on the network."
   },
   "inviteExpiredTitle": "This invite has expired",
   "@inviteExpiredTitle": {
-    "description": "Generic heading on the invite error route."
+    "description": "Generic heading on the expired/revoked/exhausted invite error screen."
+  },
+  "inviteExpiredBody": "The link is expired, revoked or has reached its maximum number of uses. Ask a group member for a new link.",
+  "@inviteExpiredBody": {
+    "description": "Generic copy on the expired invite error screen, with no inviter or group data."
+  },
+  "inviteExpiredNote": "Invite links expire after 7 days by default and can be revoked at any time by any member of the group.",
+  "@inviteExpiredNote": {
+    "description": "Centered note under the invite error screen actions."
+  },
+  "inviteInvalidTitle": "This invite link doesn't work",
+  "@inviteInvalidTitle": {
+    "description": "Heading on the invalid invite link error screen."
+  },
+  "inviteInvalidBody": "The link is invalid or no longer available. Ask a group member for a new link.",
+  "@inviteInvalidBody": {
+    "description": "Generic copy on the invalid invite link error screen, with no group data."
+  },
+  "inviteBackToGroups": "Back to Groups",
+  "@inviteBackToGroups": {
+    "description": "Action on the invite error screen returning to the Groups tab."
   },
   "authCallbackTitle": "Confirming your email",
   "@authCallbackTitle": {

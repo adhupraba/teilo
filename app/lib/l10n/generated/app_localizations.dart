@@ -325,17 +325,131 @@ abstract class AppLocalizations {
   /// **'About'**
   String get aboutTitle;
 
-  /// Placeholder title for the Join group preview route.
+  /// Mono brand label on the Join group preview screen.
   ///
   /// In en, this message translates to:
   /// **'You\'re invited'**
   String get joinInvitedTitle;
 
-  /// Generic heading on the invite error route.
+  /// Inline loading label while the invite preview is fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading invite…'**
+  String get joinLoading;
+
+  /// Centered lede under the group name on Join group preview.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} invited you to join this group.'**
+  String joinLede(String name);
+
+  /// Left label on the Members row of the Join preview info tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get joinMembersLabel;
+
+  /// Member count after accepting the invite, shown beside the avatar stack.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member after you join} other{{count} members after you join}}'**
+  String joinMembersAfterJoin(int count);
+
+  /// Left label on the Currency row of the Join preview info tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get joinCurrencyLabel;
+
+  /// Currency row value naming the group's single currency.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} · one currency for this group'**
+  String joinCurrencyValue(String code);
+
+  /// Left label on the Signed in as row of the Join preview info tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as'**
+  String get joinSignedInAs;
+
+  /// Fallback for the signed-in email when the session has no email available.
+  ///
+  /// In en, this message translates to:
+  /// **'your account'**
+  String get joinSignedInFallback;
+
+  /// Primary CTA on Join group preview naming the target group.
+  ///
+  /// In en, this message translates to:
+  /// **'Join {group}'**
+  String joinCta(String group);
+
+  /// Busy CTA label while accepting an invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Joining…'**
+  String get joinJoining;
+
+  /// Tall secondary key on Join group preview that returns to Groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get joinNotNow;
+
+  /// Centered note at the bottom of Join group preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Joining makes you an active member. You’ll see expenses, balances and payments in {currency} only.'**
+  String joinNote(String currency);
+
+  /// Inline error card when the invite preview cannot be fetched offline or on the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this invite. Check your connection and try again.'**
+  String get joinNetworkError;
+
+  /// Inline error card when accepting the invite fails offline or on the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t join the group. Check your connection and try again.'**
+  String get joinJoinError;
+
+  /// Generic heading on the expired/revoked/exhausted invite error screen.
   ///
   /// In en, this message translates to:
   /// **'This invite has expired'**
   String get inviteExpiredTitle;
+
+  /// Generic copy on the expired invite error screen, with no inviter or group data.
+  ///
+  /// In en, this message translates to:
+  /// **'The link is expired, revoked or has reached its maximum number of uses. Ask a group member for a new link.'**
+  String get inviteExpiredBody;
+
+  /// Centered note under the invite error screen actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite links expire after 7 days by default and can be revoked at any time by any member of the group.'**
+  String get inviteExpiredNote;
+
+  /// Heading on the invalid invite link error screen.
+  ///
+  /// In en, this message translates to:
+  /// **'This invite link doesn\'t work'**
+  String get inviteInvalidTitle;
+
+  /// Generic copy on the invalid invite link error screen, with no group data.
+  ///
+  /// In en, this message translates to:
+  /// **'The link is invalid or no longer available. Ask a group member for a new link.'**
+  String get inviteInvalidBody;
+
+  /// Action on the invite error screen returning to the Groups tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Groups'**
+  String get inviteBackToGroups;
 
   /// Placeholder title for the auth callback route.
   ///
