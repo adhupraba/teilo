@@ -35,13 +35,21 @@ import 'package:teilo/l10n/generated/app_localizations.dart'
 /// Expense detail pushed screen (§5.14).
 class ExpenseDetailScreen extends ConsumerStatefulWidget {
   /// Creates the Expense detail screen for [groupId] and [expenseId].
-  const new({super.key, required this.groupId, required this.expenseId});
+  const new({
+    super.key,
+    required this.groupId,
+    required this.expenseId,
+    this.left = false,
+  });
 
   /// Owning group id from the route path.
   final String groupId;
 
   /// Expense id from the route path.
   final String expenseId;
+
+  /// Forces read-only left-group mode even if the membership is still active.
+  final bool left;
 
   @override
   ConsumerState<ExpenseDetailScreen> createState() =>
@@ -161,7 +169,13 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _TopBar(title: l10n.expenseDetailTitle, onBack: _goBack),
+              _TopBar(
+                title: widget.left
+                    ? l10n.groupTopbarLeft
+                    : l10n.expenseDetailTitle,
+                left: widget.left,
+                onBack: _goBack,
+              ),
               const SizedBox(height: TeiloSpacing.x8),
               if (state.isError)
                 _NotFoundCard(onBack: _goBack)
@@ -184,6 +198,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
         }
       }
     }
+    final readOnly = data.left || widget.left;
     if (rows == null || row == null) {
       return Scaffold(
         key: const Key('expense-detail-screen'),
@@ -195,7 +210,10 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               _TopBar(
-                title: l10n.expenseDetailTopbarTitle(data.group.name),
+                title: readOnly
+                    ? l10n.groupTopbarLeft
+                    : l10n.expenseDetailTopbarTitle(data.group.name),
+                left: readOnly,
                 onBack: _goBack,
               ),
               const SizedBox(height: TeiloSpacing.x8),
@@ -244,9 +262,9 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
               0,
               _TopBar(
                 title: l10n.expenseDetailTopbarTitle(data.group.name),
-                left: data.left,
+                left: readOnly,
                 onBack: _goBack,
-                onEdit: data.left ? null : _openEdit,
+                onEdit: readOnly ? null : _openEdit,
               ),
             ),
             const SizedBox(height: TeiloSpacing.x6),
@@ -257,7 +275,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                 currency: data.currency,
                 profiles: data.profiles,
                 currentUserId: data.currentUserId,
-                left: data.left,
+                left: readOnly,
                 highlight: highlight,
                 now: now,
               ),
@@ -284,7 +302,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                 expenseId: widget.expenseId,
                 profiles: data.profiles,
                 currentUserId: data.currentUserId,
-                readOnly: data.left,
+                readOnly: readOnly,
               ),
             ),
             const SizedBox(height: TeiloSpacing.x5),
@@ -295,7 +313,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                 row: resolvedRow,
                 profiles: data.profiles,
                 currentUserId: data.currentUserId,
-                readOnly: data.left,
+                readOnly: readOnly,
                 onDelete: () {
                   if (!_deleting) {
                     unawaited(_askDelete());

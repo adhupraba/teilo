@@ -132,9 +132,11 @@ abstract final class TeiloRoutes {
   }
 
   /// Returns the expense detail location for [groupId] and [expenseId].
-  static String expense(String groupId, String expenseId) {
-    return '$groups/${Uri.encodeComponent(groupId)}/expenses/'
+  static String expense(String groupId, String expenseId, {bool left = false}) {
+    final base =
+        '$groups/${Uri.encodeComponent(groupId)}/expenses/'
         '${Uri.encodeComponent(expenseId)}';
+    return left ? '$base?left=1' : base;
   }
 
   /// Returns the edit-expense modal route location for [groupId] and
@@ -326,6 +328,7 @@ List<RouteBase> buildTeiloRoutes() {
                         ExpenseDetailScreen(
                           groupId: state.pathParameters['groupId']!,
                           expenseId: state.pathParameters['expenseId']!,
+                          left: state.uri.queryParameters['left'] == '1',
                         ),
                         kind: TeiloTransitionKind.push,
                       ),

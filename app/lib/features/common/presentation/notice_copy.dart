@@ -48,7 +48,8 @@ String? accountNoticeCopy(AppLocalizations l10n, NoticeEvent event) {
   return switch (event) {
     ProfileSavedNotice() => l10n.profileSavedNotice,
     AccountDeletedNotice() => l10n.accountDeletedNotice,
-    AccountDeleteFailedNotice() => l10n.accountDeleteError,
+    AccountDeleteFailedNotice(:final offline) =>
+      offline ? l10n.accountDeleteError : l10n.accountDeleteServerError,
     _ => null,
   };
 }

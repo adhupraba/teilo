@@ -29,6 +29,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
   bool _initialized = false;
   bool _suppressName = false;
   bool _saving = false;
+  String? _saveError;
   int _selectedColor = 0;
 
   @override
@@ -107,6 +108,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     }
     setState(() {
       _saving = true;
+      _saveError = null;
     });
     try {
       await ref
@@ -132,8 +134,10 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       if (!mounted) {
         return;
       }
+      final l10n = AppLocalizations.of(context)!;
       setState(() {
         _saving = false;
+        _saveError = l10n.errorUnknown;
       });
     }
   }
@@ -148,10 +152,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     final email = _emailController.text;
     final trimmed = _nameController.text.trim();
     final nameError = _nameError(l10n, trimmed);
-    final initials = profileInitials(
-      trimmed,
-      fallback: profileInitials(email, fallback: l10n.groupsMonogramFallback),
-    );
+    final initials = profileInitials(trimmed, fallback: profileInitials(email));
     final tone = profileAvatarTone(_selectedColor);
     final previewName = trimmed.isEmpty
         ? (profileData?.profile.displayName ?? '')
@@ -262,20 +263,26 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                   ),
                   const SizedBox(height: TeiloSpacing.x7),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: <Widget>[
                       Expanded(
                         child: Text(
                           l10n.profileAvatarColour.toUpperCase(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: TeiloTypography.labelMono,
                         ),
                       ),
                       const SizedBox(width: TeiloSpacing.x4),
-                      Text(
-                        l10n.profileAvatarColourHint.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TeiloTypography.labelMonoSmall.copyWith(
-                          color: TeiloColors.faint,
+                      Flexible(
+                        child: Text(
+                          l10n.profileAvatarColourHint.toUpperCase(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TeiloTypography.labelMonoSmall.copyWith(
+                            color: TeiloColors.faint,
+                          ),
                         ),
                       ),
                     ],
@@ -325,6 +332,16 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     key: const Key('profile-email-note'),
                     style: TeiloTypography.hintText,
                   ),
+                  if (_saveError != null) ...<Widget>[
+                    const SizedBox(height: TeiloSpacing.x4),
+                    Text(
+                      _saveError!,
+                      key: const Key('profile-save-error'),
+                      style: TeiloTypography.labelMonoSmall.copyWith(
+                        color: TeiloColors.rose,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: TeiloSpacing.x6),
                   TeiloCta(
                     l10n.profileSave,
@@ -401,22 +418,16 @@ class _AvatarSwatch extends StatelessWidget {
     final motion = TeiloMotion.resolve(context);
     final tone = TeiloIcons.avatarTones[index];
     final transparent = TeiloColors.paper.withValues(alpha: TeiloAlphas.none);
-    return Semantics(
-      key: Key('profile-swatch-$index-semantics'),
-      container: true,
-      button: true,
+    return TeiloInteractive(
+      key: Key('profile-swatch-$index'),
+      onTap: onTap,
+      semanticLabel: label,
       selected: selected,
-      label: label,
-      excludeSemantics: true,
-      child: TeiloInteractive(
-        key: Key('profile-swatch-$index'),
-        onTap: onTap,
-        semanticLabel: label,
-        selected: selected,
-        borderRadius: TeiloBorders.all(TeiloRadii.key),
-        pressedScale: TeiloComponentMetrics.pressedScaleTile,
-        minWidth: TeiloSizes.colourSwatchSize,
-        minHeight: TeiloSizes.colourSwatchSize,
+      borderRadius: TeiloBorders.all(TeiloRadii.key),
+      pressedScale: TeiloComponentMetrics.pressedScaleTile,
+      minWidth: TeiloSizes.minTouchTarget,
+      minHeight: TeiloSizes.minTouchTarget,
+      child: Center(
         child: AnimatedScale(
           key: Key('profile-swatch-$index-scale'),
           duration: motion.emphasized,

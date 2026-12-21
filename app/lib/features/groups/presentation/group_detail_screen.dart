@@ -137,7 +137,17 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _TopBar(title: l10n.groupDetailTitle, onBack: _goBack),
+              _TopBar(
+                title: widget.left
+                    ? l10n.groupTopbarLeft
+                    : l10n.groupDetailTitle,
+                left: widget.left,
+                onBack: _goBack,
+              ),
+              if (widget.left) ...<Widget>[
+                const SizedBox(height: TeiloSpacing.x4),
+                const StaggeredEntrance(1, _ReadOnlyBar()),
+              ],
               const SizedBox(height: TeiloSpacing.x8),
               if (state.isError)
                 _UnknownGroupErrorCard(
@@ -312,7 +322,9 @@ class _TopBar extends StatelessWidget {
     final backIcon = isIos ? LucideIcons.chevronLeft : LucideIcons.arrowLeft;
     final Widget actions;
     if (onStats == null) {
-      actions = const SizedBox(width: TeiloSizes.minTouchTarget);
+      actions = left
+          ? const _ReadOnlyLockKey()
+          : const SizedBox(width: TeiloSizes.minTouchTarget);
     } else {
       actions = Row(
         mainAxisSize: MainAxisSize.min,

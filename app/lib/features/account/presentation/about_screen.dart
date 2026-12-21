@@ -62,27 +62,14 @@ class AboutScreen extends ConsumerWidget {
     await ref.read(externalLinkOpenerProvider)(Uri.parse(url));
   }
 
-  Future<void> _openNotices(
-    BuildContext context,
-    WidgetRef ref,
-    AccountAboutInfo info,
-  ) {
-    final motion = TeiloMotion.resolve(context);
-    return showGeneralDialog<void>(
+  void _openLicences(BuildContext context, AccountAboutInfo? info) {
+    registerThirdPartyLicenseNotices();
+    final l10n = AppLocalizations.of(context)!;
+    showLicensePage(
       context: context,
-      barrierColor: TeiloColors.graphite.withValues(alpha: TeiloAlphas.none),
-      transitionDuration: motion.standard,
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return Material(
-          type: MaterialType.transparency,
-          child: _NoticesSheet(
-            info: info,
-            onOpenLink: (url) =>
-                ref.read(externalLinkOpenerProvider)(Uri.parse(url)),
-            onClose: () => Navigator.of(dialogContext).pop(),
-          ),
-        );
-      },
+      applicationName: l10n.appTitle,
+      applicationVersion: info?.version ?? '',
+      applicationLegalese: l10n.aboutLicenceSub,
     );
   }
 
@@ -91,7 +78,6 @@ class AboutScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final aboutAsync = ref.watch(aboutInfoProvider);
     final info = aboutAsync.value;
-    final notices = info?.notices ?? const <ThirdPartyNotice>[];
     final padding = MediaQuery.paddingOf(context);
     final isIos = Theme.of(context).platform == TargetPlatform.iOS;
     final desiredTop = isIos
@@ -195,9 +181,7 @@ class AboutScreen extends ConsumerWidget {
                     showChevron: false,
                     title: l10n.aboutThirdPartyTitle,
                     subtitle: l10n.aboutThirdPartySub,
-                    onTap: info == null
-                        ? null
-                        : () => unawaited(_openNotices(context, ref, info)),
+                    onTap: () => _openLicences(context, info),
                   ),
                   SettingsRow(
                     key: const Key('about-fonts'),
@@ -232,25 +216,6 @@ class AboutScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            if (aboutAsync.hasError) ...<Widget>[
-              const SizedBox(height: TeiloSpacing.x4),
-              Text(
-                l10n.aboutNoticesLoadError,
-                key: const Key('about-error'),
-                style: TeiloTypography.labelMonoSmall.copyWith(
-                  color: TeiloColors.rose,
-                ),
-              ),
-            ],
-            if (notices.isEmpty && info != null)
-              Padding(
-                padding: const EdgeInsets.only(top: TeiloSpacing.x4),
-                child: Text(
-                  l10n.aboutNoticesEmpty,
-                  key: const Key('about-notices-empty-hint'),
-                  style: TeiloTypography.labelMonoSmall,
-                ),
-              ),
           ],
         ),
       ),
@@ -289,112 +254,6 @@ class _AboutTopBar extends StatelessWidget {
         ),
         const SizedBox(width: TeiloSizes.minTouchTarget),
       ],
-    );
-  }
-}
-
-class _NoticesSheet extends StatelessWidget {
-  const new({
-    required this.info,
-    required this.onOpenLink,
-    required this.onClose,
-  });
-
-  final AccountAboutInfo info;
-  final Future<bool> Function(String url) onOpenLink;
-  final VoidCallback onClose;
-
-  String _subtitle(AppLocalizations l10n, ThirdPartyNotice notice) {
-    final version = notice.version;
-    if (version != null) {
-      return '${l10n.aboutNoticeVersion(version)} · ${notice.licence}';
-    }
-    return notice.licence;
-  }
-
-  Widget _rows(
-    BuildContext context,
-    AppLocalizations l10n,
-    List<ThirdPartyNotice> entries,
-  ) {
-    return SettingsRowsTile(
-      children: <Widget>[
-        for (final notice in entries)
-          SettingsRow(
-            key: Key('about-notice-${notice.package}'),
-            showChevron: false,
-            semanticLabel: notice.hasExternalSource
-                ? l10n.aboutSourceAria(notice.name)
-                : null,
-            title: notice.name,
-            subtitle: _subtitle(l10n, notice),
-            trailing: notice.hasExternalSource
-                ? const Icon(
-                    LucideIcons.externalLink,
-                    size: TeiloSizes.iconSmall,
-                    color: TeiloColors.faint,
-                  )
-                : null,
-            onTap: notice.hasExternalSource
-                ? () => unawaited(onOpenLink(notice.source))
-                : null,
-          ),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final fontsIcons = info.notices
-        .where((notice) => notice.isFontOrIcon)
-        .toList(growable: false);
-    final packages = info.notices
-        .where((notice) => !notice.isFontOrIcon)
-        .toList(growable: false);
-    return TeiloSheet(
-      key: const Key('about-notices-sheet'),
-      title: l10n.aboutNoticesTitle,
-      cancelLabel: l10n.done,
-      onCancel: onClose,
-      onDismiss: onClose,
-      dismissSemanticLabel: l10n.dismiss,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (info.notices.isEmpty)
-            TeiloEmptyCard(l10n.aboutNoticesEmpty, l10n.aboutNoticesEmpty)
-          else ...<Widget>[
-            if (fontsIcons.isNotEmpty) ...<Widget>[
-              Padding(
-                padding: const EdgeInsets.only(
-                  bottom: TeiloSpacing.x4,
-                  left: TeiloSpacing.x1,
-                ),
-                child: Text(
-                  l10n.aboutNoticesFontsIcons.toUpperCase(),
-                  style: TeiloTypography.labelMono,
-                ),
-              ),
-              _rows(context, l10n, fontsIcons),
-            ],
-            if (packages.isNotEmpty) ...<Widget>[
-              const SizedBox(height: TeiloSpacing.x8),
-              Padding(
-                padding: const EdgeInsets.only(
-                  bottom: TeiloSpacing.x4,
-                  left: TeiloSpacing.x1,
-                ),
-                child: Text(
-                  l10n.aboutNoticesPackages.toUpperCase(),
-                  style: TeiloTypography.labelMono,
-                ),
-              ),
-              _rows(context, l10n, packages),
-            ],
-          ],
-        ],
-      ),
     );
   }
 }

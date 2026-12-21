@@ -96,7 +96,12 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
   void _openExpense(String expenseId) {
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      unawaited(router.push(TeiloRoutes.expense(widget.groupId, expenseId)));
+      final readOnly = widget.readOnly ?? widget.data.left;
+      unawaited(
+        router.push(
+          TeiloRoutes.expense(widget.groupId, expenseId, left: readOnly),
+        ),
+      );
     }
   }
 

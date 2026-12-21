@@ -953,7 +953,8 @@ are from `theme-tokens.md`.
   - **Sync status** — live status row (`Up to date · last synced just now` / `Syncing now…` /
     `N changes waiting to sync` / `Offline · saved on this device` / `Retrying · connection
     issue`) → Sync status sheet
-  - **Server** — `{host} · change to self-host` → Server address (signed-in variant)
+  - **Server** — `{host} · change to self-host` (neutral `Checking server…` until the host
+    resolves) → Server address (signed-in variant)
   - **Left groups** — `Read-only history` → Left groups
   - **About** — `Version, licences, source` → About
   - account actions tile: **Sign out** — `Unsynced changes are checked first` (opens Sign out
@@ -968,14 +969,17 @@ are from `theme-tokens.md`.
 - **Entry:** Account → Profile.
 - **Layout:** top bar back, mono Account; heading `Profile`; profile preview tile (avatar lg
   live tone + initials from name, name bold, mono email); Display name field; `Avatar colour` /
-  `Deterministic if untouched` + 5 swatches (selected ring/scale); Email read-only field at 72 %
-  opacity with lock note "Email is managed by your sign-in provider. Changing it happens in
-  Supabase Auth, not in Teilo."; note; CTA **Save profile**.
-- **Behaviour:** display name 1–80 chars; live preview initials/tone; save updates profile
-  locally + outbox (version-gated PATCH /v1/me), returns to Account with notice "Profile saved.";
-  email cannot be edited in Teilo. Avatar colour deterministic from user id until changed.
-- **States:** form, validation (empty name), saving/pending, offline (saves locally pending),
-  reduced motion swatch scale instant.
+  `Deterministic if untouched` + 5 swatches (44 px visual inside a 48 dp hit target; selected
+  ring/scale); Email read-only field at 72 % opacity with lock note "Email is managed by your
+  sign-in provider. Changing it happens in Supabase Auth, not in Teilo."; note; CTA **Save
+  profile**.
+- **Behaviour:** display name 1–80 chars; live preview initials/tone (neutral `?` while the
+  profile is unavailable); save updates profile locally + outbox (version-gated PATCH /v1/me),
+  returns to Account with notice "Profile saved."; a save failure keeps the form open with inline
+  "Something went wrong. Try again."; email cannot be edited in Teilo. Avatar colour deterministic
+  from user id until changed.
+- **States:** form, validation (empty name), saving/pending, save error, offline (saves locally
+  pending), reduced motion swatch scale instant.
 - **Motion:** push; swatch scale 300 ms spring; save return pop.
 
 ### 5.23 Notification settings
@@ -1248,9 +1252,12 @@ dismiss.
   anonymised to “Deleted user”, your email and devices are removed, and historical expenses stay
   correct for other members."; CTA `Delete account`; calls DELETE /v1/me, wipes local DB,
   signs out to Welcome with notice "Your account was deleted. Group history stays correct for
-  others." Server transaction anonymises profile, clears email, removes devices/preferences,
-  keeps historical expenses/memberships, writes account_deletion_jobs row for worker admin
-  deletion with retries (design spec §5.1, §6.3).
+  others." Failures keep the session and data; offline/timeout failures show "Couldn't delete
+  your account. Check your connection and try again." and server failures show "Couldn't delete
+  your account. Try again in a moment."; a successful retry clears the failure notice first.
+  Server transaction anonymises profile, clears email, removes devices/preferences, keeps
+  historical expenses/memberships, writes account_deletion_jobs row for worker admin deletion
+  with retries (design spec §5.1, §6.3).
 - **Remove member:** title `Remove {name}?`; body "{name} will be removed from this group. Only
   zero-balance members can be removed."; CTA `Remove member`; removes, notice.
 - **Change server:** title `Change server?`; body "Changing the server signs you out and wipes

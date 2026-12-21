@@ -2222,6 +2222,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t delete your account. Check your connection and try again.';
 
   @override
+  String get accountDeleteServerError =>
+      'Couldn\'t delete your account. Try again in a moment.';
+
+  @override
   String get accountDeletedNotice =>
       'Your account was deleted. Group history stays correct for others.';
 
@@ -2400,29 +2404,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutNote =>
       'Teilo is an open-source expense splitter. One currency per group, integer minor units, local-first sync. Your data stays on this device until it syncs to your server.';
-
-  @override
-  String get aboutNoticesTitle => 'Third-party notices';
-
-  @override
-  String get aboutNoticesFontsIcons => 'Fonts & icons';
-
-  @override
-  String get aboutNoticesPackages => 'Packages';
-
-  @override
-  String aboutSourceAria(String name) {
-    return 'Open source for $name';
-  }
-
-  @override
-  String aboutNoticeVersion(String version) {
-    return 'v$version';
-  }
-
-  @override
-  String get aboutNoticesEmpty => 'No third-party notices found.';
-
-  @override
-  String get aboutNoticesLoadError => 'Couldn\'t load third-party notices.';
 }

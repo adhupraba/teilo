@@ -1,9 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show Locale;
+import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show immutable, kReleaseMode;
+import 'package:flutter/foundation.dart'
+    show
+        LicenseEntry,
+        LicenseEntryWithLineBreaks,
+        LicenseRegistry,
+        immutable,
+        kReleaseMode,
+        visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +21,7 @@ import 'package:teilo/core/api/models/models.dart'
     show NotificationPrefs, UpdateMeRequest;
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
+import 'package:teilo/core/config/server_host.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/core/database/providers.dart';
 import 'package:teilo/core/money/currency.dart';
@@ -24,8 +32,6 @@ import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/time/clock.dart';
 import 'package:teilo/core/time/system_clock.dart';
-import 'package:teilo/features/auth/presentation/widgets/auth_scaffold.dart'
-    show serverHostLabel;
 import 'package:teilo/features/groups/data/groups_repository.dart'
     show currencyCatalogProvider;
 import 'package:teilo/l10n/generated/app_localizations.dart';
@@ -309,8 +315,10 @@ class AccountRepository {
     required this._signOut,
     required this._enqueueNotice,
     required this._attachedServerUrl,
+    void Function(bool Function(NoticeEvent event))? removeNotices,
     TeiloClock? clock,
-  }) : _clock = clock ?? const SystemClock();
+  }) : _removeNotices = removeNotices ?? ((_) {}),
+       _clock = clock ?? const SystemClock();
 
   final AppDatabase _db;
   final String _userId;
@@ -318,6 +326,7 @@ class AccountRepository {
   final ApiClient? Function() _apiClient;
   final Future<void> Function() _signOut;
   final void Function(NoticeEvent event) _enqueueNotice;
+  final void Function(bool Function(NoticeEvent event)) _removeNotices;
   final String Function() _attachedServerUrl;
   final TeiloClock _clock;
 
@@ -370,12 +379,20 @@ class AccountRepository {
     required String displayName,
     required int avatarColor,
   }) async {
+    final trimmed = displayName.trim();
+    if (trimmed.isEmpty || trimmed.runes.length > 80) {
+      throw ArgumentError.value(
+        displayName,
+        'displayName',
+        'Display name must be 1–80 characters.',
+      );
+    }
     final existing = await _db.profilesDao.getProfile(_userId);
     if (existing == null) {
       throw StateError('Unknown profile $_userId');
     }
     final request = UpdateMeRequest(
-      displayName: displayName.trim(),
+      displayName: trimmed,
       avatarColor: avatarColor,
       locale: existing.locale.isEmpty ? 'en' : existing.locale,
       notificationPrefs: notificationPrefsFromJson(existing.notificationPrefs),
@@ -424,6 +441,7 @@ class AccountRepository {
       rethrow;
     }
     await _signOut();
+    _removeNotices((event) => event is AccountDeleteFailedNotice);
     _enqueueNotice(const NoticeEvent.accountDeleted());
   }
 
@@ -442,7 +460,18 @@ class AccountRepository {
   }
 
   /// Watches non-deleted left groups with latest activity and metadata.
-  Stream<List<LeftGroupRowData>> watchLeftGroups(CurrencyCatalog catalog) {
+  ///
+  /// [locale] defaults to the current device locale normalised to a locale
+  /// supported by the app; labels and dates use that locale rather than a
+  /// hardcoded English one.
+  Stream<List<LeftGroupRowData>> watchLeftGroups(
+    CurrencyCatalog catalog, {
+    Locale? locale,
+    AppLocalizations? localizations,
+  }) {
+    final resolved = locale ?? appLocaleFor(PlatformDispatcher.instance.locale);
+    final l10n = localizations ?? lookupAppLocalizations(resolved);
+    final formatLocale = intlLocaleTag(resolved);
     final groupsStream = (_db.select(
       _db.groups,
     )..where((row) => row.deleted.equals(false))).watch();
@@ -467,6 +496,8 @@ class AccountRepository {
       (values) {
         return _buildLeftGroups(
           catalog: catalog,
+          l10n: l10n,
+          formatLocale: formatLocale,
           groups: values[0]! as List<Group>,
           memberships: values[1]! as List<GroupMember>,
           profiles: values[2]! as List<Profile>,
@@ -480,6 +511,8 @@ class AccountRepository {
 
   List<LeftGroupRowData> _buildLeftGroups({
     required CurrencyCatalog catalog,
+    required AppLocalizations l10n,
+    required String formatLocale,
     required List<Group> groups,
     required List<GroupMember> memberships,
     required List<Profile> profiles,
@@ -487,7 +520,6 @@ class AccountRepository {
     required List<ExpensePayer> payers,
     required List<Settlement> settlements,
   }) {
-    final l10n = lookupAppLocalizations(const Locale('en'));
     final profilesById = <String, Profile>{
       for (final profile in profiles)
         if (!profile.deleted) profile.id: profile,
@@ -557,13 +589,14 @@ class AccountRepository {
         lastActivityDate = null;
       } else {
         lastActivityDate = latest.date;
-        dateLabel = _dateLabel(latest.date, l10n, today);
+        dateLabel = _dateLabel(latest.date, l10n, today, formatLocale);
         lastLine = _latestLine(
           latest: latest,
           currency: currency,
           payersByExpense: payersByExpense,
           profiles: profilesById,
           l10n: l10n,
+          formatLocale: formatLocale,
         );
       }
       rows.add(
@@ -645,6 +678,7 @@ class AccountRepository {
     required Map<String, Map<String, int>> payersByExpense,
     required Map<String, Profile> profiles,
     required AppLocalizations l10n,
+    required String formatLocale,
   }) {
     if (latest.expense != null) {
       final expense = latest.expense!;
@@ -662,7 +696,7 @@ class AccountRepository {
                 .join(' & ');
       final amount = MoneyFormatter.format(
         Money(minorUnits: expense.amountMinor.abs(), currency: currency),
-        locale: 'en_US',
+        locale: formatLocale,
       );
       return l10n.groupsActivityExpenseLine(
         payerNames,
@@ -680,7 +714,7 @@ class AccountRepository {
     final to = _displayName(settlement.toUserId, profiles, l10n, lower: true);
     final amount = MoneyFormatter.format(
       Money(minorUnits: settlement.amountMinor.abs(), currency: currency),
-      locale: 'en_US',
+      locale: formatLocale,
     );
     return l10n.groupsActivitySettlementLine(from, to, amount);
   }
@@ -701,7 +735,12 @@ class AccountRepository {
     return l10n.groupsUnknownMember;
   }
 
-  String _dateLabel(String raw, AppLocalizations l10n, DateTime today) {
+  String _dateLabel(
+    String raw,
+    AppLocalizations l10n,
+    DateTime today,
+    String formatLocale,
+  ) {
     final parsed = DateTime.tryParse(raw);
     if (parsed == null) {
       return raw;
@@ -714,8 +753,18 @@ class AccountRepository {
     if (diff == 1) {
       return l10n.dateYesterday;
     }
-    return DateFormat('d MMM', 'en_US').format(date);
+    return DateFormat('d MMM', formatLocale).format(date);
   }
+}
+
+/// Normalises [deviceLocale] to a locale supported by the app's ARB catalogue.
+Locale appLocaleFor(Locale deviceLocale) {
+  return deviceLocale.languageCode == 'en' ? deviceLocale : const Locale('en');
+}
+
+/// Formats [locale] as an underscore-separated Intl locale tag (`en_US`).
+String intlLocaleTag(Locale locale) {
+  return locale.toLanguageTag().replaceAll('-', '_');
 }
 
 class _LatestActivity {
@@ -806,9 +855,15 @@ final Provider<AccountRepository> accountRepositoryProvider =
         apiClient: authController.apiClient,
         signOut: () => bootController.completeSignOut(discardPending: true),
         enqueueNotice: noticeController.enqueue,
+        removeNotices: noticeController.removeWhere,
         attachedServerUrl: () => authController.serverUrl() ?? '',
       );
     });
+
+/// Provides the app-supported locale for local Account formatting.
+final Provider<Locale> appLocaleProvider = Provider<Locale>((ref) {
+  return appLocaleFor(PlatformDispatcher.instance.locale);
+});
 
 /// Watches the signed-in user's profile and parsed notification preferences.
 final StreamProvider<AccountProfileData?> accountProfileProvider =
@@ -841,11 +896,12 @@ final Provider<AccountNotificationsSummary?> accountSummaryProvider =
 final StreamProvider<List<LeftGroupRowData>> accountLeftGroupsProvider =
     StreamProvider.autoDispose<List<LeftGroupRowData>>((ref) async* {
       final repository = ref.watch(accountRepositoryProvider);
+      final locale = ref.watch(appLocaleProvider);
       final catalog = await ref.watch(currencyCatalogProvider.future);
       if (!ref.mounted) {
         return;
       }
-      yield* repository.watchLeftGroups(catalog);
+      yield* repository.watchLeftGroups(catalog, locale: locale);
     });
 
 /// Resolves the current server host label for Account and About.
@@ -861,27 +917,75 @@ final FutureProvider<PackageInfo> packageInfoProvider =
     FutureProvider<PackageInfo>((ref) => PackageInfo.fromPlatform());
 
 /// Loads bundled third-party notices from the app asset.
+Future<List<ThirdPartyNotice>> loadThirdPartyNotices() async {
+  final raw = await rootBundle.loadString(
+    'assets/third_party_notices.json',
+    cache: false,
+  );
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map) {
+    return const <ThirdPartyNotice>[];
+  }
+  final notices = decoded['notices'];
+  if (notices is! List) {
+    return const <ThirdPartyNotice>[];
+  }
+  return notices
+      .whereType<Map<Object?, Object?>>()
+      .map(
+        (entry) => ThirdPartyNotice.fromJson(Map<String, dynamic>.from(entry)),
+      )
+      .toList(growable: false);
+}
+
+/// Loads bundled third-party notices from the app asset.
 final FutureProvider<List<ThirdPartyNotice>> thirdPartyNoticesProvider =
-    FutureProvider<List<ThirdPartyNotice>>((ref) async {
-      final raw = await rootBundle.loadString(
-        'assets/third_party_notices.json',
-      );
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) {
-        return const <ThirdPartyNotice>[];
-      }
-      final notices = decoded['notices'];
-      if (notices is! List) {
-        return const <ThirdPartyNotice>[];
-      }
-      return notices
-          .whereType<Map<Object?, Object?>>()
-          .map(
-            (entry) =>
-                ThirdPartyNotice.fromJson(Map<String, dynamic>.from(entry)),
-          )
-          .toList(growable: false);
-    });
+    FutureProvider<List<ThirdPartyNotice>>((ref) => loadThirdPartyNotices());
+
+bool _thirdPartyNoticesRegistered = false;
+
+/// Registers bundled font/icon licence texts and notice metadata entries in
+/// Flutter's [LicenseRegistry] once per process for the in-app licence page.
+void registerThirdPartyLicenseNotices() {
+  if (_thirdPartyNoticesRegistered) {
+    return;
+  }
+  _thirdPartyNoticesRegistered = true;
+  LicenseRegistry.addLicense(_thirdPartyLicenseEntries);
+}
+
+/// Resets the registration guard for tests that reset [LicenseRegistry].
+@visibleForTesting
+void resetThirdPartyLicenseNoticesRegistrationForTest() {
+  _thirdPartyNoticesRegistered = false;
+}
+
+Stream<LicenseEntry> _thirdPartyLicenseEntries() async* {
+  final notices = await loadThirdPartyNotices();
+  for (final notice in notices) {
+    final package = notice.package.isNotEmpty ? notice.package : notice.name;
+    final text = await _thirdPartyLicenseText(notice);
+    yield LicenseEntryWithLineBreaks(<String>[package], text);
+  }
+}
+
+Future<String> _thirdPartyLicenseText(ThirdPartyNotice notice) async {
+  if (notice.isFontOrIcon && notice.source.isNotEmpty) {
+    try {
+      return await rootBundle.loadString(notice.source, cache: false);
+    } on Object {
+      // Fall back to the metadata block when a bundled notice is unreadable.
+    }
+  }
+  final version = notice.version;
+  final buffer = StringBuffer()
+    ..writeln(version == null ? notice.name : '${notice.name} $version')
+    ..writeln('Licence: ${notice.licence}');
+  if (notice.source.isNotEmpty) {
+    buffer.writeln('Source: ${notice.source}');
+  }
+  return buffer.toString().trim();
+}
 
 /// Whether the About screen should show the `dev build · host` line.
 final Provider<bool> aboutDevBuildProvider = Provider<bool>(
@@ -891,12 +995,17 @@ final Provider<bool> aboutDevBuildProvider = Provider<bool>(
 /// Resolves About screen version, build condition, host and notices.
 final FutureProvider<AccountAboutInfo> aboutInfoProvider =
     FutureProvider.autoDispose<AccountAboutInfo>((ref) async {
-      final info = await ref.watch(packageInfoProvider.future);
-      final notices = await ref.watch(thirdPartyNoticesProvider.future);
-      final host = await ref.watch(accountServerHostProvider.future);
+      final devBuild = ref.watch(aboutDevBuildProvider);
+      registerThirdPartyLicenseNotices();
+      final infoFuture = ref.watch(packageInfoProvider.future);
+      final noticesFuture = ref.watch(thirdPartyNoticesProvider.future);
+      final hostFuture = ref.watch(accountServerHostProvider.future);
+      final info = await infoFuture;
+      final notices = await noticesFuture;
+      final host = await hostFuture;
       return AccountAboutInfo(
         version: info.version,
-        devBuild: ref.watch(aboutDevBuildProvider),
+        devBuild: devBuild,
         serverHost: host,
         notices: notices,
       );

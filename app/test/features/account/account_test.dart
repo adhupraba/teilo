@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show LicenseRegistry;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +20,7 @@ import 'package:teilo/core/sync/push_engine.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
+import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/account/data/account_repository.dart';
 import 'package:teilo/features/account/presentation/about_screen.dart';
 import 'package:teilo/features/account/presentation/account_screen.dart';
@@ -42,6 +45,40 @@ const AuthSession _session = AuthSession(
   email: 'alice@example.com',
 );
 
+Future<void> _settleLicenseList(WidgetTester tester) async {
+  await tester.pump();
+  for (var index = 0; index < 30; index++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+class _FailingAccountRepository extends AccountRepository {
+  new(AppDatabase db)
+    : super(
+        db: db,
+        userId: 'user-1',
+        writer: MutationWriter(
+          db: db,
+          userId: 'user-1',
+          kickSync: () {},
+          clock: testGroupsClock(),
+        ),
+        clock: testGroupsClock(),
+        apiClient: () => null,
+        signOut: () async {},
+        enqueueNotice: (_) {},
+        attachedServerUrl: () => 'https://api.teilo.app',
+      );
+
+  @override
+  Future<void> saveProfile({
+    required String displayName,
+    required int avatarColor,
+  }) async {
+    throw StateError('profile save failed');
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -55,6 +92,7 @@ void main() {
     FakeApi? apiClient,
     Future<void> Function()? signOut,
     void Function(NoticeEvent)? onNotice,
+    void Function(bool Function(NoticeEvent event))? removeNotices,
     String Function()? attachedServerUrl,
   }) {
     return AccountRepository(
@@ -70,6 +108,7 @@ void main() {
       apiClient: () => apiClient,
       signOut: signOut ?? () async {},
       enqueueNotice: onNotice ?? (_) {},
+      removeNotices: removeNotices,
       attachedServerUrl: attachedServerUrl ?? () => 'https://api.teilo.app',
     );
   }
@@ -140,6 +179,25 @@ void main() {
         },
         'base_version': 4,
       });
+    });
+
+    test('saveProfile rejects empty or over-long display names', () async {
+      final db = openGroupsTestDb();
+      await seedAccountProfile(db);
+      final repo = repositoryFor(db);
+
+      await expectLater(
+        repo.saveProfile(displayName: '   ', avatarColor: 0),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repo.saveProfile(displayName: 'a' * 81, avatarColor: 0),
+        throwsArgumentError,
+      );
+      expect(await db.outboxDao.getAll(), isEmpty);
+
+      await repo.saveProfile(displayName: 'a' * 80, avatarColor: 0);
+      expect(await db.outboxDao.getAll(), hasLength(1));
     });
 
     test('setNotificationType writes full prefs DTO and coalesces toggles '
@@ -302,6 +360,7 @@ void main() {
       );
       final fakeApi = FakeApi();
       final log = <String>[];
+      final notices = <NoticeEvent>[];
       final repo = repositoryFor(
         db,
         apiClient: fakeApi,
@@ -309,7 +368,8 @@ void main() {
           log.add('signOut');
           await db.wipeUserData();
         },
-        onNotice: (event) => log.add(event.runtimeType.toString()),
+        onNotice: notices.add,
+        removeNotices: notices.removeWhere,
       );
 
       fakeApi.enqueueError('deleteMe', const api.NetworkFailure());
@@ -317,18 +377,18 @@ void main() {
         repo.deleteAccount(),
         throwsA(isA<api.NetworkFailure>()),
       );
-      expect(log, <String>['AccountDeleteFailedNotice']);
+      expect(notices, <NoticeEvent>[
+        const AccountDeleteFailedNotice(offline: true),
+      ]);
+      expect(log, isEmpty);
       expect(await db.profilesDao.getProfile('user-1'), isNotNull);
       expect(await db.groupsDao.getGroup('g-eur'), isNotNull);
       expect(await db.outboxDao.getAll(), hasLength(1));
 
       fakeApi.enqueueResult('deleteMe', null);
       await repo.deleteAccount();
-      expect(log, <String>[
-        'AccountDeleteFailedNotice',
-        'signOut',
-        'AccountDeletedNotice',
-      ]);
+      expect(log, <String>['signOut']);
+      expect(notices, <NoticeEvent>[const AccountDeletedNotice()]);
       expect(await db.profilesDao.getProfile('user-1'), isNull);
       expect(await db.groupsDao.getGroup('g-eur'), isNull);
       expect(await db.outboxDao.getAll(), isEmpty);
@@ -380,6 +440,10 @@ void main() {
         ),
         "Couldn't delete your account. Check your connection and try again.",
       );
+      expect(
+        accountNoticeCopy(enL10n(), const AccountDeleteFailedNotice()),
+        "Couldn't delete your account. Try again in a moment.",
+      );
     });
 
     test('loads third-party notices from the bundled asset', () async {
@@ -404,6 +468,41 @@ void main() {
         ),
         isTrue,
       );
+    });
+
+    test('registers bundled font, icon and package licences once', () async {
+      registerThirdPartyLicenseNotices();
+      registerThirdPartyLicenseNotices();
+
+      final entries = await LicenseRegistry.licenses.toList();
+      final archivo = entries
+          .where((entry) => entry.packages.contains('Archivo'))
+          .toList();
+      expect(archivo, hasLength(1));
+      final archivoText = archivo.single.paragraphs
+          .map((paragraph) => paragraph.text)
+          .join('\n');
+      expect(archivoText, contains('SIL Open Font License'));
+
+      final lucide = entries
+          .where((entry) => entry.packages.contains('Lucide'))
+          .toList();
+      expect(lucide, hasLength(1));
+      final lucideText = lucide.single.paragraphs
+          .map((paragraph) => paragraph.text)
+          .join('\n');
+      expect(lucideText, contains('ISC License'));
+
+      final animations = entries
+          .where((entry) => entry.packages.contains('animations'))
+          .toList();
+      expect(animations, isNotEmpty);
+      final animationText = animations
+          .expand((entry) => entry.paragraphs)
+          .map((paragraph) => paragraph.text)
+          .join('\n');
+      expect(animationText, contains('BSD-3-Clause'));
+      expect(animationText, contains('https://pub.dev/packages/animations'));
     });
   });
 
@@ -529,6 +628,70 @@ void main() {
       },
     );
 
+    testWidgets('server subtitle stays neutral until host resolution', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedAccountProfile(db);
+      final completer = Completer<String>();
+      await pumpAccountScreen(
+        tester,
+        const AccountScreen(),
+        db: db,
+        catalog: catalog,
+        serverHostFuture: () => completer.future,
+        reducedMotion: true,
+        extra: <Override>[apiBaseUrlProvider.overrideWithValue('')],
+      );
+
+      expect(find.text('CHECKING SERVER…'), findsOneWidget);
+      expect(find.textContaining('CHANGE TO SELF-HOST'), findsNothing);
+
+      completer.complete('selfhost.example.com');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('SELFHOST.EXAMPLE.COM · CHANGE TO SELF-HOST'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('profile fallback initials stay neutral while loading', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await pumpAccountScreen(
+        tester,
+        const AccountScreen(),
+        db: db,
+        catalog: catalog,
+        reducedMotion: true,
+      );
+
+      expect(find.text('?'), findsOneWidget);
+      expect(find.text('NG'), findsNothing);
+    });
+
+    testWidgets('inline notice hides when root overlay is hosted', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedAccountProfile(db);
+      final container = await pumpAccountScreen(
+        tester,
+        const AccountScreen(),
+        db: db,
+        catalog: catalog,
+        reducedMotion: true,
+        extra: <Override>[noticeOverlayHostedProvider.overrideWithValue(true)],
+      );
+
+      container
+          .read(noticeControllerProvider.notifier)
+          .enqueue(const AccountDeleteFailedNotice(offline: true));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('account-notice')), findsNothing);
+    });
+
     testWidgets('shows live sync states and 300ms status transition', (
       tester,
     ) async {
@@ -565,6 +728,46 @@ void main() {
         find.byKey(const Key('account-sync-subtitle-switcher')),
       );
       expect(switcher.duration, const Duration(milliseconds: 300));
+    });
+
+    testWidgets('sign out placeholder is non-destructive', (tester) async {
+      final fakeApi = FakeApi();
+      final harness = await AuthHarness.start(
+        initialGateway: FakeAuthGateway(restoredSession: _session),
+        apiClientFactory: (baseUrl, tokenProvider, onSignOut) => fakeApi,
+        extraOverrides: <Override>[
+          accountServerHostProvider.overrideWith(
+            (ref) async => 'api.teilo.app',
+          ),
+        ],
+      );
+      final db = harness.db;
+      await seedAccountProfile(db);
+      await seedGroup(db, id: 'g-eur', name: 'Lisbon Weekend');
+      await seedMember(db, groupId: 'g-eur', userId: 'user-1', role: 'owner');
+      await db.outboxDao.upsert(
+        scopeKey: OutboxScopeKeys.profile('user-1'),
+        entityType: OutboxEntityTypes.profile,
+        entityId: 'user-1',
+        op: OutboxOps.update,
+        payload: '{}',
+      );
+      await harness.pumpApp(tester, route: '/account');
+
+      final signOutRow = find.byKey(const Key('account-row-sign-out'));
+      await tester.ensureVisible(signOutRow);
+      await tester.pumpAndSettle();
+      await tester.tap(signOutRow);
+      await tester.pumpAndSettle();
+
+      expect(harness.path, '/account');
+      expect(
+        harness.container.read(authControllerProvider),
+        isA<AuthSignedIn>(),
+      );
+      expect(await db.profilesDao.getProfile('user-1'), isNotNull);
+      expect(await db.groupsDao.getGroup('g-eur'), isNotNull);
+      expect(await db.outboxDao.getAll(), hasLength(1));
     });
 
     testWidgets('delete account requires confirmation and wipes to Welcome '
@@ -711,6 +914,84 @@ void main() {
       );
     });
 
+    testWidgets('server delete failure uses non-offline copy', (tester) async {
+      final fakeApi = FakeApi();
+      final harness = await AuthHarness.start(
+        initialGateway: FakeAuthGateway(restoredSession: _session),
+        apiClientFactory: (baseUrl, tokenProvider, onSignOut) => fakeApi,
+        extraOverrides: <Override>[
+          accountServerHostProvider.overrideWith(
+            (ref) async => 'api.teilo.app',
+          ),
+        ],
+      );
+      final db = harness.db;
+      await seedAccountProfile(db);
+      await harness.pumpApp(tester, route: '/account');
+
+      fakeApi.enqueueError(
+        'deleteMe',
+        const api.ServerFailure(statusCode: 500),
+      );
+      final deleteRow = find.byKey(const Key('account-row-delete-account'));
+      await tester.ensureVisible(deleteRow);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-cta')));
+      await tester.pumpAndSettle();
+
+      final notice = harness.container.read(noticeControllerProvider).current;
+      expect(notice, isA<AccountDeleteFailedNotice>());
+      expect((notice! as AccountDeleteFailedNotice).offline, isFalse);
+      expect(
+        find.text("Couldn't delete your account. Try again in a moment."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('delete failure then retry success clears failed notice', (
+      tester,
+    ) async {
+      final fakeApi = FakeApi();
+      final harness = await AuthHarness.start(
+        initialGateway: FakeAuthGateway(restoredSession: _session),
+        apiClientFactory: (baseUrl, tokenProvider, onSignOut) => fakeApi,
+        extraOverrides: <Override>[
+          accountServerHostProvider.overrideWith(
+            (ref) async => 'api.teilo.app',
+          ),
+        ],
+      );
+      final db = harness.db;
+      await seedAccountProfile(db);
+      await harness.pumpApp(tester, route: '/account');
+
+      fakeApi.enqueueError('deleteMe', const api.NetworkFailure());
+      final deleteRow = find.byKey(const Key('account-row-delete-account'));
+      await tester.ensureVisible(deleteRow);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-cta')));
+      await tester.pumpAndSettle();
+      expect(
+        harness.container.read(noticeControllerProvider).current,
+        isA<AccountDeleteFailedNotice>(),
+      );
+
+      fakeApi.enqueueResult('deleteMe', null);
+      await tester.tap(deleteRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-cta')));
+      await tester.pumpAndSettle();
+
+      expect(harness.path, '/welcome');
+      final state = harness.container.read(noticeControllerProvider);
+      expect(state.current, const AccountDeletedNotice());
+      expect(state.queue, isEmpty);
+    });
+
     testWidgets('account screen renders at 200% text scale without overflow', (
       tester,
     ) async {
@@ -732,6 +1013,7 @@ void main() {
   group('ProfileEditScreen', () {
     testWidgets('renders live preview, fields, swatches, read-only email and '
         'validates empty names', (tester) async {
+      final semantics = tester.ensureSemantics();
       final db = openGroupsTestDb();
       await seedAccountProfile(db);
       await pumpAccountScreen(
@@ -776,10 +1058,22 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(swatch3);
       await tester.pumpAndSettle();
-      final selected = tester.widget<Semantics>(
-        find.byKey(const Key('profile-swatch-3-semantics')),
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Rose')),
+        isSemantics(
+          label: 'Rose',
+          isButton: true,
+          hasTapAction: true,
+          hasSelectedState: true,
+          isSelected: true,
+        ),
       );
-      expect(selected.properties.selected, isTrue);
+      final swatchSize = tester.getSize(swatch3);
+      expect(swatchSize.width, greaterThanOrEqualTo(TeiloSizes.minTouchTarget));
+      expect(
+        swatchSize.height,
+        greaterThanOrEqualTo(TeiloSizes.minTouchTarget),
+      );
 
       await tester.enterText(nameField, '');
       await tester.pumpAndSettle();
@@ -792,6 +1086,7 @@ void main() {
       await tester.enterText(nameField, 'a' * 81);
       await tester.pumpAndSettle();
       expect(find.text('Use 80 characters or fewer.'), findsOneWidget);
+      semantics.dispose();
     });
 
     testWidgets('save updates profile and outbox, returns to Account and '
@@ -910,6 +1205,77 @@ void main() {
       );
       expect(animated.duration, Duration.zero);
     });
+
+    testWidgets('save failure stays on Profile and shows inline error', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedAccountProfile(db);
+      await pumpAccountScreen(
+        tester,
+        const ProfileEditScreen(),
+        db: db,
+        catalog: catalog,
+        reducedMotion: true,
+        extra: <Override>[
+          accountRepositoryProvider.overrideWithValue(
+            _FailingAccountRepository(db),
+          ),
+        ],
+      );
+
+      final nameField = find.descendant(
+        of: find.byKey(const Key('profile-name-field')),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(nameField, 'Alice Updated');
+      await tester.pumpAndSettle();
+      final saveButton = find.byKey(const Key('profile-save'));
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('profile-edit-screen')), findsOneWidget);
+      expect(find.byKey(const Key('profile-save-error')), findsOneWidget);
+      expect(find.text('Something went wrong. Try again.'), findsOneWidget);
+      final cta = tester.widget<TeiloCta>(
+        find.byKey(const Key('profile-save')),
+      );
+      expect(cta.state, TeiloCtaState.idle);
+    });
+
+    testWidgets('profile fallback initials stay neutral while loading', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await pumpAccountScreen(
+        tester,
+        const ProfileEditScreen(),
+        db: db,
+        catalog: catalog,
+        reducedMotion: true,
+      );
+
+      expect(find.text('?'), findsOneWidget);
+      expect(find.text('NG'), findsNothing);
+    });
+
+    testWidgets('renders at 200% text scale without overflow', (tester) async {
+      final db = openGroupsTestDb();
+      await seedAccountProfile(db);
+      await pumpAccountScreen(
+        tester,
+        const ProfileEditScreen(),
+        db: db,
+        catalog: catalog,
+        textScale: 2,
+        reducedMotion: true,
+      );
+
+      expect(find.byKey(const Key('profile-edit-screen')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('AboutScreen', () {
@@ -990,23 +1356,20 @@ void main() {
 
       final thirdParty = find.byKey(const Key('about-third-party'));
       await tester.ensureVisible(thirdParty);
-      await tester.pumpAndSettle();
       await tester.tap(thirdParty);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('about-notices-sheet')), findsOneWidget);
-      expect(find.text('Third-party notices'), findsWidgets);
+      await _settleLicenseList(tester);
+      expect(find.byType(LicensePage), findsOneWidget);
+      expect(find.text('Licenses'), findsOneWidget);
       expect(find.text('Archivo'), findsOneWidget);
-      expect(find.text('OFL-1.1'), findsOneWidget);
-      expect(find.text('Lucide icons'), findsOneWidget);
-      expect(find.text('animations'), findsOneWidget);
-      expect(find.text('V3.0.0 · BSD-3-CLAUSE'), findsOneWidget);
+      await tester.tap(find.text('Archivo'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('SIL Open Font License'), findsWidgets);
 
-      final animationNotice = find.byKey(const Key('about-notice-animations'));
-      await tester.ensureVisible(animationNotice);
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(animationNotice);
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(opened.last, Uri.parse('https://pub.dev/packages/animations'));
+      expect(find.byKey(const Key('account-about-screen')), findsOneWidget);
     });
 
     testWidgets('hides dev build label in release builds', (tester) async {
@@ -1026,6 +1389,32 @@ void main() {
 
       expect(find.text('SELFHOST.EXAMPLE.COM'), findsOneWidget);
       expect(find.textContaining('DEV BUILD'), findsNothing);
+    });
+
+    testWidgets('About and licence page render at 200% text scale', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedAccountProfile(db);
+      await pumpAccountScreen(
+        tester,
+        const AboutScreen(),
+        db: db,
+        catalog: catalog,
+        packageInfo: fakePackageInfo(version: '9.9.9'),
+        notices: sampleNotices(),
+        textScale: 2,
+        reducedMotion: true,
+      );
+      expect(find.byKey(const Key('account-about-screen')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final thirdParty = find.byKey(const Key('about-third-party'));
+      await tester.ensureVisible(thirdParty);
+      await tester.tap(thirdParty);
+      await _settleLicenseList(tester);
+      expect(find.byType(LicensePage), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:teilo/core/api/api.dart' as api;
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
@@ -73,13 +76,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('left-group-row-g-eur')), findsNothing);
-      expect(
-        find.text(
-          'A left group is read-only: no new expenses, payments, comments or '
-          'invites. The server sends no further changes for it.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('left-groups-note')), findsNothing);
     });
 
     testWidgets('lists only non-deleted left groups with activity and meta', (
@@ -115,6 +112,13 @@ void main() {
       expect(find.text('EUR · 2 MEMBERS · 15 DEC'), findsOneWidget);
       expect(find.text('Read-only'), findsOneWidget);
       expect(find.text('LEFT'), findsOneWidget);
+      expect(
+        find.text(
+          'A left group is read-only: no new expenses, payments, comments or '
+          'invites. The server sends no further changes for it.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Lisbon Weekend'), findsNothing);
       expect(find.text('Old Flat'), findsNothing);
     });
@@ -226,6 +230,86 @@ void main() {
         find.text('You left this group. Its history stays on this device.'),
         findsOneWidget,
       );
+
+      final dinner = find.text('Dinner at Time Out Market');
+      await tester.ensureVisible(dinner);
+      await tester.pumpAndSettle();
+      await tester.tap(dinner);
+      await tester.pumpAndSettle();
+
+      expect(harness.path, '/groups/g-eur/expenses/e-dinner');
+      expect(find.byKey(const Key('expense-detail-screen')), findsOneWidget);
+      expect(
+        find.byKey(const Key('expense-detail-readonly-lock')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('expense-detail-edit')), findsNothing);
+      expect(find.byKey(const Key('expense-detail-delete')), findsNothing);
+      expect(find.byKey(const Key('comments-readonly-note')), findsOneWidget);
+      expect(find.byKey(const Key('comment-input')), findsNothing);
+    });
+
+    testWidgets('forced-left loading and error states keep read-only chrome', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedAccountProfile(db);
+      final completer = Completer<void>();
+      final refresher = TestSnapshotRefresher((groupId) => completer.future);
+      final harness = await pumpTeiloRouter(
+        tester,
+        authState: const AuthState.signedIn('user-1'),
+        bootState: const BootState.readyAuthenticated(testAuthUser),
+        database: db,
+        reducedMotion: true,
+        extraOverrides: <Override>[
+          ..._accountRouterExtras(),
+          groupSnapshotRefresherProvider.overrideWithValue(refresher),
+        ],
+      );
+      harness.router.go('/account/left-groups/g-unknown');
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('group-detail-loading')), findsOneWidget);
+      expect(find.text('LEFT · READ-ONLY'), findsOneWidget);
+      expect(find.byKey(const Key('group-readonly-lock')), findsOneWidget);
+      expect(
+        find.text('You left this group. Its history stays on this device.'),
+        findsOneWidget,
+      );
+
+      completer.completeError(const api.NetworkFailure());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('group-detail-error')), findsOneWidget);
+      expect(find.text('LEFT · READ-ONLY'), findsOneWidget);
+      expect(find.byKey(const Key('group-readonly-lock')), findsOneWidget);
+      expect(
+        find.text('You left this group. Its history stays on this device.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('left group detail renders at 200% text scale', (tester) async {
+      final db = openGroupsTestDb();
+      await seedAccountProfile(db);
+      await seedLeftGroupFixture(db);
+      final harness = await pumpTeiloRouter(
+        tester,
+        authState: const AuthState.signedIn('user-1'),
+        bootState: const BootState.readyAuthenticated(testAuthUser),
+        database: db,
+        reducedMotion: true,
+        textScale: 2,
+        extraOverrides: _accountRouterExtras(),
+      );
+      harness.router.go('/account/left-groups/g-left');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('group-detail-screen')), findsOneWidget);
+      expect(find.text('LEFT · READ-ONLY'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('renders at 200% text scale without overflow', (tester) async {

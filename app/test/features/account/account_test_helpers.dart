@@ -103,6 +103,7 @@ List<Override> accountOverrides({
   SystemSettingsOpener? settingsOpener,
   ExternalLinkOpener? linkOpener,
   String serverHost = 'api.teilo.app',
+  Future<String> Function()? serverHostFuture,
   PackageInfo? packageInfo,
   bool devBuild = true,
   List<ThirdPartyNotice>? notices,
@@ -125,7 +126,10 @@ List<Override> accountOverrides({
     externalLinkOpenerProvider.overrideWithValue(
       linkOpener ?? (uri) async => true,
     ),
-    accountServerHostProvider.overrideWith((ref) async => serverHost),
+    if (serverHostFuture != null)
+      accountServerHostProvider.overrideWith((ref) => serverHostFuture())
+    else
+      accountServerHostProvider.overrideWith((ref) async => serverHost),
     if (packageInfo != null)
       packageInfoProvider.overrideWith((ref) async => packageInfo),
     aboutDevBuildProvider.overrideWithValue(devBuild),
@@ -148,6 +152,7 @@ Future<ProviderContainer> pumpAccountScreen(
   SystemSettingsOpener? settingsOpener,
   ExternalLinkOpener? linkOpener,
   String serverHost = 'api.teilo.app',
+  Future<String> Function()? serverHostFuture,
   PackageInfo? packageInfo,
   bool devBuild = true,
   List<ThirdPartyNotice>? notices,
@@ -167,6 +172,7 @@ Future<ProviderContainer> pumpAccountScreen(
       settingsOpener: settingsOpener,
       linkOpener: linkOpener,
       serverHost: serverHost,
+      serverHostFuture: serverHostFuture,
       packageInfo: packageInfo,
       devBuild: devBuild,
       notices: notices,

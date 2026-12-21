@@ -126,16 +126,18 @@ class LeftGroupsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: TeiloSpacing.x4),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: TeiloSpacing.x1),
-              child: Text(
-                l10n.leftGroupsNote,
-                key: const Key('left-groups-note'),
-                style: TeiloTypography.hintText,
+              const SizedBox(height: TeiloSpacing.x4),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TeiloSpacing.x1,
+                ),
+                child: Text(
+                  l10n.leftGroupsNote,
+                  key: const Key('left-groups-note'),
+                  style: TeiloTypography.hintText,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

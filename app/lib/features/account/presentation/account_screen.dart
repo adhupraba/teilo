@@ -6,6 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/routes.dart';
+import 'package:teilo/core/auth/auth_controller.dart';
+import 'package:teilo/core/config/boot_controller.dart';
+import 'package:teilo/core/config/server_host.dart';
+import 'package:teilo/core/sync/notice_controller.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
@@ -13,8 +17,8 @@ import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/account/data/account_repository.dart';
 import 'package:teilo/features/account/presentation/widgets/settings_row.dart';
-import 'package:teilo/features/auth/data/auth_repository.dart';
 import 'package:teilo/features/common/presentation/confirm_sheet.dart';
+import 'package:teilo/features/common/presentation/notice_copy.dart';
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Account tab root (`ui-spec.md` §5.21).
@@ -28,7 +32,6 @@ class AccountScreen extends ConsumerStatefulWidget {
 
 class _AccountScreenState extends ConsumerState<AccountScreen> {
   bool _deleting = false;
-  String? _actionError;
 
   void _open(String location) {
     final router = GoRouter.maybeOf(context);
@@ -54,7 +57,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
     setState(() {
       _deleting = true;
-      _actionError = null;
     });
     try {
       await ref.read(accountRepositoryProvider).deleteAccount();
@@ -69,17 +71,14 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (!mounted) {
         return;
       }
-      final l10n = AppLocalizations.of(context)!;
       setState(() {
         _deleting = false;
-        _actionError = l10n.accountDeleteError;
       });
     }
   }
 
   void _signOutPlaceholder() {
-    // Task 12 replaces this with the pending-aware SignoutSheet flow.
-    unawaited(ref.read(authRepositoryProvider).signOut(discardPending: true));
+    // Task 12 replaces this no-op with the pending-aware SignoutSheet flow.
   }
 
   String _syncSubtitle(AppLocalizations l10n, SyncState sync) {
@@ -118,7 +117,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final profileData = ref.watch(accountProfileProvider).value;
     final summary = ref.watch(accountSummaryProvider);
     final sync = ref.watch(syncControllerProvider);
-    final host = ref.watch(accountServerHostProvider).value ?? '';
+    final resolvedHost = ref.watch(accountServerHostProvider).value;
+    final authController = ref.read(authControllerProvider.notifier);
+    final fallbackUrl =
+        authController.serverUrl() ?? ref.watch(apiBaseUrlProvider);
+    final host = resolvedHost != null && resolvedHost.isNotEmpty
+        ? resolvedHost
+        : serverHostLabel(fallbackUrl);
+    final noticeState = ref.watch(noticeControllerProvider);
+    final overlayHosted = ref.watch(noticeOverlayHostedProvider);
+    final currentNotice = noticeState.current;
+    final noticeText = currentNotice == null
+        ? null
+        : accountNoticeCopy(l10n, currentNotice);
     final padding = MediaQuery.paddingOf(context);
     final isIos = Theme.of(context).platform == TargetPlatform.iOS;
     final desiredTop = isIos
@@ -132,10 +143,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final profile = profileData?.profile;
     final displayName = profile?.displayName ?? '';
     final email = profile?.email ?? '';
-    final initials = profileInitials(
-      displayName,
-      fallback: l10n.groupsMonogramFallback,
-    );
+    final initials = profileInitials(displayName);
     final tone = profileAvatarTone(profile?.avatarColor);
     final notificationsSubtitle = summary == null
         ? ''
@@ -263,7 +271,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         leading: const SettingsIconTile(LucideIcons.server),
                         title: l10n.accountRowServer,
                         subtitle: host.isEmpty
-                            ? l10n.accountServerSub('')
+                            ? l10n.serverValidating
                             : l10n.accountServerSub(host),
                         onTap: () => _open(TeiloRoutes.accountServer),
                       ),
@@ -336,15 +344,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ],
             ),
           ),
-          if (_actionError != null)
+          if (noticeText != null && !overlayHosted)
             Positioned(
               left: TeiloSpacing.x6,
               right: TeiloSpacing.x6,
               bottom: padding.bottom + TeiloSpacing.x20,
-              child: TeiloNoticeToast(_actionError!, () {
-                setState(() {
-                  _actionError = null;
-                });
+              child: TeiloNoticeToast(noticeText, () {
+                ref.read(noticeControllerProvider.notifier).dismiss();
               }, key: const Key('account-notice')),
             ),
         ],

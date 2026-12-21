@@ -3561,11 +3561,17 @@ abstract class AppLocalizations {
   /// **'Teilo 0.1 · MIT'**
   String get accountFooterVersion;
 
-  /// Error notice shown when deleting the account fails or is offline.
+  /// Error notice shown when deleting the account fails because the device is offline.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t delete your account. Check your connection and try again.'**
   String get accountDeleteError;
+
+  /// Error notice shown when the server rejects or fails account deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete your account. Try again in a moment.'**
+  String get accountDeleteServerError;
 
   /// Typed notice shown after deleting the account and returning to Welcome.
   ///
@@ -3884,48 +3890,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Teilo is an open-source expense splitter. One currency per group, integer minor units, local-first sync. Your data stays on this device until it syncs to your server.'**
   String get aboutNote;
-
-  /// Title of the in-app third-party notices sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'Third-party notices'**
-  String get aboutNoticesTitle;
-
-  /// Section header for font and icon notices.
-  ///
-  /// In en, this message translates to:
-  /// **'Fonts & icons'**
-  String get aboutNoticesFontsIcons;
-
-  /// Section header for package notices.
-  ///
-  /// In en, this message translates to:
-  /// **'Packages'**
-  String get aboutNoticesPackages;
-
-  /// Accessibility label for a notice source link.
-  ///
-  /// In en, this message translates to:
-  /// **'Open source for {name}'**
-  String aboutSourceAria(String name);
-
-  /// Version label for a third-party notice entry.
-  ///
-  /// In en, this message translates to:
-  /// **'v{version}'**
-  String aboutNoticeVersion(String version);
-
-  /// Fallback copy in the notices sheet when the bundled notices list is empty.
-  ///
-  /// In en, this message translates to:
-  /// **'No third-party notices found.'**
-  String get aboutNoticesEmpty;
-
-  /// Fallback copy when bundled third-party notices cannot be loaded.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t load third-party notices.'**
-  String get aboutNoticesLoadError;
 }
 
 class _AppLocalizationsDelegate
