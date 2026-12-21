@@ -1427,6 +1427,27 @@ void main() {
         phases: const <double>[0],
       );
     }
+
+    goldenTest(
+      'auth_confirm_leave_scale200',
+      (context) => const ProviderScope(
+        child: Scaffold(
+          backgroundColor: TeiloColors.graphite,
+          body: ConfirmSheet(
+            kind: ConfirmKind.leaveGroup,
+            groupName: 'Lisbon Weekend',
+            onCancel: _noop,
+          ),
+        ),
+      ),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+    );
   });
 }
 

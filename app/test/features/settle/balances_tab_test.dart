@@ -335,5 +335,28 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    goldenTest(
+      'balances_content_scale200',
+      (context) => goldenSettleHost(
+        catalog: catalog,
+        balances: goldenLisbonBalances(catalog),
+        detail: goldenLisbonDetail(catalog),
+        child: const GroupDetailScreen(
+          groupId: 'g-eur',
+          initialTab: 'balances',
+        ),
+      ),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
   });
 }

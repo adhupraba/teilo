@@ -920,6 +920,25 @@ void main() {
     );
 
     goldenTest(
+      'join_preview_content_scale200',
+      (context) => joinHost(
+        repository: FakeInviteFlowRepository(
+          previewResult: fixtureInvitePreview(),
+        ),
+      ),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'join_preview_network_error',
       (context) => joinHost(
         repository: FakeInviteFlowRepository(

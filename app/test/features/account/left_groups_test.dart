@@ -370,6 +370,42 @@ void main() {
     );
 
     goldenTest(
+      'left_groups_content_scale200',
+      (context) {
+        final updatedAt = DateTime.utc(2026, 12, 15, 9);
+        final row = LeftGroupRowData(
+          id: 'g-left',
+          name: 'Barcelona 2025',
+          currencyCode: 'EUR',
+          currency: catalog.lookup('EUR')!,
+          icon: '',
+          color: 3,
+          lastActivityLine: 'You paid Meera €21.00',
+          dateLabel: '15 Dec',
+          metaLine: 'EUR · 2 members · 15 Dec',
+          lastActivityDate: '2026-12-15',
+          updatedAt: updatedAt,
+          leftAt: DateTime.utc(2026, 11, 30),
+        );
+        return ProviderScope(
+          overrides: <Override>[
+            accountLeftGroupsProvider.overrideWithValue(
+              AsyncValue<List<LeftGroupRowData>>.data(<LeftGroupRowData>[row]),
+            ),
+          ],
+          child: const LeftGroupsScreen(),
+        );
+      },
+      platforms: platforms,
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'left_groups_empty',
       (context) {
         return ProviderScope(

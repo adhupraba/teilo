@@ -756,6 +756,20 @@ void main() {
     );
 
     goldenTest(
+      'groups_home_retrying',
+      (context) => host(
+        contentList(),
+        syncState: const SyncState(status: SyncStatus.retrying('boom')),
+      ),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      reducedMotion: true,
+      phases: const <double>[0],
+    );
+
+    goldenTest(
       'groups_home_pending',
       (context) => host(
         contentList(pending: true),
@@ -765,6 +779,18 @@ void main() {
         TargetPlatform.iOS,
         TargetPlatform.android,
       ],
+      reducedMotion: true,
+      phases: const <double>[0],
+    );
+
+    goldenTest(
+      'groups_home_content_scale200',
+      (context) => host(contentList()),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
       reducedMotion: true,
       phases: const <double>[0],
     );

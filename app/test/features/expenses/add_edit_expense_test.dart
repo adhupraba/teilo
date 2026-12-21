@@ -1356,6 +1356,32 @@ void main() {
     );
 
     goldenTest(
+      'add_expense_equal_scale200',
+      (context) =>
+          goldenExpenseSheetHost(catalog: catalog, draft: titledDraft()),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) => settleAndHidePad(tester),
+    );
+
+    goldenTest(
+      'edit_expense',
+      (context) => goldenExpenseSheetHost(catalog: catalog, draft: editDraft()),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) => settleAndHidePad(tester),
+    );
+
+    goldenTest(
       'add_expense_percent',
       (context) => goldenExpenseSheetHost(
         catalog: catalog,

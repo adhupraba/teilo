@@ -783,6 +783,25 @@ void main() {
     );
 
     goldenTest(
+      'expense_detail_content_scale200',
+      (context) => host(
+        detail: detailFor(),
+        row: rowFor(),
+        comments: commentsFor(),
+        activities: activitiesFor(),
+        pager: donePager(),
+      ),
+      platforms: const <TargetPlatform>[
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      ],
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: settle,
+    );
+
+    goldenTest(
       'expense_detail_note',
       (context) => host(
         detail: detailFor(),

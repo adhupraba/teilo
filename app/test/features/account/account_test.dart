@@ -1493,6 +1493,42 @@ void main() {
     );
 
     goldenTest(
+      'account_content_scale200',
+      (context) {
+        final profile = goldenProfileData();
+        return goldenHost(
+          overrides: <Override>[
+            accountProfileProvider.overrideWithValue(
+              AsyncValue<AccountProfileData?>.data(profile),
+            ),
+            accountNotificationGroupsProvider.overrideWithValue(
+              const AsyncValue<List<AccountNotificationGroup>>.data(
+                <AccountNotificationGroup>[],
+              ),
+            ),
+            accountSummaryProvider.overrideWithValue(
+              const AccountNotificationsSummary(typesOn: 6, mutedGroups: 0),
+            ),
+            syncControllerProvider.overrideWith(
+              () => TestSyncController(const SyncState()),
+            ),
+            accountServerHostProvider.overrideWith(
+              (ref) async => 'api.teilo.app',
+            ),
+          ],
+          child: const AccountScreen(),
+        );
+      },
+      platforms: platforms,
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'profile_content',
       (context) {
         final profile = goldenProfileData();
@@ -1506,6 +1542,28 @@ void main() {
         );
       },
       platforms: platforms,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
+      'profile_content_scale200',
+      (context) {
+        final profile = goldenProfileData();
+        return goldenHost(
+          overrides: <Override>[
+            accountProfileProvider.overrideWithValue(
+              AsyncValue<AccountProfileData?>.data(profile),
+            ),
+          ],
+          child: const ProfileEditScreen(),
+        );
+      },
+      platforms: platforms,
+      textScale: 2,
       reducedMotion: true,
       phases: const <double>[0],
       phaseAction: (tester, phase) async {

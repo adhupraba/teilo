@@ -1371,6 +1371,21 @@ void main() {
     );
 
     goldenTest(
+      'activity_content_scale200',
+      (context) => _goldenHost(
+        feeds: <String?, ActivityFeedData>{null: _goldenContentData()},
+        pagers: <String, ActivityPager>{'': _noopPager()},
+      ),
+      platforms: platforms,
+      textScale: 2,
+      reducedMotion: true,
+      phases: const <double>[0],
+      phaseAction: (tester, phase) async {
+        await tester.pumpAndSettle();
+      },
+    );
+
+    goldenTest(
       'activity_filter',
       (context) => _goldenHost(
         feeds: <String?, ActivityFeedData>{

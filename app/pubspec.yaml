@@ -39,6 +39,7 @@ dependencies:
 
 dev_dependencies:
   alchemist: 0.15.0
+  analyzer: 14.8.0
   build_runner: 2.17.2
   drift_dev: 2.36.0
   flutter_launcher_icons: 0.14.4

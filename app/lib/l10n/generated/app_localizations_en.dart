@@ -213,9 +213,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inviteBackToGroups => 'Back to Groups';
 
   @override
-  String get authCallbackTitle => 'Confirming your email';
-
-  @override
   String get pageNotFoundTitle => 'Page not found';
 
   @override
