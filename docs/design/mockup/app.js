@@ -1305,6 +1305,7 @@ class Component extends DCLogic {
       return { code: c, name: (CU[c] || {}).name || c, amt: this.fmt(v, c, true), cls: v > 0 ? 'pos' : v < 0 ? 'neg' : 'muted', sub: v > 0 ? 'Owes you' : v < 0 ? 'You owe' : 'Settled' };
     }) : [];
     const fdGroups = fd ? fd.groupObjs.map((x) => this.groupVM(x, st)) : [];
+    const fdHasOpenBal = fdBalRows.some((b) => b.cls !== 'muted');
 
     // group settings
     const gsRows = this.hasRows(g);
@@ -1583,7 +1584,7 @@ class Component extends DCLogic {
       /* friend detail */
       fdName: fp.name, fdIni: fp.ini, fdTone: fp.tone, fdBalRows: fdBalRows, fdGroups: fdGroups,
       fdGroupCount: fdGroups.length + (fdGroups.length === 1 ? ' shared group' : ' shared groups'),
-      fdHasBal: fdBalRows.length > 0, fdNoBal: fdBalRows.length === 0,
+      fdHasBal: fdHasOpenBal, fdNoBal: !fdHasOpenBal,
 
       /* group settings */
       gsName: g.name, gsCode: g.code, onGsName: (e) => { const v = e.target.value; this.updGroup(g.id, (x) => Object.assign({}, x, { name: v, code: this.codeOf(v) })); },

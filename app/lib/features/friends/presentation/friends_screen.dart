@@ -201,7 +201,6 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                                 'friend-row-${filtered[index].userId}',
                               ),
                               friend: filtered[index],
-                              fallbackAvatarIndex: index,
                               onTap: () => _openFriend(filtered[index].userId),
                             ),
                           ],
@@ -211,20 +210,17 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                   ),
                 ),
               ],
-              StaggeredEntrance(
-                4,
-                Padding(
-                  padding: const EdgeInsets.only(
-                    top: TeiloSpacing.x8,
-                    left: TeiloSpacing.x1,
-                    right: TeiloSpacing.x1,
-                  ),
-                  child: Text(
-                    l10n.friendsNote,
-                    key: const Key('friends-note'),
-                    style: TeiloTypography.labelMono.copyWith(
-                      color: TeiloColors.faint,
-                    ),
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: TeiloSpacing.x8,
+                  left: TeiloSpacing.x1,
+                  right: TeiloSpacing.x1,
+                ),
+                child: Text(
+                  l10n.friendsNote,
+                  key: const Key('friends-note'),
+                  style: TeiloTypography.labelMono.copyWith(
+                    color: TeiloColors.faint,
                   ),
                 ),
               ),

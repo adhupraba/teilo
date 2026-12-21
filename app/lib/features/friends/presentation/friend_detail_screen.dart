@@ -10,9 +10,8 @@ import 'package:teilo/design/motion/stagger.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/friends/data/friends_repository.dart';
 import 'package:teilo/features/friends/presentation/widgets/balance_rows.dart';
+import 'package:teilo/features/friends/presentation/widgets/friend_row.dart';
 import 'package:teilo/features/groups/presentation/widgets/group_row.dart';
-import 'package:teilo/features/groups/presentation/widgets/icon_colour_picker.dart'
-    show groupMonogramFor;
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
 /// Friend detail screen (`ui-spec.md` §5.19).
@@ -80,7 +79,7 @@ class FriendDetailScreen extends ConsumerWidget {
               ),
               if (data.hasOpenBalance)
                 StaggeredEntrance(
-                  3,
+                  2,
                   FriendBalanceRows(
                     key: const Key('friend-detail-balances'),
                     balances: data.balances,
@@ -88,32 +87,29 @@ class FriendDetailScreen extends ConsumerWidget {
                 )
               else
                 StaggeredEntrance(
-                  3,
+                  2,
                   TeiloEmptyCard(
                     l10n.friendDetailEmptyTitle,
                     l10n.friendDetailEmptyBody(data.displayName),
                     key: const Key('friend-detail-empty'),
                   ),
                 ),
-              StaggeredEntrance(
-                4,
-                Padding(
-                  padding: const EdgeInsets.only(
-                    top: TeiloSpacing.x8,
-                    left: TeiloSpacing.x1,
-                    right: TeiloSpacing.x1,
-                  ),
-                  child: Text(
-                    l10n.friendDetailNote,
-                    key: const Key('friend-detail-note'),
-                    style: TeiloTypography.labelMono.copyWith(
-                      color: TeiloColors.faint,
-                    ),
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: TeiloSpacing.x8,
+                  left: TeiloSpacing.x1,
+                  right: TeiloSpacing.x1,
+                ),
+                child: Text(
+                  l10n.friendDetailNote,
+                  key: const Key('friend-detail-note'),
+                  style: TeiloTypography.labelMono.copyWith(
+                    color: TeiloColors.faint,
                   ),
                 ),
               ),
               StaggeredEntrance(
-                5,
+                3,
                 _FriendSectionHeader(
                   key: const Key('friend-detail-shared-header'),
                   title: l10n.friendDetailSharedGroups,
@@ -124,7 +120,7 @@ class FriendDetailScreen extends ConsumerWidget {
               ),
               if (data.sharedGroups.isNotEmpty)
                 StaggeredEntrance(
-                  6,
+                  3,
                   TeiloTile(
                     key: const Key('friend-detail-shared-groups'),
                     borderRadius: TeiloRadii.xl,
@@ -149,6 +145,7 @@ class FriendDetailScreen extends ConsumerWidget {
                                 '${data.sharedGroups[index].id}',
                               ),
                               group: data.sharedGroups[index],
+                              decoratePending: false,
                               onTap: () => _openGroup(
                                 context,
                                 data.sharedGroups[index].id,
@@ -211,11 +208,8 @@ class _FriendProfileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    const tones = TeiloIcons.avatarTones;
-    final colorIndex = data.avatarColor ?? 0;
-    final tone =
-        tones[(colorIndex % tones.length + tones.length) % tones.length];
-    final initials = groupMonogramFor(data.displayName, fallback: '?');
+    final tone = friendAvatarTone(data.avatarColor);
+    final initials = friendInitials(data.displayName, l10n);
     return TeiloTile(
       key: const Key('friend-detail-profile'),
       padding: const EdgeInsets.fromLTRB(

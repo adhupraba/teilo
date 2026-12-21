@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:teilo/app/app.dart' show teiloTheme;
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
@@ -15,6 +17,7 @@ import 'package:teilo/core/money/money_formatter.dart';
 import 'package:teilo/core/sync/sync_controller.dart';
 import 'package:teilo/core/sync/sync_state.dart';
 import 'package:teilo/design/components/components.dart';
+import 'package:teilo/design/motion/flash.dart';
 import 'package:teilo/design/tokens/tokens.dart';
 import 'package:teilo/features/friends/data/friends_repository.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_screen.dart';
@@ -22,6 +25,7 @@ import 'package:teilo/features/friends/presentation/friends_screen.dart';
 import 'package:teilo/features/groups/data/groups_repository.dart';
 import 'package:teilo/features/groups/presentation/group_detail_screen.dart';
 import 'package:teilo/features/groups/presentation/new_group_sheet.dart';
+import 'package:teilo/l10n/generated/app_localizations.dart';
 
 import '../../app/router_test_helpers.dart';
 import '../../support/golden.dart';
@@ -242,6 +246,16 @@ ProviderContainer _friendsContainer(AppDatabase db, CurrencyCatalog catalog) {
       clock: testGroupsClock(),
     ),
   );
+}
+
+Future<void> _waitUntil(bool Function() predicate) async {
+  for (var attempt = 0; attempt < 300; attempt++) {
+    if (predicate()) {
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+  }
+  fail('Timed out waiting for provider state');
 }
 
 Future<void> _pumpFriendsScreen(
@@ -637,7 +651,8 @@ void main() {
       expect(priya.sharedGroups.map((group) => group.id), <String>['g-goa']);
 
       final zoe = await container.read(friendDetailProvider('zoe').future);
-      expect(zoe.displayName, 'Zoe');
+      expect(zoe.displayName, 'Someone');
+      expect(zoe.avatarColor, isNull);
       expect(zoe.sharedGroups, isEmpty);
       expect(zoe.balances, isEmpty);
       expect(zoe.hasOpenBalance, isFalse);
@@ -646,6 +661,7 @@ void main() {
         friendDetailProvider('u-unknown').future,
       );
       expect(unknown.displayName, 'Someone');
+      expect(unknown.avatarColor, isNull);
       expect(unknown.sharedGroups, isEmpty);
       expect(unknown.balances, isEmpty);
       expect(unknown.hasOpenBalance, isFalse);
@@ -695,6 +711,199 @@ void main() {
       expect(meera.sharedGroupNames, <String>['Goa · Nov 2026']);
       expect(meera.settled, isTrue);
     });
+
+    test('reacts when a friend departs or is removed', () async {
+      final db = openGroupsTestDb();
+      await seedFriendsFixture(db);
+      final container = _friendsContainer(db, catalog);
+      addTearDown(container.dispose);
+      final friendsSub = container.listen(friendsProvider, (_, _) {});
+      addTearDown(friendsSub.close);
+      final bobSub = container.listen(friendDetailProvider('bob'), (_, _) {});
+      addTearDown(bobSub.close);
+      final meeraSub = container.listen(
+        friendDetailProvider('meera'),
+        (_, _) {},
+      );
+      addTearDown(meeraSub.close);
+
+      await container.read(friendsProvider.future);
+      await container.read(friendDetailProvider('bob').future);
+      await container.read(friendDetailProvider('meera').future);
+
+      await db.groupMembersDao.markLeft(
+        'g-eur',
+        'bob',
+        leftAt: DateTime.utc(2026, 12, 19, 10),
+      );
+      await _waitUntil(() {
+        final friends = container.read(friendsProvider).value;
+        final detail = container.read(friendDetailProvider('bob')).value;
+        if (friends == null || detail == null) {
+          return false;
+        }
+        final bob = friends.friends.where((f) => f.userId == 'bob').firstOrNull;
+        return bob != null &&
+            bob.balances.first.netMinor == 900 &&
+            detail.sharedGroups.length == 2;
+      });
+      final bob = container
+          .read(friendsProvider)
+          .value!
+          .friends
+          .firstWhere((friend) => friend.userId == 'bob');
+      expect(bob.sharedGroupNames, <String>['Porto Weekend', 'Tokyo 2027']);
+      expect(bob.balances.first.netMinor, 900);
+      final bobDetail = container.read(friendDetailProvider('bob')).value!;
+      expect(bobDetail.sharedGroups.map((group) => group.id), <String>[
+        'g-porto',
+        'g-tokyo',
+      ]);
+
+      await db.groupMembersDao.markLeft(
+        'g-eur',
+        'meera',
+        leftAt: DateTime.utc(2026, 12, 19, 11),
+      );
+      await db.groupMembersDao.markLeft(
+        'g-goa',
+        'meera',
+        leftAt: DateTime.utc(2026, 12, 19, 11),
+      );
+      await _waitUntil(() {
+        final friends = container.read(friendsProvider).value;
+        final detail = container.read(friendDetailProvider('meera')).value;
+        return friends != null &&
+            friends.friends.every((friend) => friend.userId != 'meera') &&
+            detail != null &&
+            detail.displayName == 'Someone' &&
+            detail.sharedGroups.isEmpty;
+      });
+      final meeraDetail = container.read(friendDetailProvider('meera')).value!;
+      expect(meeraDetail.balances, isEmpty);
+      expect(meeraDetail.avatarColor, isNull);
+    });
+
+    test('reacts when a shared group is soft-deleted', () async {
+      final db = openGroupsTestDb();
+      await seedFriendsFixture(db);
+      final container = _friendsContainer(db, catalog);
+      addTearDown(container.dispose);
+      final friendsSub = container.listen(friendsProvider, (_, _) {});
+      addTearDown(friendsSub.close);
+      final bobSub = container.listen(friendDetailProvider('bob'), (_, _) {});
+      addTearDown(bobSub.close);
+
+      await container.read(friendsProvider.future);
+      await container.read(friendDetailProvider('bob').future);
+
+      await db.groupsDao.softDeleteGroup(
+        'g-porto',
+        serverVersion: 2,
+        updatedAt: DateTime.utc(2026, 12, 19, 10),
+      );
+      await _waitUntil(() {
+        final friends = container.read(friendsProvider).value;
+        final detail = container.read(friendDetailProvider('bob')).value;
+        if (friends == null || detail == null) {
+          return false;
+        }
+        final bob = friends.friends.where((f) => f.userId == 'bob').firstOrNull;
+        return bob != null &&
+            bob.balances.first.netMinor == 1500 &&
+            detail.sharedGroups.length == 2;
+      });
+      final bob = container
+          .read(friendsProvider)
+          .value!
+          .friends
+          .firstWhere((friend) => friend.userId == 'bob');
+      expect(bob.sharedGroupNames, <String>['Lisbon Weekend', 'Tokyo 2027']);
+      expect(bob.balances.first.netMinor, 1500);
+      final detail = container.read(friendDetailProvider('bob')).value!;
+      expect(detail.sharedGroups.map((group) => group.id), <String>[
+        'g-eur',
+        'g-tokyo',
+      ]);
+    });
+
+    test(
+      'cancels positive and negative same-currency balances across groups',
+      () async {
+        final db = openGroupsTestDb();
+        await seedProfile(db, id: 'user-1', displayName: 'Alice');
+        await seedProfile(db, id: 'bob', displayName: 'Bob');
+        await seedGroup(
+          db,
+          id: 'g-garden',
+          name: 'Garden',
+          updatedAt: DateTime.utc(2026, 12, 19, 8),
+        );
+        await seedMember(
+          db,
+          groupId: 'g-garden',
+          userId: 'user-1',
+          role: 'owner',
+        );
+        await seedMember(db, groupId: 'g-garden', userId: 'bob');
+        await seedExpense(
+          db,
+          id: 'e-garden',
+          groupId: 'g-garden',
+          description: 'Garden tools',
+          amountMinor: 1000,
+          payers: const <String, int>{'user-1': 1000},
+          splits: const <String, int>{'bob': 1000},
+        );
+        await seedGroup(
+          db,
+          id: 'g-cafe',
+          name: 'Cafe',
+          updatedAt: DateTime.utc(2026, 12, 18, 8),
+        );
+        await seedMember(
+          db,
+          groupId: 'g-cafe',
+          userId: 'user-1',
+          role: 'owner',
+        );
+        await seedMember(db, groupId: 'g-cafe', userId: 'bob');
+        await seedExpense(
+          db,
+          id: 'e-cafe',
+          groupId: 'g-cafe',
+          description: 'Coffee',
+          amountMinor: 400,
+          expenseDate: '2026-12-18',
+          payers: const <String, int>{'bob': 400},
+          splits: const <String, int>{'user-1': 400},
+        );
+
+        final container = _friendsContainer(db, catalog);
+        addTearDown(container.dispose);
+        final friendsSub = container.listen(friendsProvider, (_, _) {});
+        addTearDown(friendsSub.close);
+        final detailSub = container.listen(
+          friendDetailProvider('bob'),
+          (_, _) {},
+        );
+        addTearDown(detailSub.close);
+
+        final data = await container.read(friendsProvider.future);
+        final bob = data.friends.single;
+        expect(bob.sharedGroupNames, <String>['Garden', 'Cafe']);
+        expect(bob.balances, hasLength(1));
+        expect(bob.balances.single.currencyCode, 'EUR');
+        expect(bob.balances.single.netMinor, 600);
+        expect(bob.balances.single.formattedSigned, '+€6.00');
+        expect(bob.balances.single.formattedAbsolute, '€6.00');
+
+        final detail = await container.read(friendDetailProvider('bob').future);
+        expect(detail.hasOpenBalance, isTrue);
+        expect(detail.balances.single.netMinor, 600);
+        expect(detail.sharedGroups, hasLength(2));
+      },
+    );
 
     test(
       'autoDispose friends providers tolerate disposal while catalog loads',
@@ -916,12 +1125,46 @@ void main() {
       expect(find.bySemanticsLabel('Priya, settled'), findsOneWidget);
     });
 
-    testWidgets('renders at 200% text scale without overflow', (tester) async {
+    testWidgets('renders multi-chip rows at 200% text scale without overflow', (
+      tester,
+    ) async {
       final db = openGroupsTestDb();
       await seedFriendsFixture(db);
       await _pumpFriendsScreen(tester, db: db, catalog: catalog, textScale: 2);
       expect(find.byType(FriendsScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
+
+      final screenWidth = tester.getSize(find.byType(FriendsScreen)).width;
+      expect(find.byType(TeiloBalanceChip), findsNWidgets(5));
+      final bobChips = find.descendant(
+        of: find.byKey(const ValueKey<String>('friend-row-bob')),
+        matching: find.byType(TeiloBalanceChip),
+      );
+      expect(bobChips, findsNWidgets(2));
+      final firstChip = tester.getRect(bobChips.at(0));
+      final secondChip = tester.getRect(bobChips.at(1));
+      expect(firstChip.width, greaterThan(0));
+      expect(secondChip.width, greaterThan(0));
+      expect(
+        firstChip.height,
+        greaterThanOrEqualTo(TeiloComponentMetrics.chipHeight),
+      );
+      expect(
+        secondChip.height,
+        greaterThanOrEqualTo(TeiloComponentMetrics.chipHeight),
+      );
+      expect(firstChip.left, greaterThanOrEqualTo(0));
+      expect(firstChip.right, lessThanOrEqualTo(screenWidth));
+      expect(secondChip.left, greaterThanOrEqualTo(0));
+      expect(secondChip.right, lessThanOrEqualTo(screenWidth));
+      expect(secondChip.top, greaterThanOrEqualTo(firstChip.bottom));
+      final bobRow = tester.getRect(
+        find.byKey(const ValueKey<String>('friend-row-bob')),
+      );
+      final stackHeight = (secondChip.top - firstChip.top) + secondChip.height;
+      expect(bobRow.height, greaterThanOrEqualTo(stackHeight));
+      expect(secondChip.bottom, lessThanOrEqualTo(bobRow.bottom));
+      expect(find.text('+¥9,000'), findsOneWidget);
     });
   });
 
@@ -989,6 +1232,11 @@ void main() {
       expect(find.text('Settle up'), findsNothing);
       expect(find.text('Add expense'), findsNothing);
       expect(find.byType(TeiloKey), findsOneWidget); // back key only
+
+      // Without a router, back safely uses Navigator.maybePop.
+      await tester.tap(find.byKey(const Key('friend-detail-back')));
+      await tester.pumpAndSettle();
+      expect(find.byType(FriendDetailScreen), findsOneWidget);
     });
 
     testWidgets('negative and settled currency rows render signed states', (
@@ -1075,7 +1323,33 @@ void main() {
       );
     });
 
-    testWidgets('renders at 200% text scale without overflow', (tester) async {
+    testWidgets('suppresses pending group markers and flash on shared groups', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedFriendsFixture(db);
+      await seedPendingGroup(db, groupId: 'g-eur');
+      await _pumpFriendDetailScreen(
+        tester,
+        db: db,
+        catalog: catalog,
+        userId: 'bob',
+      );
+
+      final row = find.byKey(const ValueKey<String>('friend-group-row-g-eur'));
+      expect(row, findsOneWidget);
+      expect(find.text('Syncing · '), findsNothing);
+      expect(
+        find.descendant(of: row, matching: find.byType(FlashOnChange)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: row, matching: find.text('Lisbon Weekend')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('renders per-currency rows at 200% text scale', (tester) async {
       final db = openGroupsTestDb();
       await seedFriendsFixture(db);
       await _pumpFriendDetailScreen(
@@ -1087,6 +1361,17 @@ void main() {
       );
       expect(find.byType(FriendDetailScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
+      final screenWidth = tester.getSize(find.byType(FriendDetailScreen)).width;
+      for (final code in <String>['EUR', 'JPY']) {
+        final row = tester.getRect(
+          find.byKey(ValueKey<String>('friend-balance-row-$code')),
+        );
+        expect(row.width, greaterThan(0));
+        expect(row.left, greaterThanOrEqualTo(0));
+        expect(row.right, lessThanOrEqualTo(screenWidth));
+      }
+      expect(find.text('+€24.00'), findsOneWidget);
+      expect(find.text('+¥9,000'), findsOneWidget);
     });
   });
 
@@ -1135,20 +1420,105 @@ void main() {
     testWidgets('deep link to an unknown friend renders a safe empty detail', (
       tester,
     ) async {
+      final db = openGroupsTestDb();
+      await seedFriendsFixture(db);
       final harness = await pumpTeiloRouter(
         tester,
         authState: const AuthState.signedIn('user-1'),
         bootState: const BootState.readyAuthenticated(testAuthUser),
+        database: db,
       );
 
-      harness.router.go('/friends/u9');
+      harness.router.go('/friends/zoe');
       await tester.pumpAndSettle();
-      expect(harness.path, '/friends/u9');
+      expect(harness.path, '/friends/zoe');
       expect(find.byType(FriendDetailScreen), findsOneWidget);
       expect(find.byKey(const Key('friend-detail-screen')), findsOneWidget);
       expect(find.text('NO OPEN BALANCE'), findsOneWidget);
       expect(find.text('Someone'), findsOneWidget);
       expect(find.text('0 SHARED GROUPS'), findsNWidgets(2));
+      expect(find.text('Zoe'), findsNothing);
+      expect(find.text('Barcelona 2025'), findsNothing);
+      expect(find.text('Lisbon Weekend'), findsNothing);
+      expect(find.text('Goa · Nov 2026'), findsNothing);
+      expect(find.textContaining('€'), findsNothing);
+      expect(find.textContaining('¥'), findsNothing);
+      final avatars = tester.widgetList<TeiloAvatar>(find.byType(TeiloAvatar));
+      expect(avatars.single.tone, TeiloTone.dim);
+      expect(avatars.single.initials, 'SO');
+    });
+
+    testWidgets('deep-linked friend detail back falls back to Friends', (
+      tester,
+    ) async {
+      final db = openGroupsTestDb();
+      await seedFriendsFixture(db);
+      final harness = await pumpTeiloRouter(
+        tester,
+        authState: const AuthState.signedIn('user-1'),
+        bootState: const BootState.readyAuthenticated(testAuthUser),
+        database: db,
+      );
+
+      harness.router.go('/friends/bob');
+      await tester.pumpAndSettle();
+      expect(harness.path, '/friends/bob');
+      expect(find.byType(FriendDetailScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('friend-detail-back')));
+      await tester.pumpAndSettle();
+      expect(harness.path, '/friends');
+      expect(find.byType(FriendsScreen), findsOneWidget);
+    });
+
+    testWidgets('stackless friend detail back routes to Friends', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        initialLocation: '/friends/bob',
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/friends',
+            builder: (context, state) => const FriendsScreen(),
+          ),
+          GoRoute(
+            path: '/friends/:userId',
+            builder: (context, state) =>
+                FriendDetailScreen(userId: state.pathParameters['userId']!),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            friendsProvider.overrideWithValue(
+              const AsyncValue<FriendsData>.data(
+                FriendsData(friends: <FriendRowData>[]),
+              ),
+            ),
+            friendDetailProvider('bob').overrideWithValue(
+              AsyncValue<FriendDetailData>.data(_goldenFriendDetail(catalog)),
+            ),
+          ],
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: teiloTheme(),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: const <Locale>[Locale('en')],
+            locale: const Locale('en'),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(FriendDetailScreen), findsOneWidget);
+      expect(router.canPop(), isFalse);
+
+      await tester.tap(find.byKey(const Key('friend-detail-back')));
+      await tester.pumpAndSettle();
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/friends');
+      expect(find.byType(FriendsScreen), findsOneWidget);
     });
   });
 

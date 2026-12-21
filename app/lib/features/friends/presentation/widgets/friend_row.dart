@@ -6,15 +6,24 @@ import 'package:teilo/features/groups/presentation/widgets/icon_colour_picker.da
     show groupMonogramFor;
 import 'package:teilo/l10n/generated/app_localizations.dart';
 
+/// Resolves the avatar tone for a friend, using neutral dim when unknown.
+TeiloTone friendAvatarTone(int? avatarColor) {
+  if (avatarColor == null) {
+    return TeiloTone.dim;
+  }
+  const tones = TeiloIcons.avatarTones;
+  return tones[(avatarColor % tones.length + tones.length) % tones.length];
+}
+
+/// Resolves initials for a friend with the localized monogram fallback.
+String friendInitials(String displayName, AppLocalizations l10n) {
+  return groupMonogramFor(displayName, fallback: l10n.groupsMonogramFallback);
+}
+
 /// One friend row on the Friends tab with per-currency balance chips.
 class FriendRow extends StatelessWidget {
   /// Creates a row for [friend] that invokes [onTap] when activated.
-  const new({
-    super.key,
-    required this.friend,
-    required this.onTap,
-    this.fallbackAvatarIndex = 0,
-  });
+  const new({super.key, required this.friend, required this.onTap});
 
   /// Friend row read model.
   final FriendRowData friend;
@@ -22,17 +31,11 @@ class FriendRow extends StatelessWidget {
   /// Called when the row is tapped.
   final VoidCallback onTap;
 
-  /// Fallback avatar tone index when the profile colour is unknown.
-  final int fallbackAvatarIndex;
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    const tones = TeiloIcons.avatarTones;
-    final colorIndex = friend.avatarColor ?? fallbackAvatarIndex;
-    final tone =
-        tones[(colorIndex % tones.length + tones.length) % tones.length];
-    final initials = groupMonogramFor(friend.displayName, fallback: '?');
+    final tone = friendAvatarTone(friend.avatarColor);
+    final initials = friendInitials(friend.displayName, l10n);
     final openBalances = friend.openBalances;
     final String aria;
     if (openBalances.isEmpty) {

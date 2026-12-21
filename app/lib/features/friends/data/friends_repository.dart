@@ -445,7 +445,6 @@ class FriendsRepository {
     return _FriendsSnapshot(
       friends: FriendsData(friends: List<FriendRowData>.unmodifiable(friends)),
       details: Map<String, FriendDetailData>.unmodifiable(details),
-      profilesById: Map<String, Profile>.unmodifiable(profilesById),
       unknownName: l10n.groupsUnknownMember,
     );
   }
@@ -490,13 +489,11 @@ class _FriendsSnapshot {
   const new({
     required this.friends,
     required this.details,
-    required this.profilesById,
     required this.unknownName,
   });
 
   final FriendsData friends;
   final Map<String, FriendDetailData> details;
-  final Map<String, Profile> profilesById;
   final String unknownName;
 
   FriendDetailData detailFor(String userId) {
@@ -504,14 +501,10 @@ class _FriendsSnapshot {
     if (existing != null) {
       return existing;
     }
-    final profile = profilesById[userId];
-    final displayName = profile != null && profile.displayName.isNotEmpty
-        ? profile.displayName
-        : unknownName;
     return FriendDetailData(
       userId: userId,
-      displayName: displayName,
-      avatarColor: profile?.avatarColor,
+      displayName: unknownName,
+      avatarColor: null,
       sharedGroups: const <GroupRowData>[],
       balances: const <FriendCurrencyBalance>[],
     );
