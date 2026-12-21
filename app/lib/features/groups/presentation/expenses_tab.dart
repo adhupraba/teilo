@@ -24,6 +24,7 @@ class ExpensesTab extends ConsumerStatefulWidget {
     required this.data,
     this.expensesOverride,
     this.onInviteCopied,
+    this.readOnly,
   });
 
   /// Owning group id.
@@ -31,6 +32,9 @@ class ExpensesTab extends ConsumerStatefulWidget {
 
   /// Group detail read model.
   final GroupDetailData data;
+
+  /// Optional explicit read-only override for the left-group route.
+  final bool? readOnly;
 
   /// Optional preset rows used by goldens and focused tests.
   final List<GroupExpenseRowData>? expensesOverride;
@@ -150,6 +154,7 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
     final sections = groupExpenseRowsByLocalDay(filtered, now);
     final trimmedQuery = _query.trim();
     final hasAny = rows.isNotEmpty;
+    final isReadOnly = widget.readOnly ?? widget.data.left;
 
     return Column(
       key: const Key('expenses-tab'),
@@ -205,13 +210,13 @@ class _ExpensesTabState extends ConsumerState<ExpensesTab> {
               key: const Key('expenses-empty'),
               title: l10n.expensesEmptyTitle,
               body: l10n.expensesEmptyBody,
-              actionLabel: widget.data.left
+              actionLabel: isReadOnly
                   ? null
                   : _copied
                   ? l10n.expensesInviteCopied
                   : l10n.expensesShareInviteLink,
               actionKey: const Key('expenses-share-invite'),
-              onAction: widget.data.left ? null : _openShareSheet,
+              onAction: isReadOnly ? null : _openShareSheet,
             ),
           ),
       ],

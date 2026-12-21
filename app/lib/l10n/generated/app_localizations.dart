@@ -3458,6 +3458,474 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} changed the currency to {currency}'**
   String activitySettingsCurrency(String name, String currency);
+
+  /// Mono kicker above the Account tab title.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get accountKicker;
+
+  /// Subtitle for the Profile row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Name, avatar colour'**
+  String get accountRowProfileSub;
+
+  /// Subtitle for the Notifications row on Account combining enabled push types and muted active groups.
+  ///
+  /// In en, this message translates to:
+  /// **'{types} of 6 types on · {groups, plural, =1{1 muted group} other{{groups} muted groups}}'**
+  String accountNotificationsSummary(int types, int groups);
+
+  /// Title for the Sync status row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync status'**
+  String get accountSyncStatus;
+
+  /// Subtitle for the Account sync row when idle and synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date · last synced just now'**
+  String get accountSyncUpToDate;
+
+  /// Subtitle for the Account sync row while syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing now…'**
+  String get accountSyncSyncing;
+
+  /// Subtitle for the Account sync row with pending outbox changes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change waiting to sync} other{{count} changes waiting to sync}}'**
+  String accountSyncPending(int count);
+
+  /// Subtitle for the Account sync row while offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · saved on this device'**
+  String get accountSyncOffline;
+
+  /// Subtitle for the Account sync row while retrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying · connection issue'**
+  String get accountSyncRetrying;
+
+  /// Title for the Server row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get accountRowServer;
+
+  /// Subtitle for the Server row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} · change to self-host'**
+  String accountServerSub(String host);
+
+  /// Subtitle for the About row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Version, licences, source'**
+  String get accountRowAboutSub;
+
+  /// Title for the Sign out row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get accountSignOut;
+
+  /// Subtitle for the Sign out row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsynced changes are checked first'**
+  String get accountSignOutSub;
+
+  /// Title for the Delete account row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get accountDelete;
+
+  /// Subtitle for the Delete account row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymises you · group history stays correct'**
+  String get accountDeleteSub;
+
+  /// Left mono footer label on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Teilo 0.1 · MIT'**
+  String get accountFooterVersion;
+
+  /// Error notice shown when deleting the account fails or is offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete your account. Check your connection and try again.'**
+  String get accountDeleteError;
+
+  /// Typed notice shown after deleting the account and returning to Welcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account was deleted. Group history stays correct for others.'**
+  String get accountDeletedNotice;
+
+  /// Mono kicker above the Profile edit heading.
+  ///
+  /// In en, this message translates to:
+  /// **'How you appear to groups'**
+  String get profileKicker;
+
+  /// Label above the avatar colour swatches on Profile edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar colour'**
+  String get profileAvatarColour;
+
+  /// Right-side hint beside the avatar colour label on Profile edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Deterministic if untouched'**
+  String get profileAvatarColourHint;
+
+  /// Label for the read-only email field on Profile edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Email · read-only'**
+  String get profileEmailLabel;
+
+  /// Note under the read-only email field on Profile edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Email is managed by your sign-in provider. Changing it happens in Supabase Auth, not in Teilo.'**
+  String get profileEmailNote;
+
+  /// Primary CTA label on Profile edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save profile'**
+  String get profileSave;
+
+  /// Busy CTA label while saving the profile locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get profileSaving;
+
+  /// Typed notice shown after saving the profile and returning to Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile saved.'**
+  String get profileSavedNotice;
+
+  /// Mono kicker above the Notification settings heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Push & alerts'**
+  String get notificationsKicker;
+
+  /// Section header for push notification type toggles.
+  ///
+  /// In en, this message translates to:
+  /// **'Push types'**
+  String get notificationsSectionTypes;
+
+  /// Right-side hint for the push types section.
+  ///
+  /// In en, this message translates to:
+  /// **'All on by default'**
+  String get notificationsAllOn;
+
+  /// Push type toggle label for added expenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses added'**
+  String get notificationsExpenseAdded;
+
+  /// Subtitle for the Expenses added push type toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone adds an expense'**
+  String get notificationsExpenseAddedSub;
+
+  /// Push type toggle label for updated expenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses updated'**
+  String get notificationsExpenseUpdated;
+
+  /// Subtitle for the Expenses updated push type toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone edits an expense'**
+  String get notificationsExpenseUpdatedSub;
+
+  /// Push type toggle label for deleted expenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses deleted'**
+  String get notificationsExpenseDeleted;
+
+  /// Subtitle for the Expenses deleted push type toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone deletes an expense'**
+  String get notificationsExpenseDeletedSub;
+
+  /// Push type toggle label for recorded payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments recorded'**
+  String get notificationsSettlementRecorded;
+
+  /// Subtitle for the Payments recorded push type toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone records a settlement'**
+  String get notificationsSettlementRecordedSub;
+
+  /// Push type toggle label for comments.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get notificationsCommentAdded;
+
+  /// Subtitle for the Comments push type toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone comments on an expense'**
+  String get notificationsCommentAddedSub;
+
+  /// Push type toggle label for members joining.
+  ///
+  /// In en, this message translates to:
+  /// **'Members joining'**
+  String get notificationsMemberJoined;
+
+  /// Subtitle for the Members joining push type toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone joins a group'**
+  String get notificationsMemberJoinedSub;
+
+  /// Note under the push types list explaining optional push.
+  ///
+  /// In en, this message translates to:
+  /// **'Push is optional. If this server has no push configured, Teilo still syncs when you open it.'**
+  String get notificationsPushNote;
+
+  /// Section header for per-group mute toggles.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted groups'**
+  String get notificationsMutedGroups;
+
+  /// Live muted group count beside the Muted groups header.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} muted'**
+  String notificationsMutedCount(int count);
+
+  /// Subtitle for each group mute row on Notification settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute this group’s notifications'**
+  String get notificationsMuteGroupSub;
+
+  /// Note under the muted groups list.
+  ///
+  /// In en, this message translates to:
+  /// **'Muting a group silences push for it without changing your per-type preferences. Activity is still recorded.'**
+  String get notificationsMuteNote;
+
+  /// Empty line shown when there are no active groups to mute.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups to mute yet'**
+  String get notificationsNoGroups;
+
+  /// Inline hint shown when OS push permission is denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are turned off in system settings. Open settings to allow push alerts.'**
+  String get notificationsPermissionDenied;
+
+  /// Link opening OS notification settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get notificationsOpenSettings;
+
+  /// Mono kicker on Left groups and subtitle for the Left groups row on Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only history'**
+  String get leftGroupsKicker;
+
+  /// Lede copy under the Left groups heading.
+  ///
+  /// In en, this message translates to:
+  /// **'You left these groups. They no longer appear on Groups, Friends or Activity; the history already on this device stays readable.'**
+  String get leftGroupsLede;
+
+  /// Empty-state card kicker on Left groups.
+  ///
+  /// In en, this message translates to:
+  /// **'No left groups'**
+  String get leftGroupsEmptyTitle;
+
+  /// Empty-state card body copy on Left groups.
+  ///
+  /// In en, this message translates to:
+  /// **'When you leave a group it appears here, read-only.'**
+  String get leftGroupsEmptyBody;
+
+  /// Right-side status on a left group row.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only'**
+  String get leftGroupsReadOnly;
+
+  /// Small right-side sub-status on a left group row.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get leftGroupsLeft;
+
+  /// Note under the Left groups list.
+  ///
+  /// In en, this message translates to:
+  /// **'A left group is read-only: no new expenses, payments, comments or invites. The server sends no further changes for it.'**
+  String get leftGroupsNote;
+
+  /// Accessibility label for a left group row.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {last}, {meta}, read-only'**
+  String leftGroupsRowAria(String name, String last, String meta);
+
+  /// Display heading on the About screen.
+  ///
+  /// In en, this message translates to:
+  /// **'About Teilo'**
+  String get aboutHeading;
+
+  /// Mono kicker above the About Teilo heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source · MIT'**
+  String get aboutKicker;
+
+  /// Hero build line on About for non-release builds.
+  ///
+  /// In en, this message translates to:
+  /// **'dev build · {host}'**
+  String aboutDevBuildHost(String host);
+
+  /// Hero server host line on About for release builds.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}'**
+  String aboutHost(String host);
+
+  /// Title of the Licence row on About.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence'**
+  String get aboutLicenceTitle;
+
+  /// Subtitle of the Licence row on About.
+  ///
+  /// In en, this message translates to:
+  /// **'MIT · source and issue tracker in the repository'**
+  String get aboutLicenceSub;
+
+  /// Title of the Third-party notices row on About.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party notices'**
+  String get aboutThirdPartyTitle;
+
+  /// Subtitle of the Third-party notices row on About.
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter · Archivo · Inter Tight · JetBrains Mono · Lucide icons · packages'**
+  String get aboutThirdPartySub;
+
+  /// Title of the Fonts row on About.
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts'**
+  String get aboutFontsTitle;
+
+  /// Subtitle of the Fonts row on About.
+  ///
+  /// In en, this message translates to:
+  /// **'Archivo & Inter Tight & JetBrains Mono · SIL Open Font License 1.1'**
+  String get aboutFontsSub;
+
+  /// Title of the Privacy row on About.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get aboutPrivacyTitle;
+
+  /// Subtitle of the Privacy row on About.
+  ///
+  /// In en, this message translates to:
+  /// **'No telemetry, no analytics, no ads'**
+  String get aboutPrivacySub;
+
+  /// Note under the About rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Teilo is an open-source expense splitter. One currency per group, integer minor units, local-first sync. Your data stays on this device until it syncs to your server.'**
+  String get aboutNote;
+
+  /// Title of the in-app third-party notices sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party notices'**
+  String get aboutNoticesTitle;
+
+  /// Section header for font and icon notices.
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts & icons'**
+  String get aboutNoticesFontsIcons;
+
+  /// Section header for package notices.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages'**
+  String get aboutNoticesPackages;
+
+  /// Accessibility label for a notice source link.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source for {name}'**
+  String aboutSourceAria(String name);
+
+  /// Version label for a third-party notice entry.
+  ///
+  /// In en, this message translates to:
+  /// **'v{version}'**
+  String aboutNoticeVersion(String version);
+
+  /// Fallback copy in the notices sheet when the bundled notices list is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No third-party notices found.'**
+  String get aboutNoticesEmpty;
+
+  /// Fallback copy when bundled third-party notices cannot be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load third-party notices.'**
+  String get aboutNoticesLoadError;
 }
 
 class _AppLocalizationsDelegate

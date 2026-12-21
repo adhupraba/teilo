@@ -6,8 +6,11 @@ import 'package:teilo/app/router.dart';
 import 'package:teilo/app/routes.dart';
 import 'package:teilo/core/auth/auth_controller.dart';
 import 'package:teilo/core/config/boot_controller.dart';
-import 'package:teilo/features/account/presentation/left_group_detail_placeholder.dart';
-import 'package:teilo/features/account/presentation/left_groups_placeholder.dart';
+import 'package:teilo/features/account/presentation/about_screen.dart';
+import 'package:teilo/features/account/presentation/account_screen.dart';
+import 'package:teilo/features/account/presentation/left_groups_screen.dart';
+import 'package:teilo/features/account/presentation/notification_settings_screen.dart';
+import 'package:teilo/features/account/presentation/profile_edit_screen.dart';
 import 'package:teilo/features/auth/presentation/boot_screen.dart';
 import 'package:teilo/features/auth/presentation/check_email_screen.dart';
 import 'package:teilo/features/auth/presentation/forgot_password_screen.dart';
@@ -334,39 +337,32 @@ void main() {
       expect(find.byType(FriendDetailScreen), findsOneWidget);
       expect(find.byKey(const Key('friend-detail-screen')), findsOneWidget);
 
+      harness.router.go('/account');
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountScreen), findsOneWidget);
+
       harness.router.go('/account/profile');
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('account-profile-placeholder')),
-        findsOneWidget,
-      );
+      expect(find.byType(ProfileEditScreen), findsOneWidget);
+      expect(find.byKey(const Key('profile-edit-screen')), findsOneWidget);
 
       harness.router.go('/account/notifications');
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('account-notifications-placeholder')),
-        findsOneWidget,
-      );
+      expect(find.byType(NotificationSettingsScreen), findsOneWidget);
 
       harness.router.go('/account/left-groups');
       await tester.pumpAndSettle();
-      expect(find.byType(LeftGroupsPlaceholderScreen), findsOneWidget);
+      expect(find.byType(LeftGroupsScreen), findsOneWidget);
 
       harness.router.go('/account/left-groups/g2');
       await tester.pumpAndSettle();
-      expect(find.byType(LeftGroupDetailPlaceholderScreen), findsOneWidget);
-      expect(
-        find.byKey(const Key('left-group-detail-group-id')),
-        findsOneWidget,
-      );
-      expect(find.text('g2'), findsOneWidget);
+      expect(find.byType(GroupDetailScreen), findsOneWidget);
+      expect(find.byKey(const Key('group-detail-screen')), findsOneWidget);
 
       harness.router.go('/account/about');
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('account-about-placeholder')),
-        findsOneWidget,
-      );
+      expect(find.byType(AboutScreen), findsOneWidget);
+      expect(find.byKey(const Key('account-about-screen')), findsOneWidget);
 
       harness.router.go('/account/server');
       await tester.pumpAndSettle();

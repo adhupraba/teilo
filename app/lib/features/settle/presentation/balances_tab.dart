@@ -18,13 +18,21 @@ import 'package:teilo/l10n/generated/app_localizations.dart';
 /// Balances tab body with Settle up CTA, net rows and spent bento (§5.11).
 class BalancesTab extends ConsumerWidget {
   /// Creates the Balances tab for [groupId] from [data].
-  const new({super.key, required this.groupId, required this.data});
+  const new({
+    super.key,
+    required this.groupId,
+    required this.data,
+    this.readOnly,
+  });
 
   /// Owning group id.
   final String groupId;
 
   /// Group detail read model.
   final GroupDetailData data;
+
+  /// Optional explicit read-only override for the left-group route.
+  final bool? readOnly;
 
   Future<void> _openSettle(BuildContext context) async {
     final router = GoRouter.maybeOf(context);
@@ -68,7 +76,7 @@ class BalancesTab extends ConsumerWidget {
       return const SizedBox.shrink(key: Key('balances-tab'));
     }
     final planCount = balances.plan.length;
-    final left = balances.left;
+    final left = readOnly ?? balances.left;
     final disabled = left || planCount == 0;
     final ctaLabel = left
         ? l10n.groupReadOnlyKicker

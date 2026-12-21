@@ -990,11 +990,14 @@ are from `theme-tokens.md`.
   when you open it."; section `Muted groups` / `N muted`: one row per active group with group
   tile/name + mute switch (`0 muted` count live); note "Muting a group silences push for it
   without changing your per-type preferences. Activity is still recorded."
-- **Behaviour:** toggles update `profile.notification_prefs` / `group_members.muted` immediately
-  (command endpoints, not version-gated; server applies at push send time); account summary row
-  reflects count. Push permission is requested at a deliberate onboarding moment, never at cold
-  start (design source §5.1; mock-up assumes granted). If OS notifications are denied show an
-  inline hint to open system settings **[Call]**.
+- **Behaviour:** toggles update `profile.notification_prefs` / `group_members.muted` immediately;
+  per-type push preferences save a full `PATCH /v1/me` with `base_version` through the outbox
+  (version-gated per design spec §6.3; a 409 refreshes the profile via `GET /v1/me` with a typed
+  notice and restores server state), while group mute writes the non-version-gated group-member
+  mute command; server applies preferences at push send time; account summary row reflects count.
+  Push permission is requested at a deliberate onboarding moment, never at cold start (design
+  source §5.1; mock-up assumes granted). If OS notifications are denied show an inline hint to
+  open system settings **[Call]**.
 - **States:** toggles on/off, muted groups list vs no groups empty line "No groups to mute yet",
   offline local pending, left groups excluded.
 - **Motion:** switches spring 400 ms; tab/row press feedback; push/pop transitions.

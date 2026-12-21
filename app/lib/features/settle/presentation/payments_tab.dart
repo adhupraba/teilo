@@ -15,13 +15,21 @@ import 'package:teilo/l10n/generated/app_localizations.dart';
 /// Payments tab body listing recorded settlements newest first (§5.11).
 class PaymentsTab extends ConsumerStatefulWidget {
   /// Creates the Payments tab for [groupId] from [data].
-  const new({super.key, required this.groupId, required this.data});
+  const new({
+    super.key,
+    required this.groupId,
+    required this.data,
+    this.readOnly,
+  });
 
   /// Owning group id.
   final String groupId;
 
   /// Group detail read model.
   final GroupDetailData data;
+
+  /// Optional explicit read-only override for the left-group route.
+  final bool? readOnly;
 
   @override
   ConsumerState<PaymentsTab> createState() => _PaymentsTabState();
@@ -114,6 +122,7 @@ class _PaymentsTabState extends ConsumerState<PaymentsTab> {
       });
     }
     final now = ref.watch(groupsClockProvider).now().toLocal();
+    final isReadOnly = widget.readOnly ?? widget.data.left;
 
     if (rows.isEmpty) {
       return Padding(
@@ -152,8 +161,8 @@ class _PaymentsTabState extends ConsumerState<PaymentsTab> {
                   currentUserId: widget.data.currentUserId,
                   now: now,
                   highlight: _newIds.contains(rows[index].settlement.id),
-                  readOnly: widget.data.left,
-                  onTap: widget.data.left
+                  readOnly: isReadOnly,
+                  onTap: isReadOnly
                       ? null
                       : () => unawaited(_openEdit(rows[index])),
                 ),

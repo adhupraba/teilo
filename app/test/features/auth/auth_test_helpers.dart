@@ -73,6 +73,7 @@ class AuthHarness {
     String baseUrl = apiBaseUrl,
     BootstrapRunner? bootstrapRunner,
     AppLinkListener? appLinkListener,
+    ApiClientFactory? apiClientFactory,
   }) async {
     final db = openTestDatabase();
     final adapter = TestApiAdapter();
@@ -109,13 +110,12 @@ class AuthHarness {
         secureSessionStoreProvider.overrideWithValue(store),
         authGatewayFactoryProvider.overrideWithValue(factory),
         apiBaseUrlProvider.overrideWithValue(baseUrl),
-        apiClientFactoryProvider.overrideWithValue((
-          baseUrl,
-          tokenProvider,
-          onSignOut,
-        ) {
-          return FakeApi();
-        }),
+        apiClientFactoryProvider.overrideWithValue(
+          apiClientFactory ??
+              (baseUrl, tokenProvider, onSignOut) {
+                return FakeApi();
+              },
+        ),
         deviceUnregistererProvider.overrideWithValue(
           ({
             required baseUrl,

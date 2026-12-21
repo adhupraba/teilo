@@ -7,7 +7,7 @@ import 'package:teilo/core/config/boot_controller.dart';
 import 'package:teilo/core/database/app_database.dart';
 import 'package:teilo/design/components/components.dart';
 import 'package:teilo/design/tokens/tokens.dart';
-import 'package:teilo/features/account/presentation/account_placeholder.dart';
+import 'package:teilo/features/account/presentation/account_screen.dart';
 import 'package:teilo/features/activity/presentation/activity_screen.dart';
 import 'package:teilo/features/friends/presentation/friend_detail_screen.dart';
 import 'package:teilo/features/friends/presentation/friends_screen.dart';
@@ -97,7 +97,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Account'));
       await tester.pumpAndSettle();
-      expect(find.byType(AccountPlaceholderScreen), findsOneWidget);
+      expect(find.byType(AccountScreen), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Groups'));
       await tester.pumpAndSettle();
@@ -118,7 +118,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Account'));
       await tester.pumpAndSettle();
-      expect(find.byType(AccountPlaceholderScreen), findsOneWidget);
+      expect(find.byType(AccountScreen), findsOneWidget);
     });
 
     testWidgets('navigation is hidden on pushed route and restored on pop', (

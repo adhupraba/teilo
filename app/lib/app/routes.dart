@@ -2,12 +2,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:teilo/app/shell.dart';
 import 'package:teilo/design/motion/teilo_page_route.dart';
-import 'package:teilo/features/account/presentation/about_placeholder.dart';
-import 'package:teilo/features/account/presentation/account_placeholder.dart';
-import 'package:teilo/features/account/presentation/left_group_detail_placeholder.dart';
-import 'package:teilo/features/account/presentation/left_groups_placeholder.dart';
-import 'package:teilo/features/account/presentation/notifications_placeholder.dart';
-import 'package:teilo/features/account/presentation/profile_placeholder.dart';
+import 'package:teilo/features/account/presentation/about_screen.dart';
+import 'package:teilo/features/account/presentation/account_screen.dart';
+import 'package:teilo/features/account/presentation/left_groups_screen.dart';
+import 'package:teilo/features/account/presentation/notification_settings_screen.dart';
+import 'package:teilo/features/account/presentation/profile_edit_screen.dart';
 import 'package:teilo/features/activity/presentation/activity_screen.dart';
 import 'package:teilo/features/auth/presentation/boot_screen.dart';
 import 'package:teilo/features/auth/presentation/check_email_screen.dart';
@@ -83,6 +82,23 @@ abstract final class TeiloRoutes {
 
   /// Signed-in account server address route.
   static const String accountServer = '/account/server';
+
+  /// Account profile edit route.
+  static const String accountProfile = '/account/profile';
+
+  /// Notification settings route.
+  static const String accountNotifications = '/account/notifications';
+
+  /// Left groups list route.
+  static const String accountLeftGroups = '/account/left-groups';
+
+  /// About route.
+  static const String accountAbout = '/account/about';
+
+  /// Returns the read-only left group detail location for [groupId].
+  static String accountLeftGroup(String groupId) {
+    return '$accountLeftGroups/${Uri.encodeComponent(groupId)}';
+  }
 
   /// Returns the group detail location for [groupId] with optional [tab].
   static String group(String groupId, {String? tab}) {
@@ -403,7 +419,7 @@ List<RouteBase> buildTeiloRoutes() {
               path: '/account',
               pageBuilder: (context, state) => _teiloRoutePage(
                 state,
-                const AccountPlaceholderScreen(),
+                const AccountScreen(),
                 kind: TeiloTransitionKind.root,
               ),
               routes: <RouteBase>[
@@ -411,7 +427,7 @@ List<RouteBase> buildTeiloRoutes() {
                   path: 'profile',
                   pageBuilder: (context, state) => _teiloRoutePage(
                     state,
-                    const ProfilePlaceholderScreen(),
+                    const ProfileEditScreen(),
                     kind: TeiloTransitionKind.push,
                   ),
                 ),
@@ -419,7 +435,7 @@ List<RouteBase> buildTeiloRoutes() {
                   path: 'notifications',
                   pageBuilder: (context, state) => _teiloRoutePage(
                     state,
-                    const NotificationsPlaceholderScreen(),
+                    const NotificationSettingsScreen(),
                     kind: TeiloTransitionKind.push,
                   ),
                 ),
@@ -427,7 +443,7 @@ List<RouteBase> buildTeiloRoutes() {
                   path: 'left-groups',
                   pageBuilder: (context, state) => _teiloRoutePage(
                     state,
-                    const LeftGroupsPlaceholderScreen(),
+                    const LeftGroupsScreen(),
                     kind: TeiloTransitionKind.push,
                   ),
                   routes: <RouteBase>[
@@ -435,8 +451,9 @@ List<RouteBase> buildTeiloRoutes() {
                       path: ':groupId',
                       pageBuilder: (context, state) => _teiloRoutePage(
                         state,
-                        LeftGroupDetailPlaceholderScreen(
+                        GroupDetailScreen(
                           groupId: state.pathParameters['groupId']!,
+                          left: true,
                         ),
                         kind: TeiloTransitionKind.push,
                       ),
@@ -447,7 +464,7 @@ List<RouteBase> buildTeiloRoutes() {
                   path: 'about',
                   pageBuilder: (context, state) => _teiloRoutePage(
                     state,
-                    const AboutPlaceholderScreen(),
+                    const AboutScreen(),
                     kind: TeiloTransitionKind.push,
                   ),
                 ),
